@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="116" fill="#141414"/>
+  <rect x="6" y="6" width="500" height="500" rx="110" fill="none" stroke="#2a2a2a" stroke-width="4"/>
+  <defs>
+    <linearGradient id="g" gradientUnits="userSpaceOnUse" x1="84" y1="0" x2="428" y2="0">
+      <stop offset="0" stop-color="#E2C27A"/><stop offset="1" stop-color="#9B6BFF"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(256 256) scale(1) translate(-256 -256)">
+    <!-- tarjetas de eventos -->
+    <path d="M136 230 V186" stroke="#E2C27A" stroke-width="10" stroke-linecap="round"/>
+    <rect x="96" y="140" width="128" height="40" rx="20" fill="#E2C27A"/>
+    <path d="M376 282 V326" stroke="#9B6BFF" stroke-width="10" stroke-linecap="round"/>
+    <rect x="296" y="332" width="128" height="40" rx="20" fill="#9B6BFF"/>
+    <!-- eje -->
+    <line x1="84" y1="256" x2="428" y2="256" stroke="url(#g)" stroke-width="22" stroke-linecap="round"/>
+    <!-- hitos -->
+    <circle cx="136" cy="256" r="24" fill="#E2C27A"/>
+    <circle cx="256" cy="256" r="34" fill="#141414" stroke="#C99BE0" stroke-width="16"/>
+    <circle cx="256" cy="256" r="11" fill="#E8E4DC"/>
+    <circle cx="376" cy="256" r="24" fill="#9B6BFF"/>
+  </g>
+</svg>
