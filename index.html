@@ -477,6 +477,7 @@ body.panel-open main{margin-right:var(--panel)}
       <h4>Crear y editar</h4>
       <ul>
         <li><b>Fechas:</b> año + d.C./a.e.C.; mes y día opcionales. Para un período completá también el <b>Fin</b>. Si el fin queda antes del inicio, la app avisa.</li>
+        <li><b>Sigue hasta hoy:</b> marcalo para algo que todavía continúa (por ejemplo, tu congregación actual). La barra llega siempre hasta la fecha del día y la duración se calcula sola; en la ficha y en la tabla figura como "hoy".</li>
         <li><b>Enlaces:</b> todos los que quieras; el texto es opcional.</li>
         <li><b>Fotos:</b> elegí varias o <b>arrastralas</b> sobre el recuadro. Se achican solas y se guardan de forma privada. La primera es la miniatura.</li>
         <li>Quien tiene permiso de <b>solo ver</b> no ve los botones de edición.</li>
@@ -556,17 +557,26 @@ function fmtDate(y,md){if(y==null)return'—';if(validMD(md)){const[m,d]=md.spli
 function fmtShort(y,md){if(y==null)return'—';if(validMD(md)){const[m,d]=md.split('-');return`${d}/${m}/${eraY(y)}`;}return eraY(y);}
 function mkDate(y,md){let m=7,d=1;if(validMD(md))[m,d]=md.split('-').map(Number);const x=new Date(0);x.setUTCFullYear(y,m-1,d);x.setUTCHours(0,0,0,0);return x;}
 const sv=(y,md)=>y==null?Infinity:y*10000+(validMD(md)?Number(md.replace('-','')):700);
-const isRange=e=>e.anio_fin!=null&&!(e.anio_fin===e.anio_inicio&&(e.mes_dia_fin||'')===(e.mes_dia_inicio||''));
+// Fin efectivo: si el evento sigue "hasta hoy", el fin es la fecha actual
+function hoyYMD(){const d=new Date();return{y:d.getFullYear(),md:`${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};}
+const fY=e=>e.en_curso?hoyYMD().y:e.anio_fin, fMD=e=>e.en_curso?hoyYMD().md:e.mes_dia_fin;
+const isRange=e=>e.en_curso||(e.anio_fin!=null&&!(e.anio_fin===e.anio_inicio&&(e.mes_dia_fin||'')===(e.mes_dia_inicio||'')));
+const endDate=e=>mkDate(fY(e),fMD(e));
+const fmtEnd=e=>e.en_curso?'hoy (sigue)':fmtDate(e.anio_fin,e.mes_dia_fin);
+const fmtEndShort=e=>e.en_curso?'Hoy':fmtShort(e.anio_fin,e.mes_dia_fin);
 const getCat=id=>cats.find(c=>c.id===id)||null;
 const catColor=e=>getCat(e.categoria_id)?.color||'#888780';
 const nextId=a=>a.length?Math.max(...a.map(x=>+x.id||0))+1:1;
 function duration(e){
   if(!isRange(e))return'';
-  let years=e.anio_fin-e.anio_inicio; if(e.anio_inicio<0&&e.anio_fin>0)years-=1; // no hubo año 0
-  if(years>=2)return`${years} años`;
-  const days=Math.round((mkDate(e.anio_fin,e.mes_dia_fin)-mkDate(e.anio_inicio,e.mes_dia_inicio))/864e5);
-  if(days>=60)return`${Math.round(days/30.44)} meses`;
-  return`${days} día${days!==1?'s':''}`;
+  let days=(endDate(e)-mkDate(e.anio_inicio,e.mes_dia_inicio))/864e5;
+  if(e.anio_inicio<0&&fY(e)>0)days-=365.2425; // no hubo año 0
+  const years=days/365.2425;
+  if(years>=2){ // solo años (sin mes ni día): resta exacta; con fechas completas: años cumplidos
+    if(!validMD(e.mes_dia_inicio)&&!validMD(fMD(e)))return`${fY(e)-e.anio_inicio-(e.anio_inicio<0&&fY(e)>0?1:0)} años`;
+    return`${Math.floor(years+.003)} años`;}
+  if(days>=55)return`${Math.round(days/30.44)} meses`;
+  days=Math.round(days); return`${days} día${days!==1?'s':''}`;
 }
 function imgSrc(p){if(!p)return null;if(safeUrl(p)||p.startsWith('data:image/')||p.startsWith('blob:'))return p;return signed[p]||null;}
 const firstImg=e=>imgSrc(e.imagenes?.[0]);
@@ -668,7 +678,7 @@ function parseArr(v,fb){if(Array.isArray(v))return v.length?v:fb;if(typeof v==='
 function normalize(d){
   const num=v=>(v===''||v==null)?null:Number(v), str=v=>(v===''||v==null)?null:String(v);
   cats=(d.cats||[]).map(c=>({id:+c.id,nombre:String(c.nombre),color:c.color||'#888780',seccion:c.seccion==='historia'?'historia':'mia'}));
-  events=(d.events||[]).map(e=>({id:+e.id,titulo:String(e.titulo||''),descripcion:str(e.descripcion),anio_inicio:num(e.anio_inicio),mes_dia_inicio:str(e.mes_dia_inicio),anio_fin:num(e.anio_fin),mes_dia_fin:str(e.mes_dia_fin),categoria_id:num(e.categoria_id),
+  events=(d.events||[]).map(e=>({id:+e.id,titulo:String(e.titulo||''),descripcion:str(e.descripcion),anio_inicio:num(e.anio_inicio),mes_dia_inicio:str(e.mes_dia_inicio),anio_fin:num(e.anio_fin),mes_dia_fin:str(e.mes_dia_fin),en_curso:e.en_curso===true||e.en_curso==='true',categoria_id:num(e.categoria_id),
     enlaces:parseArr(e.enlaces,e.link?[{url:e.link,texto:''}]:[]).map(l=>typeof l==='string'?{url:l,texto:''}:{url:String(l.url||''),texto:String(l.texto||'')}).filter(l=>safeUrl(l.url)),
     imagenes:parseArr(e.imagenes,e.imagen_url?[e.imagen_url]:[]).map(String)})).filter(e=>e.anio_inicio!=null);
   notes={}; const cm=d.comments||[];
@@ -692,7 +702,7 @@ async function signImages(paths){
 function cacheSave(){try{localStorage.setItem(LS_CACHE,JSON.stringify({cats,events,comments:notes,rol,savedAt:Date.now()}));}catch(e){console.warn(e);}}
 function cacheLoad(){try{const d=JSON.parse(localStorage.getItem(LS_CACHE));if(d&&d.events){normalize(d);rol=d.rol||'lector';return true;}}catch{}return false;}
 async function sbDo(p){const {error}=await p;if(error)throw new Error(/row-level|permission/i.test(error.message)?'No tenés permiso para hacer esto':error.message);}
-const evRow=e=>({id:e.id,titulo:e.titulo,descripcion:e.descripcion,anio_inicio:e.anio_inicio,mes_dia_inicio:e.mes_dia_inicio,anio_fin:e.anio_fin,mes_dia_fin:e.mes_dia_fin,categoria_id:e.categoria_id,
+const evRow=e=>({id:e.id,titulo:e.titulo,descripcion:e.descripcion,anio_inicio:e.anio_inicio,mes_dia_inicio:e.mes_dia_inicio,anio_fin:e.anio_fin,mes_dia_fin:e.mes_dia_fin,en_curso:!!e.en_curso,categoria_id:e.categoria_id,
   link:e.enlaces[0]?.url||null,imagen_url:e.imagenes[0]||null,enlaces:e.enlaces,imagenes:e.imagenes});
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -754,14 +764,14 @@ function maxSpan(){return YEAR*1000*Math.min(12,Math.max(2,(($('vis-wrap').clien
 function windowFor(list){
   if(!list.length) return {};
   let a=Infinity,b=-Infinity;
-  list.forEach(e=>{const s=mkDate(e.anio_inicio,e.mes_dia_inicio).getTime();const en=isRange(e)?mkDate(e.anio_fin,e.mes_dia_fin).getTime():s;a=Math.min(a,s);b=Math.max(b,en);});
+  list.forEach(e=>{const s=mkDate(e.anio_inicio,e.mes_dia_inicio).getTime();const en=isRange(e)?endDate(e).getTime():s;a=Math.min(a,s);b=Math.max(b,en);});
   const span=Math.min(Math.max(b-a,2*YEAR)*1.08,maxSpan()*.98),c=(a+b)/2; return {start:new Date(c-span/2),end:new Date(c+span/2)};
 }
 function itemFor(e){
   const r=isRange(e), img=firstImg(e), c=getCat(e.categoria_id);
-  const tip=`${img?`<img class="tt-img" src="${esc(img)}">`:''}<b>${esc(e.titulo)}</b><div class="tt-d">${esc(fmtDate(e.anio_inicio,e.mes_dia_inicio))}${r?' → '+esc(fmtDate(e.anio_fin,e.mes_dia_fin))+` <span style="opacity:.7">(${duration(e)})</span>`:''}</div>${c?`<div class="tt-d" style="color:${c.color}">${esc(c.nombre)}</div>`:''}${e.descripcion?`<div class="tt-x">${esc(e.descripcion.length>180?e.descripcion.slice(0,180)+'…':e.descripcion)}</div>`:''}`;
+  const tip=`${img?`<img class="tt-img" src="${esc(img)}">`:''}<b>${esc(e.titulo)}</b><div class="tt-d">${esc(fmtDate(e.anio_inicio,e.mes_dia_inicio))}${r?' → '+esc(fmtEnd(e))+` <span style="opacity:.7">(${duration(e)})</span>`:''}</div>${c?`<div class="tt-d" style="color:${c.color}">${esc(c.nombre)}</div>`:''}${e.descripcion?`<div class="tt-x">${esc(e.descripcion.length>180?e.descripcion.slice(0,180)+'…':e.descripcion)}</div>`:''}`;
   return {id:e.id,group:prefs.rows?(e.categoria_id??0):undefined,content:`<span class="it">${img?`<img src="${esc(img)}" alt="">`:''}${esc(e.titulo)}</span>`,
-    start:mkDate(e.anio_inicio,e.mes_dia_inicio),end:r?mkDate(e.anio_fin,e.mes_dia_fin):undefined,type:r?'range':'point',title:tip,className:'c'+(e.categoria_id??0)};
+    start:mkDate(e.anio_inicio,e.mes_dia_inicio),end:r?endDate(e):undefined,type:r?'range':'point',title:tip,className:'c'+(e.categoria_id??0)};
 }
 function renderTimeline(){
   const list=filtered(), items=new vis.DataSet(list.map(itemFor));
@@ -798,7 +808,7 @@ function focusEvent(id){
   if(view!=='timeline') setView('timeline');
   if(!filtered().some(x=>x.id===id)){hidden.delete(e.categoria_id??0);q='';$('q').value='';updQ();savePrefs();renderSidebar();renderTimeline();}
   setTimeout(()=>{
-    const s=mkDate(e.anio_inicio,e.mes_dia_inicio).getTime(),en=isRange(e)?mkDate(e.anio_fin,e.mes_dia_fin).getTime():s;
+    const s=mkDate(e.anio_inicio,e.mes_dia_inicio).getTime(),en=isRange(e)?endDate(e).getTime():s;
     const span=Math.max((en-s)*2.5,(e.mes_dia_inicio?2:20)*YEAR),c=(s+en)/2;
     tl.setWindow(new Date(c-span/2),new Date(c+span/2),{animation:{duration:500}}); tl.setSelection([id]);
     setTimeout(()=>{const el=document.querySelector('.vis-item.vis-selected');if(el){el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),2400);el.scrollIntoView({block:'nearest'});}},560);
@@ -820,7 +830,7 @@ function renderLista(){
     const c=getCat(e.categoria_id),img=firstImg(e),r=isRange(e),nn=(notes[e.id]||[]).length;
     const dm=validMD(e.mes_dia_inicio)?(()=>{const[m,d]=e.mes_dia_inicio.split('-').map(Number);return`${d} ${MESES[m-1].slice(0,3)}.`;})():'';
     h+=`<div class="li ${e.id===panelId?'sel':''}" data-id="${e.id}" onclick="openEvent(${e.id})"><div class="li-bar" style="background:${catColor(e)}"></div>
-      <div class="li-when"><b>${esc(eraY(e.anio_inicio))}</b>${dm}${r?`<br>→ ${esc(eraY(e.anio_fin))}`:''}</div>
+      <div class="li-when"><b>${esc(eraY(e.anio_inicio))}</b>${dm}${r?`<br>→ ${e.en_curso?'hoy':esc(eraY(e.anio_fin))}`:''}</div>
       <div class="li-body"><div class="li-t">${esc(e.titulo)}</div>
       <div class="li-m">${c?`<span style="color:${c.color}">● ${esc(c.nombre)}</span>`:''}${r?`<span>${duration(e)}</span>`:''}${e.enlaces.length?`<span>🔗 ${e.enlaces.length}</span>`:''}${nn?`<span>📝 ${nn}</span>`:''}${e.imagenes.length>1?`<span>📷 ${e.imagenes.length}</span>`:''}</div>
       ${e.descripcion?`<div class="li-x">${esc(e.descripcion)}</div>`:''}</div>${img?`<img class="li-img" src="${esc(img)}" alt="" loading="lazy">`:''}</div>`;
@@ -832,14 +842,14 @@ function renderLista(){
 function sortBy(k){if(sortK===k)sortD*=-1;else{sortK=k;sortD=1;}renderTabla();}
 function renderTabla(){
   const f=filtered();
-  const val={titulo:e=>norm(e.titulo),inicio:e=>sv(e.anio_inicio,e.mes_dia_inicio),fin:e=>e.anio_fin==null?Infinity:sv(e.anio_fin,e.mes_dia_fin),dur:e=>isRange(e)?mkDate(e.anio_fin,e.mes_dia_fin)-mkDate(e.anio_inicio,e.mes_dia_inicio):-1,cat:e=>norm(getCat(e.categoria_id)?.nombre||'~')}[sortK];
+  const val={titulo:e=>norm(e.titulo),inicio:e=>sv(e.anio_inicio,e.mes_dia_inicio),fin:e=>isRange(e)?sv(fY(e),fMD(e)):Infinity,dur:e=>isRange(e)?endDate(e)-mkDate(e.anio_inicio,e.mes_dia_inicio):-1,cat:e=>norm(getCat(e.categoria_id)?.nombre||'~')}[sortK];
   f.sort((a,b)=>{const x=val(a),y=val(b);return(x<y?-1:x>y?1:0)*sortD;});
   document.querySelectorAll('th.s').forEach(th=>{th.querySelector('.arr')?.remove();if(th.dataset.k===sortK)th.insertAdjacentHTML('beforeend',`<span class="arr">${sortD>0?'▲':'▼'}</span>`);});
   $('tabla-n').textContent=`${f.length} evento${f.length!==1?'s':''}`; show('tabla-empty',!f.length);
   $('tbody').innerHTML=f.map(e=>{const c=getCat(e.categoria_id),nn=(notes[e.id]||[]).length;return`<tr data-id="${e.id}" class="${e.id===panelId?'sel':''}" onclick="openEvent(${e.id})">
     <td><b style="font-weight:500">${esc(e.titulo)}</b>${e.imagenes.length?`<span class="ic">📷${e.imagenes.length>1?e.imagenes.length:''}</span>`:''}${e.enlaces.length?`<span class="ic">🔗${e.enlaces.length>1?e.enlaces.length:''}</span>`:''}${nn?`<span class="ic">📝${nn}</span>`:''}</td>
     <td style="white-space:nowrap">${esc(fmtShort(e.anio_inicio,e.mes_dia_inicio))}</td>
-    <td class="hide-m" style="white-space:nowrap">${e.anio_fin!=null?esc(fmtShort(e.anio_fin,e.mes_dia_fin)):'<span class="muted">—</span>'}</td>
+    <td class="hide-m" style="white-space:nowrap">${isRange(e)?esc(fmtEndShort(e)):'<span class="muted">—</span>'}</td>
     <td class="hide-m muted" style="white-space:nowrap">${duration(e)||'—'}</td>
     <td>${c?`<span class="tag" style="background:color-mix(in srgb,${c.color} 16%,transparent);color:${c.color}"><span class="dot" style="background:${c.color}"></span>${esc(c.nombre)}</span>`:'<span class="muted">—</span>'}</td></tr>`;}).join('');
 }
@@ -890,7 +900,7 @@ function renderPanel(){
     <div class="p-top"><div class="p-title">${esc(e.titulo)}</div>
       ${ed?`<button class="ibtn" onclick="editEvent(${e.id})" title="Editar (E)">✏️</button>`:''}
       <button class="ibtn" onclick="closePanel()" title="Cerrar (Esc)">✕</button></div>
-    <div class="p-when">${esc(fmtDate(e.anio_inicio,e.mes_dia_inicio))}${r?` → ${esc(fmtDate(e.anio_fin,e.mes_dia_fin))}<br><span class="muted">Duración: ${duration(e)}</span>`:''}</div>
+    <div class="p-when">${esc(fmtDate(e.anio_inicio,e.mes_dia_inicio))}${r?` → ${esc(fmtEnd(e))}<br><span class="muted">Duración: ${duration(e)}</span>`:''}</div>
     ${c?`<div style="margin-top:9px"><span class="tag" style="background:color-mix(in srgb,${c.color} 16%,transparent);color:${c.color}"><span class="dot" style="background:${c.color}"></span>${esc(c.nombre)}</span></div>`:''}
   </div>
   <div class="p-body">
@@ -936,6 +946,7 @@ function editEvent(id,year){
     <div class="fg"><label class="fl" for="f-title">Título *</label><input class="fi" id="f-title" placeholder="Nombre del evento"/></div>
     ${dateFields('s','Inicio *','Mes y día son opcionales.')}
     ${dateFields('e','Fin (solo si es un período)','Vacío = suceso de un solo momento.')}
+    <label class="fg" style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:-4px"><input type="checkbox" id="f-curso" onchange="toggleCurso()"/> Sigue hasta hoy (en curso)</label>
     <div class="fg"><label class="fl" for="f-cat">Categoría</label><select class="fs" id="f-cat"><option value="">Sin categoría</option>${opts('mia','Mis categorías')}${opts('historia','Historia universal')}</select></div>
     <div class="fg"><label class="fl" for="f-desc">Descripción</label><textarea class="ft" id="f-desc" placeholder="Descripción, citas, textos largos…"></textarea></div>
     <div class="fg"><label class="fl">Enlaces</label><div id="f-links"></div><button class="dash" onclick="addLinkRow()">＋ Agregar enlace</button></div>
@@ -946,7 +957,7 @@ function editEvent(id,year){
   </div>
   <div class="p-foot"><button class="btn" onclick="cancelEdit()">Cancelar</button><span style="flex:1"></span><button class="btn pri" id="f-save" onclick="saveEvent()">Guardar</button></div>`;
   $('f-title').value=e?.titulo||''; $('f-desc').value=e?.descripcion||''; $('f-cat').value=e?.categoria_id??'';
-  setDate('s',e?e.anio_inicio:(year??null),e?.mes_dia_inicio); setDate('e',e?.anio_fin??null,e?.mes_dia_fin);
+  setDate('s',e?e.anio_inicio:(year??null),e?.mes_dia_inicio); setDate('e',e?.anio_fin??null,e?.mes_dia_fin); $('f-curso').checked=!!e?.en_curso; toggleCurso();
   (e?.enlaces?.length?e.enlaces:[{url:'',texto:''}]).forEach(l=>addLinkRow(l)); renderFormImgs();
   const dz=$('f-drop');
   dz.addEventListener('dragover',ev=>{ev.preventDefault();dz.classList.add('over');});
@@ -955,6 +966,7 @@ function editEvent(id,year){
   $('f-title').addEventListener('keydown',ev=>{if(ev.key==='Enter')saveEvent();});
   openPanel(); markSel(); setTimeout(()=>$('f-title').focus(),220);
 }
+function toggleCurso(){const on=$('f-curso').checked;['ey','ee','em','ed'].forEach(k=>{$('f-'+k).disabled=on;});if(on)setDate('e',null,null);}
 function cancelEdit(){if(panelId)openEvent(panelId);else closePanel();}
 function addLinkRow(l={url:'',texto:''}){const d=document.createElement('div');d.className='ed-link';
   d.innerHTML=`<input class="fi lk-url" type="url" placeholder="https://…" value="${esc(l.url)}"/><input class="fi lk-txt" placeholder="Texto (opcional)" value="${esc(l.texto)}"/><button class="ibtn" title="Quitar" onclick="this.parentElement.remove()">✕</button>`;$('f-links').appendChild(d);}
@@ -972,14 +984,14 @@ async function upload(file,evId){
   return path;
 }
 async function saveEvent(){
-  const titulo=$('f-title').value.trim(),s=getDate('s'),en=getDate('e'),enlaces=readLinks();
+  const titulo=$('f-title').value.trim(),s=getDate('s'),curso=$('f-curso').checked,en=curso?{y:null,md:null}:getDate('e'),enlaces=readLinks();
   if(!titulo||s.y==null) return toast('Título y año de inicio son obligatorios','err');
   if(Number.isNaN(s.y)||Number.isNaN(en.y)) return toast('Revisá el año','err');
   if(en.y!=null&&sv(en.y,en.md)<sv(s.y,s.md)) return toast('El fin es anterior al inicio (¿d.C. / a.e.C.?)','err');
   if(!enlaces) return toast('Los enlaces tienen que empezar con http:// o https://','err');
   const b=$('f-save'); b.disabled=true;
   const id=panelId||nextId(events), prev=events.find(x=>x.id===id);
-  const data={id,titulo,descripcion:$('f-desc').value.trim()||null,anio_inicio:s.y,mes_dia_inicio:s.md,anio_fin:en.y,mes_dia_fin:en.md,categoria_id:$('f-cat').value?+$('f-cat').value:null,enlaces,imagenes:[]};
+  const data={id,titulo,descripcion:$('f-desc').value.trim()||null,anio_inicio:s.y,mes_dia_inicio:s.md,anio_fin:en.y,mes_dia_fin:en.md,en_curso:curso,categoria_id:$('f-cat').value?+$('f-cat').value:null,enlaces,imagenes:[]};
   try{
     for(let i=0;i<formImgs.length;i++){const im=formImgs[i];if(im.file){b.textContent=`Subiendo foto ${i+1}/${formImgs.length}…`;im.path=await upload(im.file,id);signed[im.path]=im.src;delete im.file;}data.imagenes.push(im.path);}
     b.textContent='Guardando…';
@@ -1088,7 +1100,7 @@ function exportCSV(all){
   const list=(all?events.slice():filtered()).sort(chrono);
   const cols=['id','titulo','inicio','fin','duracion','categoria','descripcion','enlaces','notas','anio_inicio','mes_dia_inicio','anio_fin','mes_dia_fin'];
   const qv=v=>{const s=String(v??'');return /[";\n]/.test(s)?`"${s.replace(/"/g,'""')}"`:s;};
-  const rows=list.map(e=>[e.id,e.titulo,fmtDate(e.anio_inicio,e.mes_dia_inicio),e.anio_fin!=null?fmtDate(e.anio_fin,e.mes_dia_fin):'',duration(e),getCat(e.categoria_id)?.nombre,e.descripcion,e.enlaces.map(l=>l.url).join(' | '),(notes[e.id]||[]).map(n=>n.texto).join(' | '),e.anio_inicio,e.mes_dia_inicio,e.anio_fin,e.mes_dia_fin]);
+  const rows=list.map(e=>[e.id,e.titulo,fmtDate(e.anio_inicio,e.mes_dia_inicio),isRange(e)?fmtEnd(e):'',duration(e),getCat(e.categoria_id)?.nombre,e.descripcion,e.enlaces.map(l=>l.url).join(' | '),(notes[e.id]||[]).map(n=>n.texto).join(' | '),e.anio_inicio,e.mes_dia_inicio,e.anio_fin,e.mes_dia_fin]);
   download(`linea-de-tiempo-${stamp()}.csv`,'\ufeff'+[cols,...rows].map(r=>r.map(qv).join(';')).join('\r\n'),'text/csv;charset=utf-8');toast('CSV descargado');
 }
 async function importJSON(input){
