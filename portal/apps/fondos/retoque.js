@@ -6,7 +6,7 @@ const Retoque = (() => {
   let uso = 'sacar', entero = true, atras = [], adelante = [], ocupado = false, foto = null;
   let k = 1, zx = 0, zy = 0;
 
-  const activa = () => S.tipo === 'foto' && S.tab === 'bg' && !isSample && !!mask;
+  const activa = () => S.tipo === 'foto' && S.tab === 'bg' && !!mask;
   const esPincel = () => uso === 'pincel' || uso === 'goma';
   const decir = t => { $('photomsg').textContent = t; };
 
