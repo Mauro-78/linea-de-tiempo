@@ -52,9 +52,8 @@
       </div>
     </div>
     <div class="grp" id="c-foto" hidden>
-      <p class="hint">Reconoce lo principal de la foto y saca el resto. La foto no sale de este equipo.</p>
-      <button class="btn main" id="getmodel" type="button" hidden></button>
-      <p class="hint" id="photomsg" role="status"></p>
+      <p class="hint" id="aviso" role="status"></p>
+      <p class="hint">Reconoce lo principal de la foto y saca el resto. Después elegís vos qué queda y qué se borra, con las herramientas que están junto a la foto. La foto no sale de este equipo.</p>
     </div>
     <div class="pane" id="c-color">
     <div class="grp">
@@ -156,10 +155,45 @@
     </div>
   </div>
   <div class="stage dark" id="stage">
+    <canvas id="sombra" aria-hidden="true" hidden></canvas>
     <canvas id="view" aria-label="Vista previa del resultado"></canvas>
     <canvas id="ccv" aria-label="Recorte: arrastrá para mover la imagen" tabindex="0" hidden></canvas>
     <div class="drop">Soltá el archivo acá</div>
     <div class="busy">Procesando…</div>
+    <div id="marco" hidden></div>
+    <div id="punta" hidden></div>
+    <div class="falta" id="falta" hidden>
+      <p id="faltatxt"></p>
+      <button class="btn main" id="getmodel" type="button"></button>
+    </div>
+  </div>
+  <div class="herr" id="herr" hidden>
+    <div class="usos" role="group" aria-label="Herramientas">
+      <button type="button" data-u="dejar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11V5a1.5 1.5 0 0 1 3 0v5l5 1.2a2 2 0 0 1 1.5 2.3l-.8 4A3 3 0 0 1 14.800 20H12a4 4 0 0 1-3.200-1.600L5.500 14a1.500 1.500 0 0 1 2.300-1.900L9 13"/><path d="M17 3v5M14.500 5.500h5"/></svg>Dejar esto</button>
+      <button type="button" data-u="sacar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11V5a1.5 1.5 0 0 1 3 0v5l5 1.2a2 2 0 0 1 1.5 2.3l-.8 4A3 3 0 0 1 14.800 20H12a4 4 0 0 1-3.200-1.600L5.500 14a1.500 1.500 0 0 1 2.300-1.900L9 13"/><path d="M14.500 5.500h5"/></svg>Sacar esto</button>
+      <button type="button" data-u="pincel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4L10 14M10 14a3 3 0 0 0-4 2c-.3 2-1 3-2.500 3.500C6 21 11 20.500 11.500 17c.1-1.200-.5-2.300-1.500-3z"/></svg>Recuperar</button>
+      <button type="button" data-u="goma"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20l-4.500-4.500a1.500 1.500 0 0 1 0-2L13 4a1.500 1.500 0 0 1 2 0l5 5a1.500 1.500 0 0 1 0 2L11 20zM8 9l7 7M8 20h12"/></svg>Borrar</button>
+      <button type="button" data-u="mover"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3L9.500 5.500M12 3l2.500 2.500M12 21l-2.500-2.500M12 21l2.500-2.500M3 12l2.500-2.500M3 12l2.500 2.500M21 12l-2.500-2.500M21 12l-2.500 2.500"/></svg>Mover</button>
+    </div>
+    <p class="hint" id="photomsg" role="status"></p>
+    <div class="row">
+      <div class="row" id="cuanto" role="group" aria-label="Cuánto toma cada toque">
+        <button type="button" data-e="1">Entero</button>
+        <button type="button" data-e="0">Una parte</button>
+      </div>
+      <label class="row" id="cajagrosor">Grosor <input type="range" id="grosor" min="6" max="120" value="36"></label>
+      <span class="sep"></span>
+      <button type="button" id="atras" aria-label="Deshacer" title="Deshacer" class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5L4 9l4 4M4 9h10a5.500 5.500 0 0 1 0 11h-3"/></svg><span>Deshacer</span></button>
+      <button type="button" id="adelante" aria-label="Rehacer" title="Rehacer" class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5l4 4-4 4M20 9H10a5.500 5.500 0 0 0 0 11h3"/></svg><span>Rehacer</span></button>
+      <button type="button" id="menos" aria-label="Alejar" title="Alejar">−</button>
+      <button type="button" id="mas" aria-label="Acercar" title="Acercar">+</button>
+    </div>
+    <div class="row">
+      <span class="lbl">Volver a empezar con</span>
+      <button type="button" id="conauto">Automático</button>
+      <button type="button" id="connada">Todo borrado</button>
+      <button type="button" id="contodo">Foto entera</button>
+    </div>
   </div>
 </main>
 </div>
@@ -176,8 +210,21 @@
     <li>Para sacar también un relleno, tocá <b>Tomar color de la imagen</b> y después ese color.</li>
   </ul>
   <h3>Foto de una persona u objeto</h3>
-  <p>Reconoce lo principal de la foto y saca el resto. La primera vez hay que descargar unos 62 MB; conviene hacerlo con wifi. Después queda guardado en el equipo.</p>
+  <p>Reconoce lo principal de la foto y saca el resto. La primera vez hay que tocar <b>Descargar</b> (unos 78 MB; conviene hacerlo con wifi). Después queda guardado en el equipo. Si abrís una foto, esta opción se elige sola.</p>
   <p>Anda mejor cuando la persona u objeto se distingue bien del fondo. El pelo suelto y lo transparente pueden quedar imperfectos. En celulares viejos puede tardar bastante o no alcanzar la memoria.</p>
+  <h3>Elegir qué queda y qué se borra</h3>
+  <p>Debajo de la foto están las herramientas:</p>
+  <ul>
+    <li><b>Dejar esto</b>: tocá una persona u objeto y se conserva. En gris se ve lo que está borrado.</li>
+    <li><b>Sacar esto</b>: tocá una persona u objeto y se borra.</li>
+    <li>Con esas dos también podés arrastrar un recuadro alrededor de lo que querés marcar.</li>
+    <li><b>Entero</b> toma a toda la persona; <b>Una parte</b>, solo la zona tocada, como la cara o el saco.</li>
+    <li><b>Recuperar</b> y <b>Borrar</b> son pinceles para los detalles. El grosor se cambia con la barra.</li>
+    <li><b>Deshacer</b> y <b>Rehacer</b>: también con Ctrl+Z y Ctrl+Y en la PC.</li>
+    <li>Para acercarte usá + y −, la rueda del ratón o dos dedos. Con <b>Mover</b> arrastrás la foto.</li>
+  </ul>
+  <p>Si hay mucha gente, lo más rápido es tocar <b>Todo borrado</b> y después, con <b>Dejar esto</b>, tocar solo a quien querés conservar.</p>
+  <p>Los retoques se pierden si abrís otra imagen o cerrás la página: descargá antes el PNG.</p>
   <h3>Recortar</h3>
   <p>Elegí una forma y acomodá la imagen: arrastrala, hacé zoom con la rueda o con dos dedos, y girala. Para recortarla ya sin fondo, tildá esa opción abajo de todo.</p>
   <h3>PDF</h3>
@@ -192,5 +239,7 @@
 <script>Portal.encabezado({ titulo: 'Quitar fondo' }); Portal.sinInternet();</script>
 <script src="recorte.js"></script>
 <script src="fondos.js"></script>
+<script src="retoque.js"></script>
+<script>arrancar();</script>
 </body>
 </html>

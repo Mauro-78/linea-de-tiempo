@@ -49,3 +49,33 @@ main{display:flex;flex-direction:column;min-height:0}
 .stage.over .drop{display:grid}
 .busy{position:absolute;top:12px;right:12px;background:var(--ambar);color:var(--ambar-ink);padding:6px 12px;border-radius:8px;font-size:14px;display:none}
 .stage.working .busy{display:block}
+
+/* Retoque de fotos */
+#view,#sombra{transform-origin:0 0}
+#view{position:relative}
+#sombra{position:absolute;object-fit:contain;filter:grayscale(1);opacity:.38;pointer-events:none}
+.stage.retoque{overflow:hidden}
+.stage.retoque #view{touch-action:none;cursor:crosshair}
+.stage.retoque.mano #view{cursor:grab}
+#marco,#punta{position:absolute;pointer-events:none;border:2px solid #fff;box-shadow:0 0 0 1.5px #000a,inset 0 0 0 1.5px #000a}
+#marco{border-style:dashed}
+#punta{border-radius:50%}
+.falta{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);width:min(360px,calc(100% - 32px));display:grid;gap:10px;padding:16px;border-radius:14px;border:1px solid var(--line);background:var(--bg2);color:var(--ink);box-shadow:0 6px 24px #0006}
+.falta p{margin:0}.falta.no{display:none}
+.herr{display:grid;gap:10px;padding:12px 16px;border-top:1px solid var(--line);background:var(--bg2)}
+.herr .hint{min-height:20px}
+.herr .sep{flex:1}
+.usos{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.usos button{min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px 2px;border:1.5px solid var(--ink2);border-radius:10px;background:transparent;font-size:13px;line-height:1.15;cursor:pointer}
+.usos button[aria-pressed=true]{background:var(--ambar);color:var(--ambar-ink);font-weight:600}
+.usos svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#menos,#mas{min-width:44px;font-size:18px}
+.ico{display:inline-flex;align-items:center;gap:6px}
+.ico svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#cajagrosor{font-size:14px}#cajagrosor input{width:130px}
+@media(max-width:820px){
+  .herr{padding:8px 10px;gap:8px}.usos{gap:4px}.usos button{font-size:12px}
+  .stage.retoque{padding:8px;min-height:0}.stage.retoque #view{height:46vh!important;min-height:260px!important}
+  .herr .row button{padding:6px 11px}.herr .lbl{width:100%}#cajagrosor input{width:104px}
+}
+@media(max-width:560px){.herr .ico span{display:none}}
