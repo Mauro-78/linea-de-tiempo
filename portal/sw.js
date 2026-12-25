@@ -6,7 +6,7 @@ const PREFIJO = 'portal-';
 const CACHE = PREFIJO + 'v' + VERSION;
 // Lo que descarga «Quitar fondo» para las fotos (78 MB). Se conserva entre versiones del portal.
 const MODELO = PREFIJO + 'modelo-1';
-// Lo que descarga «Renombrar y convertir»: Word a PDF (77 MB) y PDF a Word (57 MB). También se conservan.
+// Lo que descarga «Renombrar y convertir»: Word a PDF (78 MB) y PDF a Word (57 MB). También se conservan.
 const APDF = PREFIJO + 'a-pdf-1';
 const AWORD = PREFIJO + 'a-word-1';
 const DESCARGAS = [MODELO, APDF, AWORD];
