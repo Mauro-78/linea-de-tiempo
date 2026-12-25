@@ -2,7 +2,7 @@ const $=id=>document.getElementById(id);
 const view=$('view'),stage=$('stage'),msg=$('msg'),ccv=$('ccv');
 const PDFJS='../../librerias/pdfjs/';
 const ZIPJS='../../librerias/jszip/jszip.min.js';
-let src=null,srcCv=null,out=null,autoBg=null,extra=[],pdf=null,page=1,base='plano',timer=0,mask=null,maskOf=null,auto=null,pasoSolo=false,isSample=true;
+let src=null,srcCv=null,out=null,autoBg=null,extra=[],pdf=null,page=1,base='plano',timer=0,mask=null,maskOf=null,auto=null,pasoSolo=false;
 const S={tipo:'color',tab:'bg',mode:'white',bg:'dark',tol:30,soft:70,gain:1};
 const C={shape:'rect',amts:{round:20,chamfer:15,star:60},ratio:'img',fw:16,fh:10,zoom:1,rot:0,flip:false,px:0,py:0,bw:0,bc:'#ffffff',llena:true,toco:false};
 try{Object.assign(S,JSON.parse(localStorage.getItem('qf-set')||'{}'))}catch(e){}
@@ -60,17 +60,16 @@ async function runPhoto(download){
   const say=t=>{$('photomsg').textContent=t};
   const st=await Recorte.estado().catch(()=>({auto:false,toques:false,mb:78}));
   if(S.tipo!=='foto')return;
-  $('falta').hidden=isSample||!st.mb;
+  $('falta').hidden=!st.mb;
   if(!photoBusy)$('getmodel').textContent='Descargar ('+st.mb+' MB)';
   $('faltatxt').textContent=st.auto?'Hay una mejora: tocar en la foto lo que querés dejar o sacar.':'Para sacar el fondo de una foto, primero hay que descargar esta función. Es una sola vez; mejor con wifi.';
   if(photoBusy)return;
   if(!photoBusy)stage.classList.remove('working');
-  if(isSample)return;
   if(!st.auto&&!download||auto&&!download)return;
   photoBusy=true;$('getmodel').disabled=true;
   try{
     if(st.mb&&download){await Recorte.descargar(p=>{$('getmodel').textContent='Descargando… '+p+' %'});$('falta').hidden=true;say('Descarga completa. Ya podés tocar en la foto lo que querés dejar o sacar.')}
-    while(S.tipo==='foto'&&!auto&&!isSample){
+    while(S.tipo==='foto'&&!auto){
       const cv=srcCv;stage.classList.add('working');
       say('Sacando el fondo… En un celular puede tardar un minuto o más.');
       const m=await Recorte.mascara(cv);
@@ -120,6 +119,7 @@ function run(){
   },60);
 }
 function setSource(cv,espera){
+  $('app').classList.remove('vacio');
   const ctx=cv.getContext('2d',{willReadFrequently:true});
   src={w:cv.width,h:cv.height,d:ctx.getImageData(0,0,cv.width,cv.height).data};srcCv=cv;
   autoBg=detectBg(src.d,src.w,src.h);
@@ -141,7 +141,7 @@ function renderChips(){
 async function loadFile(f){
   if(!f)return;
   base=f.name.replace(/\.[^.]+$/,'')||'plano';
-  $('fname').textContent=f.name;$('aviso').textContent='';extra=[];isSample=false;
+  $('fname').textContent=f.name;$('aviso').textContent=$('vaciomsg').textContent='';extra=[];
   stage.classList.add('working');
   try{
     if(f.type==='application/pdf'||/\.pdf$/i.test(f.name)){
@@ -159,7 +159,7 @@ async function loadFile(f){
       setSource(cv,true);setTipo(S.tipo);scrollTo(0,0); // en el celular, la foto queda arriba
       if(foto)$('aviso').textContent='Parece una foto, así que elegí esta opción. Si no lo es, tocá «Plano, logo o firma».'
     }
-  }catch(e){stage.classList.remove('working');msg.textContent='No se pudo abrir el archivo: '+e.message}
+  }catch(e){stage.classList.remove('working');msg.textContent=$('vaciomsg').textContent='No se pudo abrir ese archivo. Probá con una imagen (JPG, PNG o WebP) o un PDF.'}
 }
 async function renderPage(n){
   const p=await pdf.getPage(n);
@@ -337,7 +337,7 @@ ccv.addEventListener('keydown',e=>{fijarPose();const f=frame(),st=e.shiftKey?40:
 const ro=new ResizeObserver(()=>drawCrop());ro.observe(ccv);
 
 /* ---------- Controles generales ---------- */
-$('pick').onclick=()=>{$('file').value='';$('file').click()}; // así se puede volver a elegir la misma foto
+$('pick').onclick=$('pick2').onclick=()=>{$('file').value='';$('file').click()}; // así se puede volver a elegir la misma foto
 $('file').onchange=e=>loadFile(e.target.files[0]);
 ['dragenter','dragover'].forEach(t=>stage.addEventListener(t,e=>{e.preventDefault();stage.classList.add('over')}));
 ['dragleave','drop'].forEach(t=>stage.addEventListener(t,e=>{e.preventDefault();stage.classList.remove('over')}));
@@ -377,23 +377,10 @@ view.addEventListener('click',e=>{
   renderChips();run();
 });
 
-function sample(){
-  const cv=document.createElement('canvas'),w=1100,h=620;cv.width=w;cv.height=h;const c=cv.getContext('2d');
-  c.fillStyle='#fff';c.fillRect(0,0,w,h);c.strokeStyle='#000';c.fillStyle='#000';c.lineWidth=3;
-  c.strokeRect(90,80,820,440);c.strokeRect(90,80,180,440);c.strokeRect(910,80,120,200);
-  c.fillStyle='#1d9bf0';c.fillRect(300,110,580,380);c.strokeRect(300,110,580,380);c.fillStyle='#000';
-  c.lineWidth=1.5;for(let y=150;y<470;y+=28)for(let x=330;x<860;x+=26)c.strokeRect(x,y,16,14);
-  c.lineWidth=2;c.beginPath();c.moveTo(90,560);c.lineTo(910,560);c.moveTo(90,550);c.lineTo(90,570);c.moveTo(910,550);c.lineTo(910,570);c.stroke();
-  c.font='600 22px Inter,sans-serif';c.textAlign='center';c.fillText('47,00 m',500,552);c.fillText('Plataforma',180,300);c.fillText('Baños',970,185);
-  c.font='700 26px Inter,sans-serif';c.fillStyle='#fff';c.fillText('AUDITORIO',590,305);
-  c.fillStyle='#000';c.font='500 18px Inter,sans-serif';c.textAlign='left';c.fillText('Plano de ejemplo',90,60);
-  setSource(cv);$('fname').textContent='Mostrando un plano de ejemplo. Elegí tu archivo, arrastralo acá o pegalo.';
-}
-
 // Se llama al final de la página, cuando ya cargó retoque.js.
 function arrancar(){
   {const bg=S.bg;setMode(S.mode);setBg(bg)}
-  sample();setTipo(S.tipo);
+  setTipo(S.tipo);
   document.querySelectorAll('#tipos button').forEach(b=>b.onclick=()=>{pasoSolo=false;$('aviso').textContent='';setTipo(b.dataset.k);save()});
   setTab('bg');
 }
