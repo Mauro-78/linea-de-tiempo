@@ -1,0 +1,348 @@
+// Una página en grande: firmar, escribir, marcar, tapar, y números y marca de agua.
+const H = { zoom: 1, obj: null, uso: null, turno: 0, dibujo: null, m: null, escala: 1, fondo: null, color: { resaltar: '#ffe45c', subrayar: '#d32f2f', dibujar: '#1a3f9c', flecha: '#d32f2f' }, grosor: { subrayar: 1.5, dibujar: 2, flecha: 2 } };
+const TINTAS = [['#ffe45c', 'Amarillo'], ['#a5e887', 'Verde claro'], ['#ffb3d1', 'Rosa'], ['#d32f2f', 'Rojo'], ['#1a3f9c', 'Azul'], ['#2f7d32', 'Verde'], ['#111111', 'Negro']];
+const DECIR = {
+  texto: 'Tocá en la hoja el lugar donde va el texto.', nota: 'Tocá en la hoja el lugar donde va la nota.',
+  resaltar: 'Arrastrá sobre lo que quieras resaltar.', subrayar: 'Arrastrá por debajo del texto.', dibujar: 'Dibujá sobre la hoja.', flecha: 'Arrastrá desde donde empieza hasta donde apunta.',
+  tapar: 'Arrastrá sobre los datos a ocultar. Al guardar, esta página pasa a ser una imagen, y lo tapado no se puede recuperar.'
+};
+const pagina = () => D.estado.paginas[P.activa];
+const objeto = () => pagina()?.objs.find(o => o.id === H.obj);
+const cambiarObjeto = (fn, clave) => { const id = H.obj; D.cambiar(() => { const o = objeto(); if (o) fn(o); }, clave && clave + id); };
+
+/* ---------- dibujar la página ---------- */
+async function refrescarHoja() {
+  const turno = ++H.turno, p = pagina(), n = D.estado.paginas.length;
+  $('cual').textContent = 'Página ' + (P.activa + 1) + ' de ' + n;
+  $('ant').disabled = P.activa === 0; $('sig').disabled = P.activa === n - 1;
+  $('menos').disabled = H.zoom <= 1; $('mas').disabled = H.zoom >= 4;
+  const m = await D.medidas(p);
+  if (turno !== H.turno) return;
+  const mesa = $('mesa'), borde = parseFloat(getComputedStyle(mesa).paddingLeft) * 2 + 2;
+  const e = Math.max(0.05, Math.min((mesa.clientWidth - borde) / m.w, (mesa.clientHeight - borde) / m.h)) * H.zoom;
+  H.m = m; H.escala = e;
+  $('papel').style.width = m.w * e + 'px'; $('papel').style.height = m.h * e + 'px';
+  // Más de 4096 puntos no entra en la memoria de algunos celulares.
+  const d = Math.min(devicePixelRatio || 1, 4096 / (Math.max(m.w, m.h) * e)), an = Math.round(m.w * e * d), al = Math.round(m.h * e * d);
+  mostrarObjeto(); ponerCajas();
+  const base = [p.src, p.idx, m.giro, an].join();
+  // Mientras se dibuja con la nitidez nueva, sirve la misma página que ya estaba, estirada.
+  if (H.fondo && [H.fondo.src, H.fondo.idx, H.fondo.giro].join() !== [p.src, p.idx, m.giro].join()) H.fondo = null;
+  await pintarHoja(p, m, e * d, an, al, turno);
+  if (base === H.fondo?.base || turno !== H.turno) return;
+  H.dibujo?.cancel();
+  const c = crear('canvas', { width: an, height: al }), x = c.getContext('2d');
+  x.fillStyle = '#fff'; x.fillRect(0, 0, an, al);
+  const t = H.dibujo = m.hoja.render({ canvasContext: x, viewport: m.hoja.getViewport({ scale: e * d, rotation: m.giro }) });
+  try { await t.promise; } catch (err) { if (err.name === 'RenderingCancelledException') return; throw err; }
+  const actual = pagina();
+  if (!actual || actual.src !== p.src || actual.idx !== p.idx || actual.rot !== p.rot) return;
+  H.fondo = { canvas: c, base, src: p.src, idx: p.idx, giro: m.giro };
+  await pintarHoja(actual, m, e * d, an, al);
+}
+// La página y lo que lleva encima van en el mismo dibujo, para que el resaltador deje ver el texto.
+async function pintarHoja(p, m, escala, an, al, turno = H.turno) {
+  const c = crear('canvas', { width: an, height: al }), x = c.getContext('2d');
+  x.fillStyle = '#fff'; x.fillRect(0, 0, an, al);
+  if (H.fondo) x.drawImage(H.fondo.canvas, 0, 0, an, al);
+  await D.dibujarCapas(x, D.capas(p, m), escala);
+  if (turno !== H.turno) return;
+  const e = $('vista'); e.width = an; e.height = al; e.getContext('2d').drawImage(c, 0, 0);
+}
+function ponerCajas() {
+  const p = pagina(), m = H.m, vistas = new Map([...$('cajas').children].map(c => [c.dataset.id, c]));
+  $('papel').classList.toggle('quieto', P.tab !== 'firmar');
+  for (const o of p.objs) {
+    let c = vistas.get(o.id);
+    if (!c) { c = crear('div', { className: 'caja' }, crear('i')); c.dataset.id = o.id; $('cajas').append(c); }
+    vistas.delete(o.id);
+    const [x, y] = D.alFinal(o.cx, o.cy, p.rot, m.W, m.H), d = D.medida(o), e = H.escala;
+    // Un trazo recto casi no tiene alto: se le da un mínimo para poder tocarlo.
+    const w = Math.max(d.w * e, 8), h = Math.max(d.h * e, 8);
+    Object.assign(c.style, { width: w + 'px', height: h + 'px', left: x * e - w / 2 + 'px', top: y * e - h / 2 + 'px', transform: `rotate(${o.ang + p.rot}deg)` });
+    c.classList.toggle('sel', o.id === H.obj);
+  }
+  vistas.forEach(c => c.remove());
+}
+new ResizeObserver(() => { if (!$('dos').hidden && D.estado.paginas.length) refrescarHoja(); }).observe($('mesa'));
+
+/* ---------- moverse ---------- */
+function irA(i) { soltarObjeto(); P.activa = i; $('mesa').scrollTop = 0; refrescar(); }
+$('ant').onclick = () => irA(P.activa - 1);
+$('sig').onclick = () => irA(P.activa + 1);
+function acercar(k) {
+  const m = $('mesa'), fx = (m.scrollLeft + m.clientWidth / 2) / m.scrollWidth, fy = (m.scrollTop + m.clientHeight / 2) / m.scrollHeight;
+  H.zoom = Math.max(1, Math.min(4, H.zoom * k));
+  refrescarHoja();
+  requestAnimationFrame(() => setTimeout(() => { m.scrollLeft = fx * m.scrollWidth - m.clientWidth / 2; m.scrollTop = fy * m.scrollHeight - m.clientHeight / 2; }, 30));
+}
+$('mas').onclick = () => acercar(1.4);
+$('menos').onclick = () => acercar(1 / 1.4);
+
+/* ---------- herramientas ---------- */
+const usos = [...document.querySelectorAll('[data-u]')];
+function usar(u) {
+  H.uso = u;
+  usos.forEach(b => b.setAttribute('aria-pressed', b.dataset.u === u));
+  $('papel').classList.toggle('apuntar', !!u);
+  $('papel').classList.toggle('dibujar', !!u && u !== 'texto' && u !== 'nota');
+  $('firmarmsg').textContent = u ? DECIR[u] : '';
+  $('pluma').hidden = !H.color[u];
+  if (H.color[u]) {
+    marcarTinta($('tintas'), H.color[u]);
+    $('cajagrosor').hidden = !H.grosor[u]; if (H.grosor[u]) $('grosor').value = H.grosor[u];
+  }
+}
+usos.forEach(b => { b.onclick = () => { soltarObjeto(); usar(H.uso === b.dataset.u ? null : b.dataset.u); refrescar(); }; });
+const marcarTinta = (caja, c) => caja.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === c));
+for (const [caja, al] of [[$('tintas'), c => { H.color[H.uso] = c; marcarTinta($('tintas'), c); }], [$('otintas'), c => cambiarObjeto(o => { if (o.fondo) o.fondo = c; else o.color = c; })]]) {
+  for (const [c, n] of TINTAS) { const b = crear('button', { type: 'button', title: n, onclick: () => al(c) }); b.style.background = c; b.dataset.c = c; b.setAttribute('aria-label', n); caja.append(b); }
+}
+$('grosor').oninput = () => { H.grosor[H.uso] = +$('grosor').value; };
+
+// Agrega un objeto con el centro en (x, y) del marco que se ve.
+function poner(o, x, y, elegir = true) {
+  const p = pagina(), m = H.m, [cx, cy] = D.alOrigen(x, y, p.rot, m.W, m.H), id = D.nuevoId();
+  if (elegir) H.obj = id;
+  D.cambiar(() => pagina().objs.push({ ...o, id, cx, cy, ang: (360 - p.rot) % 360 }));
+}
+function soltarObjeto() {
+  const o = objeto(); H.obj = null; D.cortarClave();
+  // Un texto que quedó vacío no se ve: se saca.
+  if (o?.tipo === 'texto' && !o.txt.trim()) { const p = pagina(); D.cambiar(() => { p.objs = p.objs.filter(x => x !== o); }); }
+}
+function soltarHoja() { soltarObjeto(); usar(null); }
+
+const punto = e => { const r = $('papel').getBoundingClientRect(); return [(e.clientX - r.left) / H.escala, (e.clientY - r.top) / H.escala]; };
+let gesto = null;
+$('papel').onpointerdown = e => {
+  if (e.button || P.tab !== 'firmar' || gesto || !H.m) return;
+  const caja = e.target.closest('.caja'), [x, y] = punto(e);
+  if (H.uso === 'texto' || H.uso === 'nota') return; // se resuelve al soltar, así se puede desplazar la hoja
+  if (H.uso) {
+    e.preventDefault(); $('papel').setPointerCapture(e.pointerId);
+    gesto = { id: e.pointerId, tipo: 'trazar', pts: [[x, y]] };
+  } else if (caja) {
+    e.preventDefault(); $('papel').setPointerCapture(e.pointerId);
+    if (H.obj !== caja.dataset.id) { soltarObjeto(); H.obj = caja.dataset.id; refrescar(); }
+    const o = objeto();
+    gesto = { id: e.pointerId, tipo: e.target.tagName === 'I' ? 'agrandar' : 'mover', x, y, o: structuredClone(o), d: D.medida(o), clave: 'gesto' + D.nuevoId() };
+  }
+};
+$('papel').onpointermove = e => {
+  if (gesto?.id !== e.pointerId) return;
+  const [x, y] = punto(e), p = pagina();
+  if (gesto.tipo === 'trazar') {
+    for (const c of e.getCoalescedEvents?.() || [e]) gesto.pts.push(punto(c));
+    if (H.uso !== 'dibujar') gesto.pts = [gesto.pts[0], [x, y]];
+    vistaPrevia(); return;
+  }
+  const dx = x - gesto.x, dy = y - gesto.y;
+  if (!gesto.movio && Math.hypot(dx, dy) * H.escala < 4) return;
+  gesto.movio = true;
+  if (gesto.tipo === 'mover') {
+    const [ax, ay] = D.girarVector(dx, dy, -p.rot);
+    cambiarObjeto(o => { o.cx = Math.max(0, Math.min(H.m.W, gesto.o.cx + ax)); o.cy = Math.max(0, Math.min(H.m.H, gesto.o.cy + ay)); }, gesto.clave);
+    return;
+  }
+  // Agrandar desde la esquina: la esquina opuesta queda quieta.
+  const [lx, ly] = D.girarVector(dx, dy, -(gesto.o.ang + p.rot)), g = gesto.o, d = gesto.d;
+  cambiarObjeto(o => {
+    if (o.tipo === 'texto') o.tam = Math.round(Math.max(4, Math.min(200, g.tam * Math.max(0.1, 1 + (lx / d.w + ly / d.h) / 2))) * 2) / 2;
+    else if (o.tipo === 'img') { const k = Math.max(0.05, 1 + (lx * d.w + ly * d.h) / (d.w * d.w + d.h * d.h)); o.w = d.w * k; o.h = d.h * k; }
+    else { o.w = Math.max(2, d.w + lx); o.h = o.clase === 'subrayar' ? 0 : Math.max(o.tipo === 'rect' ? 2 : 0, d.h + ly); }
+    const f = D.medida(o), [sx, sy] = D.girarVector((f.w - d.w) / 2, (f.h - d.h) / 2, o.ang);
+    o.cx = g.cx + sx; o.cy = g.cy + sy;
+  }, gesto.clave);
+};
+$('papel').onpointerup = $('papel').onpointercancel = e => {
+  if (gesto?.id === e.pointerId) {
+    const g = gesto; gesto = null; D.cortarClave();
+    if (g.tipo === 'trazar') { const o = e.type === 'pointerup' && trazado(g.pts); if (o) poner(o.o, o.x, o.y, false); else refrescarHoja(); }
+  }
+};
+$('papel').onclick = e => {
+  if (P.tab !== 'firmar') return;
+  if (H.uso === 'texto' || H.uso === 'nota') {
+    const [x, y] = punto(e), nota = H.uso === 'nota';
+    const o = { tipo: 'texto', txt: '', tam: H.tam || 12, color: '#000000', neg: false, ...(nota && { fondo: '#ffe45c' }) }, d = D.medida(o);
+    usar(null); poner(o, x + d.w / 2, y);
+    mostrarObjeto(); // tiene que estar a la vista para poder escribir
+    $('otxt').focus({ preventScroll: true });
+  } else if (!H.uso && !e.target.closest('.caja') && H.obj && e.target.closest('#papel') && !recien) { soltarObjeto(); refrescar(); }
+};
+// Con el puntero capturado, el clic que sigue a mover una caja llega a la hoja: no tiene que soltarla.
+let recien = false;
+$('papel').addEventListener('pointerdown', e => { recien = !!e.target.closest('.caja'); }, true);
+
+// Convierte los puntos marcados en un objeto. Devuelve null si fue apenas un toque.
+function trazado(pts) {
+  const u = H.uso, xs = () => pts.map(p => p[0]), ys = () => pts.map(p => p[1]);
+  if (u === 'subrayar') pts = [pts[0], [pts[pts.length - 1][0], pts[0][1]]];
+  const x0 = Math.min(...xs()), x1 = Math.max(...xs()), y0 = Math.min(...ys()), y1 = Math.max(...ys()), w = x1 - x0, h = y1 - y0, x = (x0 + x1) / 2, y = (y0 + y1) / 2;
+  if (Math.max(w, h) * H.escala < 5 && u !== 'dibujar') return null;
+  if (u === 'resaltar' || u === 'tapar') return w > 1 && h > 1 ? { x, y, o: { tipo: 'rect', clase: u, w, h, color: u === 'tapar' ? '#000000' : H.color.resaltar } } : null;
+  return { x, y, o: { tipo: 'trazo', clase: u, w, h, color: H.color[u], grosor: H.grosor[u], pts: pts.map(p => [w ? (p[0] - x) / w : 0, h ? (p[1] - y) / h : 0]) } };
+}
+let pendiente = false;
+function vistaPrevia() {
+  if (pendiente) return;
+  pendiente = true;
+  requestAnimationFrame(async () => {
+    pendiente = false;
+    const t = gesto?.tipo === 'trazar' && trazado(gesto.pts); if (!t) return;
+    const p = pagina(), m = H.m, [cx, cy] = D.alOrigen(t.x, t.y, p.rot, m.W, m.H), c = $('vista');
+    const prueba = { ...p, objs: [...p.objs, { ...t.o, id: 'prueba', cx, cy, ang: (360 - p.rot) % 360 }] };
+    await pintarHoja(prueba, m, c.width / m.w, c.width, c.height);
+  });
+}
+
+/* ---------- lo elegido ---------- */
+function mostrarObjeto() {
+  const o = objeto();
+  $('objeto').hidden = !o;
+  if (!o) return;
+  const texto = o.tipo === 'texto', conTinta = o.fondo || o.tipo === 'trazo' || o.clase === 'resaltar';
+  $('detexto').hidden = !texto; $('deimagen').hidden = o.tipo !== 'img'; $('ogirar').hidden = o.tipo !== 'texto' && o.tipo !== 'img';
+  $('otintas').hidden = !conTinta; if (conTinta) marcarTinta($('otintas'), o.fondo || o.color);
+  if (texto) {
+    if ($('otxt') !== document.activeElement || $('otxt').value.replace(/\r/g, '') !== o.txt) $('otxt').value = o.txt;
+    if ($('otam') !== document.activeElement) $('otam').value = o.tam;
+    $('ocolor').value = o.color; $('oneg').setAttribute('aria-pressed', o.neg);
+    const feos = D.raros(o.txt);
+    $('firmarmsg').textContent = feos.length ? 'Estos signos no se pueden usar en el PDF y no van a salir: ' + feos.join(' ') : '';
+  } else if (o.tipo === 'img') $('oancho').value = o.w / H.m.w * 100;
+}
+// Cambia un texto dejando quieta su esquina de arriba a la izquierda.
+function cambiarTexto(fn, clave) {
+  cambiarObjeto(o => {
+    const a = D.medida(o); fn(o);
+    const b = D.medida(o), [x, y] = D.girarVector((b.w - a.w) / 2, (b.h - a.h) / 2, o.ang);
+    o.cx += x; o.cy += y;
+  }, clave);
+}
+$('otxt').oninput = () => cambiarTexto(o => { o.txt = $('otxt').value; }, 'txt');
+$('otam').oninput = () => { const t = +$('otam').value; if (t >= 4 && t <= 200) { H.tam = t; cambiarTexto(o => { o.tam = t; }, 'tam'); } };
+$('ocolor').oninput = () => cambiarObjeto(o => { o.color = $('ocolor').value; }, 'color');
+$('oneg').onclick = () => cambiarTexto(o => { o.neg = !o.neg; });
+$('oancho').oninput = () => cambiarObjeto(o => { const k = $('oancho').value / 100 * H.m.w / o.w; o.w *= k; o.h *= k; }, 'ancho');
+$('ogirar').onclick = () => cambiarObjeto(o => { o.ang = (o.ang + 90) % 360; });
+const quitarObjeto = () => { const id = H.obj; H.obj = null; D.cambiar(() => { const p = pagina(); p.objs = p.objs.filter(o => o.id !== id); }); };
+$('oborrar').onclick = quitarObjeto;
+$('orepetir').onclick = () => tarea('Repitiendo…', async () => {
+  const o = structuredClone(objeto()), p = pagina(), m = H.m, [x, y] = D.alFinal(o.cx, o.cy, p.rot, m.W, m.H), ang = o.ang + p.rot, otras = [];
+  for (const q of D.estado.paginas) if (q !== p) {
+    const n = await D.medidas(q), [cx, cy] = D.alOrigen(x / m.w * n.w, y / m.h * n.h, q.rot, n.W, n.H);
+    otras.push([q.id, { ...o, id: D.nuevoId(), cx, cy, ang: (ang - q.rot + 720) % 360 }]);
+  }
+  if (!otras.length) return 'El documento tiene una sola página.';
+  D.cambiar(e => otras.forEach(([id, c]) => e.paginas.find(q => q.id === id)?.objs.push(c)));
+  return 'Quedó en las ' + D.estado.paginas.length + ' páginas.';
+});
+function teclaHoja(e) {
+  if (P.tab !== 'firmar') return;
+  if (e.key === 'Escape') { soltarHoja(); refrescar(); return; }
+  if (!objeto()) return;
+  if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); quitarObjeto(); return; }
+  const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (!d || e.target.type === 'range') return;
+  e.preventDefault();
+  const k = e.shiftKey ? 10 : 1, [x, y] = D.girarVector(d[0] * k, d[1] * k, -pagina().rot);
+  cambiarObjeto(o => { o.cx = Math.max(0, Math.min(H.m.W, o.cx + x)); o.cy = Math.max(0, Math.min(H.m.H, o.cy + y)); }, 'flechas');
+}
+
+/* ---------- imágenes y firma ---------- */
+async function ponerImagen(archivo, parte) {
+  const r = await D.nuevoRecurso(archivo), m = H.m, w = Math.min(m.w * parte, m.h * 0.5 * r.w / r.h), h = w * r.h / r.w;
+  // Va al centro de lo que se está viendo.
+  const a = $('mesa').getBoundingClientRect(), b = $('papel').getBoundingClientRect();
+  const medio = (desde, hasta, inicio, largo) => Math.max(0, Math.min(largo, ((desde + hasta) / 2 - inicio) / H.escala));
+  usar(null); soltarObjeto();
+  poner({ tipo: 'img', rec: r.id, w, h }, medio(Math.max(a.left, b.left), Math.min(a.right, b.right), b.left, m.w), medio(Math.max(a.top, b.top), Math.min(a.bottom, b.bottom), b.top, m.h));
+}
+$('ponerimagen').onclick = () => $('imagen').click();
+$('imagen').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) tarea('Abriendo la imagen…', async () => { await ponerImagen(f, 0.35); return 'Arrastrala a su lugar.'; }); };
+
+const F = { trazos: [], tinta: '#111111', actual: null };
+const lienzo = $('trazo');
+function pintarFirma() {
+  const d = devicePixelRatio || 1, r = lienzo.getBoundingClientRect(), x = lienzo.getContext('2d');
+  if (lienzo.width !== Math.round(r.width * d)) { lienzo.width = Math.round(r.width * d); lienzo.height = Math.round(r.height * d); }
+  x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, r.width, r.height);
+  x.strokeStyle = '#c4d2d4'; x.lineWidth = 1; x.beginPath(); x.moveTo(24, r.height * 0.75); x.lineTo(r.width - 24, r.height * 0.75); x.stroke();
+  trazarFirma(x);
+  $('usarfirma').disabled = !F.trazos.length;
+}
+function trazarFirma(x) {
+  x.strokeStyle = x.fillStyle = F.tinta; x.lineWidth = 3; x.lineCap = x.lineJoin = 'round';
+  for (const t of F.trazos) {
+    x.beginPath(); x.moveTo(...t[0]);
+    if (t.length < 3) x.lineTo(t[t.length - 1][0] + 0.1, t[t.length - 1][1]);
+    for (let i = 1; i < t.length - 1; i++) x.quadraticCurveTo(...t[i], (t[i][0] + t[i + 1][0]) / 2, (t[i][1] + t[i + 1][1]) / 2);
+    x.stroke();
+  }
+}
+const puntoFirma = e => { const r = lienzo.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+lienzo.onpointerdown = e => { if (F.actual !== null || e.button) return; e.preventDefault(); lienzo.setPointerCapture(e.pointerId); F.actual = e.pointerId; F.trazos.push([puntoFirma(e)]); pintarFirma(); };
+lienzo.onpointermove = e => { if (F.actual !== e.pointerId) return; for (const c of e.getCoalescedEvents?.() || [e]) F.trazos[F.trazos.length - 1].push(puntoFirma(c)); pintarFirma(); };
+lienzo.onpointerup = lienzo.onpointercancel = e => { if (F.actual === e.pointerId) F.actual = null; };
+$('firmar').querySelectorAll('[data-tinta]').forEach((b, _, l) => { b.onclick = () => { F.tinta = b.dataset.tinta; l.forEach(x => x.setAttribute('aria-pressed', x === b)); pintarFirma(); }; });
+const limpiarFirma = () => { F.trazos = []; F.actual = null; pintarFirma(); };
+$('borrarfirma').onclick = limpiarFirma;
+$('cancelarfirma').onclick = () => $('firmar').close();
+const colocarFirma = blob => { $('firmar').close(); tarea('Poniendo la firma…', async () => { await ponerImagen(blob, 0.3); return 'Arrastrala a su lugar. Desde la esquina cambiás el tamaño.'; }); };
+async function mostrarGuardadas() {
+  const l = await D.firmas.lista(), caja = $('guardadas').querySelector('.fila');
+  $('guardadas').hidden = !l.length;
+  caja.replaceChildren(...l.map(f => {
+    const img = crear('img', { alt: 'Firma guardada', src: URL.createObjectURL(f.blob) }); img.onload = () => URL.revokeObjectURL(img.src);
+    const x = crear('button', { type: 'button', textContent: '×', title: 'Borrar esta firma', onclick: async () => { await D.firmas.borrar(f.id); mostrarGuardadas(); } });
+    x.setAttribute('aria-label', 'Borrar esta firma');
+    return crear('div', { className: 'guardada' }, crear('button', { type: 'button', onclick: () => colocarFirma(f.blob) }, img), x);
+  }));
+}
+$('ponerfirma').onclick = async () => { avisar(''); await mostrarGuardadas(); $('firmar').showModal(); limpiarFirma(); };
+$('usarfirma').onclick = async () => {
+  const xs = F.trazos.flat().map(p => p[0]), ys = F.trazos.flat().map(p => p[1]), x0 = Math.min(...xs) - 4, y0 = Math.min(...ys) - 4, k = 3;
+  const c = crear('canvas', { width: Math.ceil((Math.max(...xs) + 4 - x0) * k), height: Math.ceil((Math.max(...ys) + 4 - y0) * k) }), x = c.getContext('2d');
+  x.scale(k, k); x.translate(-x0, -y0); trazarFirma(x);
+  const blob = await new Promise(ok => c.toBlob(ok, 'image/png'));
+  if ($('recordarfirma').checked) try { await D.firmas.sumar(blob); } catch (e) { console.warn('No se pudo guardar la firma', e); }
+  colocarFirma(blob);
+};
+
+/* ---------- números, texto fijo y marca de agua ---------- */
+const LUGARES = [['ai', 'Abajo a la izquierda'], ['ac', 'Abajo al centro'], ['ad', 'Abajo a la derecha'], ['ri', 'Arriba a la izquierda'], ['rc', 'Arriba al centro'], ['rd', 'Arriba a la derecha']];
+for (const s of [$('numpos'), $('fijopos')]) s.append(...LUGARES.map(([v, t]) => crear('option', { value: v, textContent: t })));
+$('numfmt').querySelectorAll('option').forEach(o => { o.value = o.textContent; o.textContent = o.value.replace('{n}', 1).replace('{total}', 10); });
+const AJUSTES = [
+  ['numon', 'num', 'on'], ['numfmt', 'num', 'fmt'], ['numpos', 'num', 'pos'], ['numportada', 'num', 'sinPortada'],
+  ['fijoon', 'fijo', 'on'], ['fijotxt', 'fijo', 'txt'], ['fijopos', 'fijo', 'pos'], ['fijotam', 'fijo', 'tam'],
+  ['marcaon', 'marca', 'on'], ['marcatxt', 'marca', 'txt'], ['marcaop', 'marca', 'op'], ['marcadiag', 'marca', 'diag']
+];
+function mostrarMarcas() {
+  const M = D.estado.marcas;
+  for (const [id, g, k] of AJUSTES) { const c = $(id); if (c === document.activeElement && c.type !== 'checkbox') continue; if (c.type === 'checkbox') c.checked = M[g][k]; else c.value = M[g][k]; }
+  $('numcaja').hidden = !M.num.on; $('fijocaja').hidden = !M.fijo.on; $('marcacaja').hidden = !M.marca.on;
+  $('marcasen').hidden = !M.num.on && !M.fijo.on && !M.marca.on;
+  $('entodas').setAttribute('aria-pressed', !M.en); $('enelegidas').setAttribute('aria-pressed', !!M.en);
+  const n = M.en ? D.estado.paginas.filter(p => M.en.includes(p.id)).length : P.elegidas.size;
+  $('enelegidas').textContent = 'Solo en las elegidas' + (n ? ' (' + n + ')' : '');
+  const feos = D.raros((M.fijo.on ? M.fijo.txt : '') + (M.marca.on ? M.marca.txt : ''));
+  $('marcasmsg').textContent = feos.length ? 'Estos signos no se pueden usar en el PDF y no van a salir: ' + feos.join(' ') : '';
+}
+for (const [id, g, k] of AJUSTES) $(id).oninput = () => {
+  const c = $(id), v = c.type === 'checkbox' ? c.checked : c.type === 'number' || c.type === 'range' ? +c.value : c.value;
+  if (c.type === 'number' && !(v >= +c.min && v <= +c.max)) return;
+  D.cambiar(e => { e.marcas[g][k] = v; }, c.type === 'checkbox' ? null : 'marca-' + id);
+  mostrarMarcas();
+  if (v === true && k === 'on' && g !== 'num') $(g + 'txt').focus();
+};
+$('entodas').onclick = () => { D.cambiar(e => { e.marcas.en = null; }); mostrarMarcas(); };
+$('enelegidas').onclick = () => {
+  if (!P.elegidas.size) { avisar('Primero elegí las páginas en «Páginas» y después volvé acá.'); return; }
+  D.cambiar(e => { e.marcas.en = [...P.elegidas]; }); mostrarMarcas();
+};
+tabs.find(b => b.dataset.t === 'marcas').addEventListener('click', mostrarMarcas);
+
+function prepararHoja() { usar(null); mostrarMarcas(); }

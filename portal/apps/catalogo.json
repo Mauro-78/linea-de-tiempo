@@ -22,12 +22,12 @@
   {
     "id": "pdf",
     "nombre": "Editar PDF",
-    "descripcion": "Unir, separar, rotar, numerar y firmar.",
+    "descripcion": "Unir, ordenar, firmar, escribir, marcar, tapar datos y achicar el peso.",
     "icono": "iconos/pdf.svg",
     "carpeta": "apps/pdf/",
     "sinConexion": "sí",
     "ayudantePC": false,
-    "lista": false
+    "lista": true
   },
   {
     "id": "archivos",
