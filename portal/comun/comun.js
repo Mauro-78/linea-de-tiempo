@@ -15,7 +15,7 @@
   // La ayuda se escribe en cada página, dentro de <template id="ayuda">.
   function encabezado({ titulo, inicio = false }) {
     const primero = inicio
-      ? crear('img', { className: 'p-logo', src: RAIZ + 'iconos/portal.svg', alt: '' })
+      ? crear('img', { className: 'p-logo', src: RAIZ + 'iconos/portal-192.png', alt: '' })
       : crear('a', { className: 'p-volver', href: RAIZ, innerHTML: VOLVER + 'Portal' });
     if (!inicio) primero.setAttribute('aria-label', 'Volver al portal');
 

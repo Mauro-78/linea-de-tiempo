@@ -20,7 +20,6 @@ const ARCHIVOS = [
   'librerias/pdfjs/pdf.min.js',
   'librerias/pdfjs/pdf.worker.min.js',
   'librerias/jszip/jszip.min.js',
-  'iconos/portal.svg',
   'iconos/portal-192.png',
   'iconos/fondos.svg',
   'iconos/pdf.svg',
