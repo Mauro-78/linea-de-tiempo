@@ -5,6 +5,7 @@ Van copiadas acá para que el portal ande sin internet.
 | Carpeta | Qué es | Versión | Licencia |
 |---|---|---|---|
 | `pdfjs/` | pdf.js, para leer PDF | 3.11.174 | Apache 2.0 |
+| `pdflib/` | pdf-lib, para armar y modificar PDF | 1.17.1 | MIT |
 | `jszip/` | JSZip, para armar ZIP | 3.10.1 | MIT o GPLv3 |
 | `supabase/` | supabase-js, para el ingreso y los datos | 2.121.0 | MIT |
 | `recorte/ort*` | ONNX Runtime Web, para usar el modelo en el navegador | 1.31.1 | MIT |

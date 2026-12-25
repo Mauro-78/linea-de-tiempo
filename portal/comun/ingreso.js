@@ -83,6 +83,7 @@
     try { await sb.auth.signOut({ scope: 'local' }); } catch (e) {}
     localStorage.removeItem(SESION);
     localStorage.removeItem('lt_cache_v5'); // la copia sin internet de la Línea de Tiempo, igual que al salir desde ella
+    window.indexedDB?.deleteDatabase('portal-pdf'); // el trabajo sin guardar y las firmas de Editar PDF
     cerrar();
   }
 
