@@ -531,6 +531,8 @@ body.panel-open main{margin-right:var(--panel)}
 // ════════════════════════════════════════════════════════════════════════════
 const SB_URL='https://pzntuakiojjivcwcypvv.supabase.co';
 const SB_KEY='sb_publishable_nJaZ8NDiBwMcj2KNC6UwcQ_5i40ncxa';
+// La app instalada abre con index.html; los links y los correos llevan siempre la dirección corta
+const DIRECCION=location.origin+location.pathname.replace(/index\.html$/,'');
 const BUCKET='imagenes';
 const LS_CACHE='lt_cache_v5', LS_PREFS='lt_prefs_v2';
 const MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
@@ -664,12 +666,12 @@ async function loginSubmit(){
       const {data,error}=await sb.auth.signInWithPassword({email,password:p});
       if(error) throw error; user=data.user; $('lg-pass').value=''; await start();
     }else if(loginM==='signup'){
-      const {data,error}=await sb.auth.signUp({email,password:p,options:{emailRedirectTo:location.origin+location.pathname}});
+      const {data,error}=await sb.auth.signUp({email,password:p,options:{emailRedirectTo:DIRECCION}});
       if(error) throw error;
       if(data.session){user=data.user;await start();}
       else{loginMode('login');$('lg-email').value=email;loginMsg('Listo. Revisá tu correo y tocá el enlace para confirmar; después entrá con tu contraseña.');}
     }else if(loginM==='reset'){
-      const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
+      const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:DIRECCION});
       if(error) throw error; loginMsg('Si el email tiene acceso, te llegó un correo con el enlace.');
     }else{
       const {error}=await sb.auth.updateUser({password:p});
@@ -940,7 +942,7 @@ function renderPanel(){
   </div>`;
 }
 function centerFromPanel(id){if(innerWidth<=900)closePanel();focusEvent(id);}
-function copyLink(id){const u=`${location.origin}${location.pathname}#e=${id}`;(navigator.clipboard?.writeText(u)||Promise.reject()).then(()=>toast('Link copiado')).catch(()=>confirmBox('Copiá este link:','Listo',u));}
+function copyLink(id){const u=`${DIRECCION}#e=${id}`;(navigator.clipboard?.writeText(u)||Promise.reject()).then(()=>toast('Link copiado')).catch(()=>confirmBox('Copiá este link:','Listo',u));}
 function openFromHash(){const m=location.hash.match(/^#e=(\d+)/);if(m&&events.some(e=>e.id===+m[1])){openEvent(+m[1]);if(view==='timeline'&&innerWidth>900)focusEvent(+m[1]);}}
 window.addEventListener('hashchange',()=>{if(user&&events.length)openFromHash();});
 

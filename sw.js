@@ -1,5 +1,5 @@
 // Red primero: siempre la última versión; si no hay conexión, la copia guardada.
-const CACHE = 'lt-v6';
+const CACHE = 'lt-v7';
 // portal/comun: el encabezado y los colores, que son los mismos en todo el portal.
 const SHELL = ['./', 'index.html', 'logo.svg', 'favicon.svg', 'manifest.json', 'icon-192.png',
   'portal/comun/estilo.css', 'portal/comun/comun.js'];
