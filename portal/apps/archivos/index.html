@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#19272a">
+<title>Renombrar y convertir · Portal personal</title>
+<script>(function(){var t;try{t=localStorage.getItem('portal_tema')}catch(e){}if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.dataset.theme=t})()</script>
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="icon" href="../../iconos/archivos.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../comun/estilo.css">
+<link rel="stylesheet" href="archivos.css">
+</head>
+<body>
+<main id="app">
+  <div class="tabs" role="tablist" aria-label="Qué querés hacer">
+    <button type="button" role="tab" data-t="renombrar" aria-selected="true">Renombrar</button>
+    <button type="button" role="tab" data-t="convertir" aria-selected="false">Word a PDF y al revés</button>
+  </div>
+
+  <section id="t-renombrar">
+    <input type="file" id="r-entrada" multiple hidden>
+    <div class="tarjeta">
+      <h2>1. Elegí los archivos</h2>
+      <div class="fila">
+        <button class="btn main" id="r-carpeta" type="button">Elegir una carpeta</button>
+        <button class="btn" id="r-archivos" type="button">Elegir archivos</button>
+      </div>
+      <p class="hint" id="r-origen" role="status"></p>
+      <div class="fila" id="r-filtros" hidden>
+        <label class="chk" id="r-cajasub"><input type="checkbox" id="r-sub"> Incluir las carpetas de adentro</label>
+        <label class="fila tipos">Solo estos tipos <input type="text" id="r-tipos" placeholder="pdf, docx" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      </div>
+    </div>
+
+    <div class="tarjeta">
+      <h2>2. Qué hacer con el nombre</h2>
+      <div class="seg" id="r-modo" role="group" aria-label="Qué hacer con el nombre">
+        <button type="button" data-m="pre" aria-pressed="true">Agregar al principio</button>
+        <button type="button" data-m="suf" aria-pressed="false">Agregar al final</button>
+        <button type="button" data-m="quitar" aria-pressed="false">Quitar texto</button>
+        <button type="button" data-m="reemp" aria-pressed="false">Reemplazar texto</button>
+      </div>
+      <div class="textos">
+        <label class="grp"><span class="lbl" id="r-rotulo">Texto para agregar</span><input type="text" id="r-texto" placeholder="OBRA 12 - " autocomplete="off" spellcheck="false"></label>
+        <label class="grp" id="r-cajapor" hidden><span class="lbl">Cambiarlo por</span><input type="text" id="r-por" autocomplete="off" spellcheck="false"></label>
+      </div>
+      <label class="chk"><input type="checkbox" id="r-limpiar" checked> Quitar los espacios que sobren en las puntas del nombre</label>
+    </div>
+
+    <div class="tarjeta" id="r-caja" hidden>
+      <div class="fila cab"><h2>3. Revisá cómo quedan</h2><button class="btn" id="r-todos" type="button">Todos</button><button class="btn" id="r-ninguno" type="button">Ninguno</button></div>
+      <p class="hint" id="r-cuenta" role="status"></p>
+      <ul class="lista" id="r-lista"></ul>
+    </div>
+    <div class="pie" id="r-pie" hidden>
+      <button class="btn" id="r-deshacer" type="button" hidden>Deshacer</button>
+      <button class="btn" id="r-compartir" type="button" hidden>Compartir</button>
+      <button class="btn main" id="r-hacer" type="button">Renombrar</button>
+    </div>
+  </section>
+
+  <section id="t-convertir" hidden>
+    <input type="file" id="c-entrada" accept=".docx,.doc,.docm,.rtf,.odt,.pdf" multiple hidden>
+    <div class="tarjeta">
+      <h2>1. Qué querés hacer</h2>
+      <div class="seg dos" id="c-modo" role="group" aria-label="Qué convertir">
+        <button type="button" data-m="pdf" aria-pressed="true">Word a PDF</button>
+        <button type="button" data-m="word" aria-pressed="false">PDF a Word</button>
+      </div>
+      <p class="hint" id="c-explica"></p>
+      <div class="bajar" id="c-bajar" hidden><p></p><button class="btn" type="button">Bajarlo ahora</button></div>
+    </div>
+    <div class="tarjeta">
+      <h2>2. Elegí los archivos</h2>
+      <div class="fila">
+        <button class="btn main" id="c-archivos" type="button">Elegir archivos</button>
+        <button class="btn" id="c-carpeta" type="button">Elegir una carpeta</button>
+      </div>
+      <p class="hint" id="c-origen" role="status">Tus archivos no salen de este equipo.</p>
+      <div class="grp" id="c-opciones" hidden>
+        <label class="chk"><input type="checkbox" id="c-sub"> Incluir las carpetas de adentro</label>
+        <label class="chk"><input type="checkbox" id="c-aparte"> Guardar en una carpeta aparte, «Convertidos»</label>
+      </div>
+    </div>
+    <div class="tarjeta" id="c-caja" hidden>
+      <div class="fila cab"><h2>3. Archivos</h2><button class="btn" id="c-todos" type="button">Todos</button><button class="btn" id="c-ninguno" type="button">Ninguno</button></div>
+      <p class="hint" id="c-cuenta" role="status"></p>
+      <ul class="lista" id="c-lista"></ul>
+    </div>
+    <div class="pie" id="c-pie" hidden>
+      <button class="btn" id="c-cancelar" type="button" hidden>Cancelar</button>
+      <button class="btn" id="c-compartir" type="button" hidden>Compartir</button>
+      <button class="btn" id="c-hacer" type="button">Convertir</button>
+      <button class="btn main" id="c-guardar" type="button" hidden>Guardar</button>
+    </div>
+  </section>
+  <div class="soltar" aria-hidden="true">Soltá los archivos acá</div>
+</main>
+<div id="aviso" role="status" hidden></div>
+
+<dialog class="cuadro" id="pregunta"><form method="dialog">
+  <h2></h2><p></p>
+  <div class="fila fin"><button class="btn" value="no" type="submit"></button><button class="btn main" value="si" type="submit"></button></div>
+</form></dialog>
+
+<template id="ayuda">
+  <h3>Qué hace</h3>
+  <p>Cambia el nombre de muchos archivos juntos, y pasa documentos de Word a PDF y de PDF a Word. Tus archivos no salen de este equipo.</p>
+  <h3>Renombrar</h3>
+  <ul>
+    <li><b>Elegir una carpeta:</b> muestra todo lo que hay adentro. El navegador te pide permiso para modificarla.</li>
+    <li><b>Elegir archivos:</b> en la PC te pide también la carpeta donde están, porque sin eso el navegador no deja cambiarles el nombre.</li>
+    <li>Elegí qué hacer y escribí el texto. Abajo ves cómo queda cada nombre antes de cambiar nada.</li>
+    <li>Destildá los que no quieras tocar y apretá <b>Renombrar</b>.</li>
+  </ul>
+  <p>Los espacios cuentan: para que quede «OBRA 12 - Plano» escribí «OBRA 12 - », con el espacio al final. La terminación (.pdf, .docx) nunca cambia. Mayúsculas y minúsculas cuentan como distintas al quitar o reemplazar.</p>
+  <h3>Deshacer</h3>
+  <p><b>Deshacer</b> devuelve los nombres anteriores. Funciona mientras no cierres la app ni elijas otros archivos.</p>
+  <h3>Cuáles no se tocan</h3>
+  <p>Si un nombre quedaría vacío, repetido o con un signo que Windows no acepta, ese archivo aparece marcado y queda como está. Si el texto ya está en ese lugar, no se agrega dos veces.</p>
+  <h3>Renombrar en el celular</h3>
+  <p>Con <b>Elegir archivos</b>, el original no cambia: se guarda una copia con el nombre nuevo, o la compartís por WhatsApp o correo. Si tu celular permite <b>Elegir una carpeta</b>, ahí sí cambia el original.</p>
+  <h3>Word a PDF</h3>
+  <p>Acepta .docx, .doc, .docm, .rtf y .odt. Conserva encabezados, tablas, columnas e imágenes. Usa LibreOffice, no Word: en documentos complicados algo puede correrse un poco. Si el documento usa una letra poco común, sale con una parecida.</p>
+  <h3>PDF a Word</h3>
+  <p>Arma un Word para corregir, con párrafos, tablas e imágenes. Es aproximado: revisalo antes de usarlo. Si el PDF es un escaneo, la página queda como imagen y el texto no se puede editar.</p>
+  <h3>Dónde quedan</h3>
+  <ul>
+    <li>Si elegiste archivos, al terminar tocás <b>Guardar</b> o <b>Compartir</b>. Si son varios, en la PC elegís la carpeta; en el celular quizás bajen juntos en un ZIP.</li>
+    <li>Si elegiste una carpeta, se guardan solos al lado del original, o en «Convertidos».</li>
+    <li>El original no se toca. Si ya hay un archivo con ese nombre, el nuevo queda como «nombre (1)».</li>
+  </ul>
+  <h3>Qué no hace</h3>
+  <ul>
+    <li>No abre archivos con contraseña.</li>
+    <li>No cambia el nombre de las carpetas.</li>
+    <li>Convertir usa bastante memoria. En un celular chico puede no alcanzar: en ese caso hacelo en la PC.</li>
+  </ul>
+  <h3>Sin internet</h3>
+  <p>Sí. Renombrar anda siempre. Para convertir, la primera vez en cada equipo se baja el conversor: 77 MB para Word a PDF y 57 MB para PDF a Word. Después anda sin conexión.</p>
+</template>
+
+<script src="../../comun/comun.js"></script>
+<script src="../../librerias/supabase/supabase.js"></script>
+<script src="../../comun/ingreso.js"></script>
+<script>Portal.encabezado({ titulo: 'Renombrar y convertir' }); Portal.sinInternet();</script>
+<script src="../../librerias/jszip/jszip.min.js"></script>
+<script src="pantalla.js"></script>
+<script src="renombrar.js"></script>
+<script src="convertir.js"></script>
+</body>
+</html>

@@ -32,12 +32,12 @@
   {
     "id": "archivos",
     "nombre": "Renombrar y convertir",
-    "descripcion": "Cambiar nombres en lote y pasar de Word a PDF y al revés.",
+    "descripcion": "Cambiar el nombre de muchos archivos juntos, y pasar de Word a PDF y al revés.",
     "icono": "iconos/archivos.svg",
     "carpeta": "apps/archivos/",
     "sinConexion": "sí",
-    "ayudantePC": true,
-    "lista": false
+    "ayudantePC": false,
+    "lista": true
   },
   {
     "id": "explorador",
