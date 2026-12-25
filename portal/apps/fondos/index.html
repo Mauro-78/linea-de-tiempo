@@ -16,13 +16,9 @@
 <div class="app">
 <aside>
   <div>
-    <p class="sub">Quita el fondo o recorta con formas, desde una imagen o un PDF.</p>
+    <p class="sub">Saca el fondo, endereza, recorta y pone un fondo nuevo, desde una imagen o un PDF.</p>
   </div>
 
-  <div class="tabs" role="tablist">
-    <button type="button" role="tab" id="t-bg" data-t="bg" aria-selected="true">Fondo</button>
-    <button type="button" role="tab" id="t-crop" data-t="crop" aria-selected="false">Recortar</button>
-  </div>
 
   <div class="grp">
     <button class="btn main" id="pick" type="button">Elegir imagen o PDF</button>
@@ -49,6 +45,7 @@
       <div class="seg" id="tipos">
         <button type="button" data-k="color" aria-pressed="true">Plano, logo o firma</button>
         <button type="button" data-k="foto" aria-pressed="false">Foto de una persona u objeto</button>
+        <button type="button" data-k="nada" aria-pressed="false">Dejar el fondo como está</button>
       </div>
     </div>
     <div class="grp" id="c-foto" hidden>
@@ -83,10 +80,6 @@
       <p class="hint">Sirve para quitar también rellenos, como el azul de un auditorio: activá el botón y tocá ese color en la vista previa.</p>
     </div>
     </div>
-    <div class="grp">
-      <button class="btn main" id="dl" type="button">Descargar PNG</button>
-      <button class="btn" id="dlall" type="button" hidden>Descargar todas las páginas (ZIP)</button>
-    </div>
   </div>
 
   <div class="pane" id="p-crop" hidden>
@@ -119,33 +112,25 @@
       </div>
     </div>
     <div class="grp">
-      <label class="lbl" for="zoom2">Zoom <output id="zoomv"></output></label>
-      <input type="range" id="zoom2" min="0.1" max="8" step="0.01" value="1">
-      <label class="lbl" for="rot">Girar <output id="rotv"></output></label>
-      <input type="range" id="rot" min="-180" max="180" step="0.5" value="0">
-      <div class="row">
-        <button type="button" id="rl" aria-label="Girar 90 grados a la izquierda">⟲ 90°</button>
-        <button type="button" id="rr" aria-label="Girar 90 grados a la derecha">⟳ 90°</button>
-        <button type="button" id="flip" aria-pressed="false">Voltear</button>
-        <button type="button" id="center">Centrar</button>
-      </div>
-      <p class="hint">Arrastrá la imagen para moverla dentro del marco. Con la rueda del ratón o pellizcando con dos dedos hacés zoom, y con dos dedos también la girás.</p>
-    </div>
-    <div class="grp">
       <label class="lbl" for="bw">Borde <output id="bwv"></output></label>
       <div class="row"><input type="range" id="bw" min="0" max="30" value="0" style="flex:1"><input type="color" id="bc" value="#ffffff" aria-label="Color del borde"></div>
-      <label class="chk"><input type="checkbox" id="clean"> Recortar la imagen ya sin fondo (como quedó en la pestaña «Fondo»)</label>
     </div>
-    <div class="grp">
-      <button class="btn main" id="dlc" type="button">Descargar recorte PNG</button>
-      <p class="hint" id="csize"></p>
-    </div>
+    <p class="hint" id="csize"></p>
   </div>
-  <p class="hint" id="msg" role="status"></p>
+  <div class="grp">
+    <button class="btn main" id="dl" type="button">Descargar PNG</button>
+    <button class="btn" id="dlall" type="button" hidden>Descargar todas las páginas (ZIP)</button>
+    <p class="hint" id="msg" role="status"></p>
+  </div>
 </aside>
 
 <main>
-  <div class="bar">
+  <div class="tabs" role="tablist" aria-label="Qué hacer con la imagen">
+    <button type="button" role="tab" id="t-bg" data-t="bg" aria-selected="true">Sacar fondo</button>
+    <button type="button" role="tab" id="t-crop" data-t="crop" aria-selected="false">Girar y recortar</button>
+    <button type="button" role="tab" id="t-poner" data-t="poner" aria-selected="false">Poner fondo</button>
+  </div>
+  <div class="bar" id="ver">
     <span class="lbl" style="font-size:14px">Ver sobre</span>
     <div class="row" id="bgs">
       <button type="button" data-b="dark" aria-pressed="true">Oscuro</button>
@@ -155,6 +140,7 @@
     </div>
   </div>
   <div class="stage dark" id="stage">
+    <canvas id="tela" aria-hidden="true" hidden></canvas>
     <canvas id="sombra" aria-hidden="true" hidden></canvas>
     <canvas id="view" aria-label="Vista previa del resultado"></canvas>
     <canvas id="ccv" aria-label="Recorte: arrastrá para mover la imagen" tabindex="0" hidden></canvas>
@@ -195,13 +181,59 @@
       <button type="button" id="contodo">Foto entera</button>
     </div>
   </div>
+  <div class="herr" id="giro" hidden>
+    <label class="lbl" for="rot">Enderezar <output id="rotv"></output></label>
+    <div class="fila">
+      <button type="button" id="menosg" aria-label="Girar medio grado a la izquierda">−</button>
+      <input type="range" id="rot" min="-45" max="45" step="0.1" value="0">
+      <button type="button" id="masg" aria-label="Girar medio grado a la derecha">+</button>
+    </div>
+    <div class="fila">
+      <label class="lbl" for="zoom2">Zoom</label>
+      <input type="range" id="zoom2" min="0.1" max="8" step="0.01" value="1">
+      <output class="lbl" id="zoomv"></output>
+    </div>
+    <div class="row">
+      <button type="button" id="rl" aria-label="Girar 90 grados a la izquierda">⟲ 90°</button>
+      <button type="button" id="rr" aria-label="Girar 90 grados a la derecha">⟳ 90°</button>
+      <button type="button" id="flip" aria-pressed="false">Voltear</button>
+      <label class="chk"><input type="checkbox" id="llena"> Sin esquinas vacías</label>
+    </div>
+    <div class="row">
+      <button type="button" class="btn main" id="aplicar">Aplicar y seguir</button>
+      <button type="button" id="center">Descartar</button>
+      <button type="button" id="volver">Deshacer recorte</button>
+    </div>
+    <p class="hint" id="giromsg" role="status"></p>
+  </div>
+  <div class="herr" id="poner" hidden>
+    <div class="colores" role="group" aria-label="Fondo nuevo">
+      <button type="button" data-f="" class="nada" aria-label="Transparente" title="Transparente"></button>
+      <button type="button" data-f="#ffffff" style="background:#ffffff" aria-label="Blanco" title="Blanco"></button>
+      <button type="button" data-f="#d9dee0" style="background:#d9dee0" aria-label="Gris claro" title="Gris claro"></button>
+      <button type="button" data-f="#8a9599" style="background:#8a9599" aria-label="Gris" title="Gris"></button>
+      <button type="button" data-f="#111111" style="background:#111111" aria-label="Negro" title="Negro"></button>
+      <button type="button" data-f="#7db8e0" style="background:#7db8e0" aria-label="Celeste" title="Celeste"></button>
+      <button type="button" data-f="#1f4e8c" style="background:#1f4e8c" aria-label="Azul" title="Azul"></button>
+      <button type="button" data-f="#2f7d5b" style="background:#2f7d5b" aria-label="Verde" title="Verde"></button>
+      <button type="button" data-f="#c0392b" style="background:#c0392b" aria-label="Rojo" title="Rojo"></button>
+      <button type="button" data-f="#f2c94c" style="background:#f2c94c" aria-label="Amarillo" title="Amarillo"></button>
+      <button type="button" data-f="#f3ddc6" style="background:#f3ddc6" aria-label="Crema" title="Crema"></button>
+    </div>
+    <div class="row">
+      <label class="row">Otro color <input type="color" id="otro" value="#5cb8c4"></label>
+      <button type="button" id="conimagen" aria-pressed="false">Usar una imagen</button>
+      <input type="file" id="fondoarch" accept="image/*" hidden>
+    </div>
+    <p class="hint" id="ponermsg" role="status"></p>
+  </div>
 </main>
 </div>
 
 
 <template id="ayuda">
   <h3>Qué hace</h3>
-  <p>Saca el fondo de una imagen o de un PDF y la deja transparente. También recorta con formas. Tus archivos no salen de este equipo.</p>
+  <p>Saca el fondo de una imagen o de un PDF y la deja transparente. También la endereza, la recorta con formas y le pone un fondo nuevo, siempre sobre la misma imagen. Tus archivos no salen de este equipo.</p>
   <h3>Plano, logo o firma</h3>
   <p>Borra el fondo por color. Podés dejar las líneas en blanco, en negro o con sus colores.</p>
   <ul>
@@ -225,8 +257,17 @@
   </ul>
   <p>Si hay mucha gente, lo más rápido es tocar <b>Todo borrado</b> y después, con <b>Dejar esto</b>, tocar solo a quien querés conservar.</p>
   <p>Los retoques se pierden si abrís otra imagen o cerrás la página: descargá antes el PNG.</p>
-  <h3>Recortar</h3>
-  <p>Elegí una forma y acomodá la imagen: arrastrala, hacé zoom con la rueda o con dos dedos, y girala. Para recortarla ya sin fondo, tildá esa opción abajo de todo.</p>
+  <h3>Girar y recortar</h3>
+  <ul>
+    <li>Si la foto está inclinada, mové la barra <b>Enderezar</b>. Con − y + va de a medio grado. Las líneas sirven de guía.</li>
+    <li><b>Sin esquinas vacías</b> agranda la foto lo justo para que no queden huecos al girarla. Destildalo si querés achicarla dentro del marco.</li>
+    <li>Arrastrá la foto para acomodarla. Con la rueda o con dos dedos hacés zoom, y con dos dedos también la girás.</li>
+    <li>En el panel están las formas (círculo, óvalo, estrella y más), la proporción y el borde.</li>
+    <li><b>Aplicar y seguir</b> deja la foto así y seguís trabajando con ella. Si cambiás de pestaña o descargás, se aplica solo.</li>
+    <li><b>Deshacer recorte</b> vuelve a la foto de antes, con sus retoques. Lo que hayas hecho después del recorte se pierde.</li>
+  </ul>
+  <h3>Poner fondo</h3>
+  <p>Elegí un color o tocá <b>Usar una imagen</b>. El primer cuadradito vuelve a dejarlo transparente. El fondo sale en la descarga. Si solo querés enderezar o recortar, elegí <b>Dejar el fondo como está</b> en «¿Qué imagen es?».</p>
   <h3>PDF</h3>
   <p>Pasá las páginas con «Anterior» y «Siguiente». Con «Plano, logo o firma» podés descargar todas las páginas juntas en un ZIP.</p>
   <h3>Sin internet</h3>
@@ -240,6 +281,7 @@
 <script src="recorte.js"></script>
 <script src="fondos.js"></script>
 <script src="retoque.js"></script>
+<script src="armado.js"></script>
 <script>arrancar();</script>
 </body>
 </html>
