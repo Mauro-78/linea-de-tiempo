@@ -1,0 +1,81 @@
+// Lo que hace andar el portal sin internet.
+// IMPORTANTE: con cada cambio en el portal hay que subir el número de VERSION;
+// así los equipos que ya lo tienen avisan que hay una versión nueva.
+const VERSION = 1;
+const PREFIJO = 'portal-';
+const CACHE = PREFIJO + 'v' + VERSION;
+// Lo que descarga «Quitar fondo» para las fotos (62 MB). Se conserva entre versiones del portal.
+const MODELO = PREFIJO + 'modelo-1';
+const ARCHIVOS = [
+  './',
+  'manifest.webmanifest',
+  'comun/estilo.css',
+  'comun/comun.js',
+  'apps/catalogo.json',
+  'apps/fondos/',
+  'apps/fondos/fondos.css',
+  'apps/fondos/fondos.js',
+  'apps/fondos/recorte.js',
+  'apps/fondos/recorte-trabajo.js',
+  'librerias/pdfjs/pdf.min.js',
+  'librerias/pdfjs/pdf.worker.min.js',
+  'librerias/jszip/jszip.min.js',
+  'iconos/portal.svg',
+  'iconos/portal-192.png',
+  'iconos/fondos.svg',
+  'iconos/pdf.svg',
+  'iconos/archivos.svg',
+  'iconos/explorador.svg',
+  'iconos/linea.svg'
+];
+
+// Se saltea la copia temporal del navegador para no guardar archivos viejos.
+const pedir = ruta => new Request(ruta, { cache: 'reload' });
+
+async function completar() {
+  const c = await caches.open(CACHE);
+  const faltan = [];
+  for (const ruta of ARCHIVOS) if (!(await c.match(ruta))) faltan.push(ruta);
+  if (faltan.length) await c.addAll(faltan.map(pedir));
+}
+
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARCHIVOS.map(pedir))));
+});
+
+// Solo borra versiones viejas del portal: en esta misma dirección hay otras apps con sus copias.
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys()
+    .then(ks => Promise.all(ks.filter(k => k.startsWith(PREFIJO) && k !== CACHE && k !== MODELO).map(k => caches.delete(k))))
+    .then(() => self.clients.claim()));
+});
+
+self.addEventListener('message', e => {
+  if (e.data === 'actualizar') self.skipWaiting();
+  // Si otra app o el navegador borró la copia, la vuelve a armar mientras haya internet.
+  if (e.data === 'completar') e.waitUntil(completar().catch(() => {}));
+});
+
+// Con estos encabezados el navegador deja usar varios núcleos, y las fotos salen bastante más rápido.
+function conNucleos(r) {
+  const h = new Headers(r.headers);
+  h.set('Cross-Origin-Opener-Policy', 'same-origin');
+  h.set('Cross-Origin-Embedder-Policy', 'require-corp');
+  return new Response(r.body, { status: r.status, statusText: r.statusText, headers: h });
+}
+
+async function responder(pedido, u) {
+  const r = await (await caches.open(CACHE)).match(u.href)
+    || await (await caches.open(MODELO)).match(u.href)
+    || await fetch(pedido);
+  return r.ok && !r.redirected && /\/(apps\/fondos|librerias\/recorte)\//.test(u.pathname) ? conNucleos(r) : r;
+}
+
+self.addEventListener('fetch', e => {
+  if (e.request.method !== 'GET') return;
+  const u = new URL(e.request.url);
+  if (!u.href.startsWith(self.registration.scope)) return;
+  u.search = ''; u.hash = '';
+  u.pathname = u.pathname.replace(/index\.html$/, '');
+  e.respondWith(responder(e.request, u));
+});

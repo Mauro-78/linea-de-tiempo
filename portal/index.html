@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1a1a1c">
+<title>Portal personal</title>
+<script>(function(){var t;try{t=localStorage.getItem('portal_tema')}catch(e){}if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.dataset.theme=t})()</script>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="iconos/portal.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="iconos/portal-192.png">
+<link rel="stylesheet" href="comun/estilo.css">
+</head>
+<body>
+<main class="p-inicio">
+  <div class="p-banda" id="nueva" role="status" hidden><span>Hay una versión nueva del portal.</span><button class="p-btn" type="button">Actualizar</button></div>
+  <div class="p-banda" id="instalar" hidden><span>Podés tener el portal como una app en este equipo.</span><button class="p-btn" type="button">Instalar</button></div>
+  <h2>Mis herramientas</h2>
+  <div class="p-apps" id="listas"></div>
+  <h2>Próximamente</h2>
+  <div class="p-apps" id="faltan"></div>
+</main>
+
+<template id="ayuda">
+  <h3>Qué es</h3>
+  <p>Tus herramientas en un solo lugar. Tocá una para abrirla. Desde adentro volvés con el botón «Portal», arriba a la izquierda.</p>
+  <h3>Instalarlo como app</h3>
+  <ul>
+    <li><b>En la PC:</b> tocá «Instalar» si aparece arriba, o el ícono de instalar en la barra de direcciones de Chrome o Edge.</li>
+    <li><b>En Android:</b> abrilo con Chrome, tocá los tres puntitos y después «Instalar app» o «Agregar a la pantalla principal».</li>
+  </ul>
+  <h3>Sin internet</h3>
+  <p>Abrí el portal una vez con internet y esperá unos segundos. Después abre también sin conexión. Cada herramienta dice si funciona así: sí, parcial o no. Cuando no hay internet, arriba aparece «Sin conexión».</p>
+  <p>La Línea de Tiempo es «parcial»: muestra lo último que se cargó en ese equipo, pero para guardar cambios necesita internet.</p>
+  <h3>Modo día y modo noche</h3>
+  <p>Se cambia con el botón del sol o la luna. Queda guardado en ese equipo. La Línea de Tiempo tiene su propio botón.</p>
+  <h3>Versión nueva</h3>
+  <p>Cuando hay una mejora aparece el aviso «Hay una versión nueva». Tocá «Actualizar».</p>
+</template>
+
+<script src="comun/comun.js"></script>
+<script>
+Portal.encabezado({ titulo: 'Portal personal', inicio: true });
+Portal.sinInternet(actualizar => {
+  const n = document.getElementById('nueva');
+  n.hidden = false;
+  n.querySelector('button').onclick = actualizar;
+});
+
+addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  const i = document.getElementById('instalar');
+  i.hidden = false;
+  i.querySelector('button').onclick = () => { i.hidden = true; e.prompt(); };
+});
+
+const { crear } = Portal;
+fetch('apps/catalogo.json').then(r => r.json()).then(apps => {
+  for (const a of apps) {
+    const datos = crear('div', {}, crear('strong', { textContent: a.nombre }), crear('span', { textContent: a.descripcion }),
+      crear('small', { textContent: 'Sin conexión: ' + a.sinConexion + (a.ayudantePC ? ' · Una parte necesita la PC' : '') }));
+    const img = crear('img', { src: a.icono, alt: '' });
+    document.getElementById(a.lista ? 'listas' : 'faltan').append(a.lista
+      ? crear('a', { className: 'p-app', href: a.carpeta }, img, datos)
+      : crear('div', { className: 'p-app falta' }, img, datos));
+  }
+}).catch(() => {
+  document.getElementById('listas').textContent = 'No se pudo cargar la lista de herramientas. Conectate a internet y volvé a abrir el portal.';
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1a1a1c">
+<title>Quitar fondo · Portal personal</title>
+<script>(function(){var t;try{t=localStorage.getItem('portal_tema')}catch(e){}if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.dataset.theme=t})()</script>
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="icon" href="../../iconos/fondos.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../comun/estilo.css">
+<link rel="stylesheet" href="fondos.css">
+</head>
+<body>
+<div class="app">
+<aside>
+  <div>
+    <p class="sub">Quita el fondo o recorta con formas, desde una imagen o un PDF.</p>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" id="t-bg" data-t="bg" aria-selected="true">Fondo</button>
+    <button type="button" role="tab" id="t-crop" data-t="crop" aria-selected="false">Recortar</button>
+  </div>
+
+  <div class="grp">
+    <button class="btn main" id="pick" type="button">Elegir imagen o PDF</button>
+    <input type="file" id="file" accept="image/*,application/pdf,.pdf" hidden>
+    <p class="hint" id="fname">Mostrando un plano de ejemplo</p>
+  </div>
+
+  <div class="grp" id="pdfbox" hidden>
+    <span class="lbl">PDF <output id="pginfo"></output></span>
+    <div class="row">
+      <button type="button" id="prev" aria-label="Página anterior">‹ Anterior</button>
+      <button type="button" id="next" aria-label="Página siguiente">Siguiente ›</button>
+      <select id="dpi" aria-label="Resolución">
+        <option value="150">150 ppp</option>
+        <option value="200" selected>200 ppp</option>
+        <option value="300">300 ppp</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="pane" id="p-bg">
+    <div class="grp">
+      <span class="lbl">¿Qué imagen es?</span>
+      <div class="seg" id="tipos">
+        <button type="button" data-k="color" aria-pressed="true">Plano, logo o firma</button>
+        <button type="button" data-k="foto" aria-pressed="false">Foto de una persona u objeto</button>
+      </div>
+    </div>
+    <div class="grp" id="c-foto" hidden>
+      <p class="hint">Reconoce lo principal de la foto y saca el resto. La foto no sale de este equipo.</p>
+      <button class="btn main" id="getmodel" type="button" hidden></button>
+      <p class="hint" id="photomsg" role="status"></p>
+    </div>
+    <div class="pane" id="c-color">
+    <div class="grp">
+      <span class="lbl">Dibujar las líneas en</span>
+      <div class="seg" id="modes">
+        <button type="button" data-m="white" aria-pressed="true"><span class="sw" style="background:#fff"></span>Blanco, para fondo oscuro</button>
+        <button type="button" data-m="black" aria-pressed="false"><span class="sw" style="background:#000"></span>Negro, para fondo claro</button>
+        <button type="button" data-m="orig" aria-pressed="false"><span class="sw" style="background:linear-gradient(135deg,#e33 0 33%,#2a6 33% 66%,#26e 66%)"></span>Colores originales, sin fondo</button>
+      </div>
+    </div>
+    <div class="grp">
+      <label class="lbl" for="tol">Tolerancia del fondo <output id="tolv"></output></label>
+      <input type="range" id="tol" min="0" max="160" value="30">
+      <label class="lbl" for="soft">Suavizado de bordes <output id="softv"></output></label>
+      <input type="range" id="soft" min="1" max="160" value="70">
+      <label class="lbl" for="gain">Intensidad de las líneas <output id="gainv"></output></label>
+      <input type="range" id="gain" min="0.5" max="4" step="0.1" value="1">
+      <p class="hint">Subí la intensidad si las líneas salen muy tenues, y la tolerancia si queda algo de fondo o de manchas.</p>
+    </div>
+    <div class="grp">
+      <span class="lbl">Colores que se quitan</span>
+      <div class="chips" id="chips"></div>
+      <div class="row">
+        <button type="button" id="eye" aria-pressed="false">Tomar color de la imagen</button>
+        <button type="button" id="reset">Restablecer</button>
+      </div>
+      <p class="hint">Sirve para quitar también rellenos, como el azul de un auditorio: activá el botón y tocá ese color en la vista previa.</p>
+    </div>
+    </div>
+    <div class="grp">
+      <button class="btn main" id="dl" type="button">Descargar PNG</button>
+      <button class="btn" id="dlall" type="button" hidden>Descargar todas las páginas (ZIP)</button>
+    </div>
+  </div>
+
+  <div class="pane" id="p-crop" hidden>
+    <div class="grp">
+      <span class="lbl">Forma del recorte</span>
+      <div class="shapes" id="shapes"></div>
+    </div>
+    <div class="grp" id="amtbox">
+      <label class="lbl" for="amt"><span id="amtl">Redondeo</span> <output id="amtv"></output></label>
+      <input type="range" id="amt" min="0" max="100" value="20">
+    </div>
+    <div class="grp">
+      <label class="lbl" for="ratio">Proporción del marco</label>
+      <select id="ratio">
+        <option value="img">Igual a la imagen</option>
+        <option value="free">Libre (ancho × alto)</option>
+        <option value="1:1">Cuadrado 1:1</option>
+        <option value="4:3">4:3 horizontal</option>
+        <option value="3:4">3:4 vertical</option>
+        <option value="16:9">16:9 horizontal</option>
+        <option value="9:16">9:16 vertical</option>
+        <option value="3:2">3:2 horizontal</option>
+        <option value="2:3">2:3 vertical</option>
+        <option value="1.414:1">A4 horizontal</option>
+        <option value="1:1.414">A4 vertical</option>
+      </select>
+      <div class="row" id="freebox" hidden>
+        <input type="number" id="fw" min="1" value="16" aria-label="Ancho"> ×
+        <input type="number" id="fh" min="1" value="10" aria-label="Alto">
+      </div>
+    </div>
+    <div class="grp">
+      <label class="lbl" for="zoom2">Zoom <output id="zoomv"></output></label>
+      <input type="range" id="zoom2" min="0.1" max="8" step="0.01" value="1">
+      <label class="lbl" for="rot">Girar <output id="rotv"></output></label>
+      <input type="range" id="rot" min="-180" max="180" step="0.5" value="0">
+      <div class="row">
+        <button type="button" id="rl" aria-label="Girar 90 grados a la izquierda">⟲ 90°</button>
+        <button type="button" id="rr" aria-label="Girar 90 grados a la derecha">⟳ 90°</button>
+        <button type="button" id="flip" aria-pressed="false">Voltear</button>
+        <button type="button" id="center">Centrar</button>
+      </div>
+      <p class="hint">Arrastrá la imagen para moverla dentro del marco. Con la rueda del ratón o pellizcando con dos dedos hacés zoom, y con dos dedos también la girás.</p>
+    </div>
+    <div class="grp">
+      <label class="lbl" for="bw">Borde <output id="bwv"></output></label>
+      <div class="row"><input type="range" id="bw" min="0" max="30" value="0" style="flex:1"><input type="color" id="bc" value="#ffffff" aria-label="Color del borde"></div>
+      <label class="chk"><input type="checkbox" id="clean"> Recortar la imagen ya sin fondo (como quedó en la pestaña «Fondo»)</label>
+    </div>
+    <div class="grp">
+      <button class="btn main" id="dlc" type="button">Descargar recorte PNG</button>
+      <p class="hint" id="csize"></p>
+    </div>
+  </div>
+  <p class="hint" id="msg" role="status"></p>
+</aside>
+
+<main>
+  <div class="bar">
+    <span class="lbl" style="font-size:14px">Ver sobre</span>
+    <div class="row" id="bgs">
+      <button type="button" data-b="dark" aria-pressed="true">Oscuro</button>
+      <button type="button" data-b="light" aria-pressed="false">Claro</button>
+      <button type="button" data-b="check" aria-pressed="false">Cuadros</button>
+      <button type="button" id="zoom" aria-pressed="false">Tamaño real</button>
+    </div>
+  </div>
+  <div class="stage dark" id="stage">
+    <canvas id="view" aria-label="Vista previa del resultado"></canvas>
+    <canvas id="ccv" aria-label="Recorte: arrastrá para mover la imagen" tabindex="0" hidden></canvas>
+    <div class="drop">Soltá el archivo acá</div>
+    <div class="busy">Procesando…</div>
+  </div>
+</main>
+</div>
+
+
+<template id="ayuda">
+  <h3>Qué hace</h3>
+  <p>Saca el fondo de una imagen o de un PDF y la deja transparente. También recorta con formas. Tus archivos no salen de este equipo.</p>
+  <h3>Plano, logo o firma</h3>
+  <p>Borra el fondo por color. Podés dejar las líneas en blanco, en negro o con sus colores.</p>
+  <ul>
+    <li>Si queda algo de fondo, subí la <b>tolerancia</b>.</li>
+    <li>Si las líneas salen muy tenues, subí la <b>intensidad</b>.</li>
+    <li>Para sacar también un relleno, tocá <b>Tomar color de la imagen</b> y después ese color.</li>
+  </ul>
+  <h3>Foto de una persona u objeto</h3>
+  <p>Reconoce lo principal de la foto y saca el resto. La primera vez hay que descargar unos 62 MB; conviene hacerlo con wifi. Después queda guardado en el equipo.</p>
+  <p>Anda mejor cuando la persona u objeto se distingue bien del fondo. El pelo suelto y lo transparente pueden quedar imperfectos. En celulares viejos puede tardar bastante o no alcanzar la memoria.</p>
+  <h3>Recortar</h3>
+  <p>Elegí una forma y acomodá la imagen: arrastrala, hacé zoom con la rueda o con dos dedos, y girala. Para recortarla ya sin fondo, tildá esa opción abajo de todo.</p>
+  <h3>PDF</h3>
+  <p>Pasá las páginas con «Anterior» y «Siguiente». Con «Plano, logo o firma» podés descargar todas las páginas juntas en un ZIP.</p>
+  <h3>Sin internet</h3>
+  <p>Sí, funciona. Para las fotos, solo después de haber hecho la descarga de la primera vez.</p>
+</template>
+
+<script src="../../comun/comun.js"></script>
+<script>Portal.encabezado({ titulo: 'Quitar fondo' }); Portal.sinInternet();</script>
+<script src="recorte.js"></script>
+<script src="fondos.js"></script>
+</body>
+</html>

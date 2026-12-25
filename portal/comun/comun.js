@@ -1,0 +1,87 @@
+// Piezas que comparten todas las apps del portal: encabezado, día/noche, ayuda y funcionamiento sin internet.
+(() => {
+  const RAIZ = new URL('../', document.currentScript.src).href;
+  const LUNA = '<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>';
+  const SOL = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>';
+  const VOLVER = '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>';
+
+  function crear(etiqueta, props = {}, ...hijos) {
+    const e = Object.assign(document.createElement(etiqueta), props);
+    e.append(...hijos);
+    return e;
+  }
+
+  // titulo: el nombre que va en el encabezado. inicio: true solo en la página principal del portal.
+  // La ayuda se escribe en cada página, dentro de <template id="ayuda">.
+  function encabezado({ titulo, inicio = false }) {
+    const primero = inicio
+      ? crear('img', { className: 'p-logo', src: RAIZ + 'iconos/portal.svg', alt: '' })
+      : crear('a', { className: 'p-volver', href: RAIZ, innerHTML: VOLVER + 'Portal' });
+    if (!inicio) primero.setAttribute('aria-label', 'Volver al portal');
+
+    const sin = crear('span', { className: 'p-sin', textContent: 'Sin conexión' });
+    sin.setAttribute('role', 'status');
+    const conexion = () => { sin.hidden = navigator.onLine; };
+    addEventListener('online', conexion);
+    addEventListener('offline', conexion);
+    conexion();
+
+    const tema = crear('button', { className: 'p-ico', type: 'button' });
+    const pintarTema = () => {
+      const noche = document.documentElement.dataset.theme === 'dark';
+      tema.innerHTML = noche ? SOL : LUNA;
+      tema.setAttribute('aria-label', noche ? 'Pasar a modo día' : 'Pasar a modo noche');
+      tema.title = tema.getAttribute('aria-label');
+      document.querySelector('meta[name=theme-color]').content = noche ? '#1a1a1c' : '#ffffff';
+    };
+    tema.onclick = () => {
+      const nuevo = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+      document.documentElement.dataset.theme = nuevo;
+      try { localStorage.setItem('portal_tema', nuevo); } catch (e) {}
+      pintarTema();
+    };
+    pintarTema();
+
+    const cerrar = crear('button', { className: 'p-ico', type: 'button', textContent: '×' });
+    cerrar.setAttribute('aria-label', 'Cerrar la ayuda');
+    const cuerpo = crear('div');
+    cuerpo.append(document.getElementById('ayuda').content.cloneNode(true));
+    const ayuda = crear('dialog', { className: 'p-ayuda' },
+      crear('header', {}, crear('h2', { textContent: 'Ayuda' }), cerrar), cuerpo);
+    ayuda.setAttribute('aria-label', 'Ayuda de ' + titulo);
+    cerrar.onclick = () => ayuda.close();
+    ayuda.onclick = e => { if (e.target === ayuda) ayuda.close(); };
+
+    const boton = crear('button', { className: 'p-ico', type: 'button', textContent: '?', title: 'Ayuda' });
+    boton.setAttribute('aria-label', 'Ayuda');
+    boton.onclick = () => { ayuda.showModal(); ayuda.scrollTop = 0; };
+
+    document.body.prepend(crear('header', { className: 'p-cab' },
+      primero, crear('b', { textContent: titulo }), sin, tema, boton));
+    document.body.append(ayuda);
+  }
+
+  // alHaberNueva recibe una función que pasa a la versión nueva cuando la persona lo pide.
+  async function sinInternet(alHaberNueva) {
+    if (!('serviceWorker' in navigator)) return;
+    navigator.storage?.persist?.().catch(() => {});
+    try {
+      const reg = await navigator.serviceWorker.register(RAIZ + 'sw.js', { updateViaCache: 'none' });
+      navigator.serviceWorker.ready.then(r => r.active.postMessage('completar'));
+      if (!alHaberNueva) return;
+      const avisar = () => {
+        if (!reg.waiting || !reg.active) return;
+        alHaberNueva(() => {
+          navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true });
+          reg.waiting?.postMessage('actualizar');
+        });
+      };
+      avisar();
+      reg.addEventListener('updatefound', () => {
+        reg.installing?.addEventListener('statechange', avisar);
+      });
+    } catch (e) { console.warn('No se pudo preparar el uso sin internet', e); }
+  }
+
+  window.Portal = { crear, encabezado, sinInternet };
+})();

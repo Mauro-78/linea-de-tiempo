@@ -1,0 +1,19 @@
+{
+  "id": "/linea-de-tiempo/portal/",
+  "name": "Portal personal",
+  "short_name": "Portal",
+  "description": "Mis herramientas en un solo lugar",
+  "lang": "es-AR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0e0e0f",
+  "theme_color": "#0e0e0f",
+  "icons": [
+    { "src": "iconos/portal.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "iconos/portal-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "iconos/portal-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "iconos/portal-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

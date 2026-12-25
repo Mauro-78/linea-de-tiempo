@@ -1,0 +1,52 @@
+[
+  {
+    "id": "fondos",
+    "nombre": "Quitar fondo",
+    "descripcion": "Planos, logos, firmas y fotos de personas u objetos. También recorta con formas.",
+    "icono": "iconos/fondos.svg",
+    "carpeta": "apps/fondos/",
+    "sinConexion": "sí",
+    "ayudantePC": false,
+    "lista": true
+  },
+  {
+    "id": "linea",
+    "nombre": "Línea de Tiempo",
+    "descripcion": "Línea de tiempo personal, bíblica e histórica.",
+    "icono": "iconos/linea.svg",
+    "carpeta": "../",
+    "sinConexion": "parcial",
+    "ayudantePC": false,
+    "lista": true
+  },
+  {
+    "id": "pdf",
+    "nombre": "Editar PDF",
+    "descripcion": "Unir, separar, rotar, numerar y firmar.",
+    "icono": "iconos/pdf.svg",
+    "carpeta": "apps/pdf/",
+    "sinConexion": "sí",
+    "ayudantePC": false,
+    "lista": false
+  },
+  {
+    "id": "archivos",
+    "nombre": "Renombrar y convertir",
+    "descripcion": "Cambiar nombres en lote y pasar de Word a PDF y al revés.",
+    "icono": "iconos/archivos.svg",
+    "carpeta": "apps/archivos/",
+    "sinConexion": "sí",
+    "ayudantePC": true,
+    "lista": false
+  },
+  {
+    "id": "explorador",
+    "nombre": "Explorador Tobares",
+    "descripcion": "Los discos, OneDrive y la red de la PC.",
+    "icono": "iconos/explorador.svg",
+    "carpeta": "apps/explorador/",
+    "sinConexion": "sí",
+    "ayudantePC": true,
+    "lista": false
+  }
+]
