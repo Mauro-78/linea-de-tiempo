@@ -2,12 +2,12 @@ const $=id=>document.getElementById(id);
 const view=$('view'),stage=$('stage'),msg=$('msg'),ccv=$('ccv');
 const PDFJS='../../librerias/pdfjs/';
 const ZIPJS='../../librerias/jszip/jszip.min.js';
-let src=null,srcCv=null,out=null,autoBg=null,extra=[],pdf=null,page=1,base='plano',timer=0,mask=null,maskOf=null,isSample=true;
+let src=null,srcCv=null,out=null,autoBg=null,extra=[],pdf=null,page=1,base='plano',timer=0,mask=null,maskOf=null,auto=null,pasoSolo=false,isSample=true;
 const S={tipo:'color',tab:'bg',mode:'white',bg:'dark',tol:30,soft:70,gain:1};
 const C={shape:'round',amts:{round:20,chamfer:15,star:60},ratio:'img',fw:16,fh:10,zoom:1,rot:0,flip:false,px:0,py:0,bw:0,bc:'#ffffff',clean:false};
 try{Object.assign(S,JSON.parse(localStorage.getItem('qf-set')||'{}'))}catch(e){}
 try{const c=JSON.parse(localStorage.getItem('qf-crop')||'{}');Object.assign(C,c,{zoom:1,rot:0,px:0,py:0,flip:false})}catch(e){}
-const save=()=>{try{localStorage.setItem('qf-set',JSON.stringify(S));localStorage.setItem('qf-crop',JSON.stringify({shape:C.shape,amts:C.amts,ratio:C.ratio,fw:C.fw,fh:C.fh,bw:C.bw,bc:C.bc,clean:C.clean}))}catch(e){}};
+const save=()=>{try{localStorage.setItem('qf-set',JSON.stringify(pasoSolo?{...S,tipo:'color'}:S));localStorage.setItem('qf-crop',JSON.stringify({shape:C.shape,amts:C.amts,ratio:C.ratio,fw:C.fw,fh:C.fh,bw:C.bw,bc:C.bc,clean:C.clean}))}catch(e){}};
 
 function loadScript(u){return new Promise((ok,ko)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>ko(new Error('No se pudo cargar '+u));document.head.appendChild(s)})}
 const hex=c=>c.t?'transparente':'#'+[c.r,c.g,c.b].map(v=>v.toString(16).padStart(2,'0')).join('');
@@ -56,40 +56,56 @@ function show(){
 let photoBusy=false;
 async function runPhoto(download){
   clearTimeout(timer);
-  if(maskOf!==srcCv){mask=null;out=new ImageData(new Uint8ClampedArray(src.d),src.w,src.h);show()}
-  $('dl').disabled=!mask;
-  const ready=await Recorte.descargado().catch(()=>false);
+  if(maskOf!==srcCv){mask=new Uint8ClampedArray(src.w*src.h).fill(255);maskOf=srcCv;auto=null;Retoque.empezar()}
+  out=applyMask(src,mask);show();Retoque.refrescar();
+  const say=t=>{$('photomsg').textContent=t};
+  const st=await Recorte.estado().catch(()=>({auto:false,toques:false,mb:78}));
   if(S.tipo!=='foto')return;
-  $('getmodel').hidden=ready;
-  if(mask){out=applyMask(src,mask);show();return}
+  $('falta').hidden=isSample||!st.mb;
+  if(!photoBusy)$('getmodel').textContent='Descargar ('+st.mb+' MB)';
+  $('faltatxt').textContent=st.auto?'Hay una mejora: tocar en la foto lo que querés dejar o sacar.':'Para sacar el fondo de una foto, primero hay que descargar esta función. Es una sola vez; mejor con wifi.';
   if(photoBusy)return;
-  if(isSample){stage.classList.remove('working');$('photomsg').textContent='Elegí una foto para sacarle el fondo.';return}
-  if(!ready&&!download){stage.classList.remove('working');$('photomsg').textContent='';return}
+  if(!photoBusy)stage.classList.remove('working');
+  if(isSample){$('dl').disabled=true;return}
+  if(!st.auto&&!download||auto&&!download)return;
   photoBusy=true;$('getmodel').disabled=true;
   try{
-    if(!ready){await Recorte.descargar(p=>{$('photomsg').textContent='Descargando… '+p+' %'});$('getmodel').hidden=true}
-    while(S.tipo==='foto'&&maskOf!==srcCv){
+    if(st.mb&&download){await Recorte.descargar(p=>{$('getmodel').textContent='Descargando… '+p+' %'});$('falta').hidden=true;say('Descarga completa. Ya podés tocar en la foto lo que querés dejar o sacar.')}
+    while(S.tipo==='foto'&&!auto&&!isSample){
       const cv=srcCv;stage.classList.add('working');
-      $('photomsg').textContent='Sacando el fondo… En un celular puede tardar un minuto o más.';
+      say('Sacando el fondo… En un celular puede tardar un minuto o más.');
       const m=await Recorte.mascara(cv);
-      if(cv===srcCv){mask=m;maskOf=cv}
+      if(cv!==srcCv||maskOf!==cv)continue;
+      auto=m;
+      // Si ya se había retocado a mano, no se pisa: queda a mano el botón «Automático».
+      if(!Retoque.tocado()){mask.set(m);out=applyMask(src,mask);show()}
+      say('Listo. ¿Sobra o falta algo? Marcalo con las herramientas. Si quedó confuso, tocá «Todo borrado» y después a quien querés dejar.');
     }
-    if(S.tipo==='foto'){out=applyMask(src,mask);show();$('dl').disabled=false;$('photomsg').textContent='Listo.'}
+    if((await Recorte.estado()).toques&&S.tipo==='foto')Recorte.mirar(srcCv).catch(()=>{});
   }catch(e){
-    $('photomsg').textContent=navigator.onLine||ready?'No se pudo sacar el fondo: '+e.message+'. Probá de nuevo o con una foto más chica.':'Sin conexión: la primera vez hace falta internet para descargar esta función.';
+    say(navigator.onLine||st.auto&&!download?'No se pudo sacar el fondo: '+e.message+'. Probá de nuevo o con una foto más chica.':'Sin conexión: para la descarga hace falta internet.');
   }
   photoBusy=false;$('getmodel').disabled=false;stage.classList.remove('working');
+  if(S.tipo==='foto'){Retoque.refrescar();const q=await Recorte.estado().catch(()=>null);if(q)$('getmodel').textContent='Descargar ('+q.mb+' MB)'}
 }
-$('getmodel').textContent='Descargar y usar ('+Recorte.MB+' MB, una sola vez)';
-$('getmodel').onclick=()=>{
-  if(isSample)$('photomsg').textContent='Primero elegí una foto.';else runPhoto(true);
-};
+$('getmodel').onclick=()=>runPhoto(true);
+// Una foto tiene muchísimos colores; un plano, un logo o una firma, muy pocos.
+function pareceFoto(cv){
+  const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d',{willReadFrequently:true});
+  x.fillStyle='#fff';x.fillRect(0,0,128,128);x.drawImage(cv,0,0,128,128);
+  const d=x.getImageData(0,0,128,128).data,m=new Map();
+  for(let i=0;i<d.length;i+=4){const k=(d[i]>>4)<<8|(d[i+1]>>4)<<4|d[i+2]>>4;m.set(k,(m.get(k)||0)+1)}
+  let n=0,sum=0;for(const v of [...m.values()].sort((a,b)=>b-a)){n++;sum+=v;if(sum>=16384*.9)break}
+  return n>=40;
+}
 function setTipo(t){
   S.tipo=t;document.querySelectorAll('#tipos button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===t));
   $('c-color').hidden=t!=='color';$('c-foto').hidden=t!=='foto';
   $('dlall').hidden=t!=='color'||!pdf||pdf.numPages<2;$('dl').disabled=false;
-  if(t==='foto')setBg('check');
-  save();run();
+  $('zoom').hidden=t==='foto'||S.tab!=='bg';
+  if(t==='foto'){setBg('check');stage.classList.remove('picking');$('eye').setAttribute('aria-pressed','false');if(stage.classList.contains('full'))$('zoom').click()}
+  else{$('falta').hidden=true;Retoque.refrescar()}
+  run();
 }
 function run(){
   if(!src)return;
@@ -102,12 +118,12 @@ function run(){
     stage.classList.remove('working');show();
   },60);
 }
-function setSource(cv){
+function setSource(cv,espera){
   const ctx=cv.getContext('2d',{willReadFrequently:true});
   src={w:cv.width,h:cv.height,d:ctx.getImageData(0,0,cv.width,cv.height).data};srcCv=cv;
   autoBg=detectBg(src.d,src.w,src.h);
   C.zoom=1;C.rot=0;C.px=0;C.py=0;C.flip=false;syncCrop();
-  renderChips();run();drawCrop();
+  renderChips();if(!espera)run();drawCrop();
   msg.textContent=src.w+' × '+src.h+' px';
 }
 function renderChips(){
@@ -124,7 +140,7 @@ function renderChips(){
 async function loadFile(f){
   if(!f)return;
   base=f.name.replace(/\.[^.]+$/,'')||'plano';
-  $('fname').textContent=f.name;extra=[];isSample=false;
+  $('fname').textContent=f.name;$('aviso').textContent='';extra=[];isSample=false;
   stage.classList.add('working');
   try{
     if(f.type==='application/pdf'||/\.pdf$/i.test(f.name)){
@@ -137,7 +153,10 @@ async function loadFile(f){
       pdf=null;$('pdfbox').hidden=true;$('dlall').hidden=true;
       const bmp=await createImageBitmap(f);
       const cv=document.createElement('canvas');cv.width=bmp.width;cv.height=bmp.height;cv.getContext('2d').drawImage(bmp,0,0);
-      setSource(cv);
+      if(pasoSolo){S.tipo='color';pasoSolo=false}
+      const foto=S.tipo==='color'&&pareceFoto(cv);if(foto){S.tipo='foto';pasoSolo=true}
+      setSource(cv,true);setTipo(S.tipo);scrollTo(0,0); // en el celular, la foto queda arriba
+      if(foto)$('aviso').textContent='Parece una foto, así que elegí esta opción. Si no lo es, tocá «Plano, logo o firma».'
     }
   }catch(e){stage.classList.remove('working');msg.textContent='No se pudo abrir el archivo: '+e.message}
 }
@@ -310,7 +329,7 @@ $('dpi').onchange=()=>{if(pdf)showPage()};
 
 function setTab(t){
   S.tab=t;document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));
-  $('p-bg').hidden=t!=='bg';$('p-crop').hidden=t!=='crop';view.hidden=t!=='bg';ccv.hidden=t!=='crop';$('zoom').hidden=t!=='bg';
+  $('p-bg').hidden=t!=='bg';$('p-crop').hidden=t!=='crop';view.hidden=t!=='bg';ccv.hidden=t!=='crop';$('zoom').hidden=t!=='bg'||S.tipo==='foto';$('falta').classList.toggle('no',t!=='bg');Retoque.refrescar();
   save();if(t==='crop'){syncCrop();requestAnimationFrame(drawCrop)}
 }
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>setTab(b.dataset.t));
@@ -348,7 +367,10 @@ function sample(){
   setSource(cv);$('fname').textContent='Mostrando un plano de ejemplo. Elegí tu archivo, arrastralo acá o pegalo.';
 }
 
-{const bg=S.bg;setMode(S.mode);setBg(bg)}
-sample();setTipo(S.tipo);
-document.querySelectorAll('#tipos button').forEach(b=>b.onclick=()=>setTipo(b.dataset.k));
-setTab(S.tab==='crop'?'crop':'bg');
+// Se llama al final de la página, cuando ya cargó retoque.js.
+function arrancar(){
+  {const bg=S.bg;setMode(S.mode);setBg(bg)}
+  sample();setTipo(S.tipo);
+  document.querySelectorAll('#tipos button').forEach(b=>b.onclick=()=>{pasoSolo=false;$('aviso').textContent='';setTipo(b.dataset.k);save()});
+  setTab(S.tab==='crop'?'crop':'bg');
+}

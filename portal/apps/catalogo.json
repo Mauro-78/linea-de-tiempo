@@ -2,7 +2,7 @@
   {
     "id": "fondos",
     "nombre": "Quitar fondo",
-    "descripcion": "Planos, logos, firmas y fotos de personas u objetos. También recorta con formas.",
+    "descripcion": "Planos, logos, firmas y fotos, eligiendo qué queda y qué se borra. También recorta con formas.",
     "icono": "iconos/fondos.svg",
     "carpeta": "apps/fondos/",
     "sinConexion": "sí",
