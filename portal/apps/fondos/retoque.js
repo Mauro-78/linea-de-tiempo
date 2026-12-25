@@ -55,7 +55,7 @@ const Retoque = (() => {
     c.datos = ahora; a.push(c);
     pintar(c.x, c.y, c.w, c.h); refrescar(); decir('');
   }
-  const deshacer = () => pasar(atras, adelante), rehacer = () => pasar(adelante, atras);
+  const deshacer = () => atras.length ? pasar(atras, adelante) : ocupado || trazo || Armado.volver(), rehacer = () => pasar(adelante, atras);
 
   /* ---------- Toques y recuadros ---------- */
   async function tocar(zona) {
@@ -196,6 +196,7 @@ const Retoque = (() => {
   }
   function refrescar() {
     const a = activa();
+    $('dl').disabled = S.tipo === 'foto' && photoBusy && !auto && !atras.length;
     herr.hidden = !a;
     stage.classList.toggle('retoque', a);
     stage.classList.toggle('mano', uso === 'mover');
@@ -211,9 +212,8 @@ const Retoque = (() => {
     herr.querySelectorAll('[data-u]').forEach(b => b.setAttribute('aria-pressed', b.dataset.u === uso));
     herr.querySelectorAll('[data-e]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.e === '1') === entero));
     $('cuanto').hidden = uso !== 'dejar' && uso !== 'sacar'; $('cajagrosor').hidden = !esPincel();
-    $('atras').disabled = ocupado || !atras.length; $('adelante').disabled = ocupado || !adelante.length;
+    $('atras').disabled = ocupado || !atras.length && !Armado.puedeVolver(); $('adelante').disabled = ocupado || !adelante.length;
     $('conauto').disabled = ocupado || !auto; $('connada').disabled = $('contodo').disabled = ocupado;
-    $('dl').disabled = !auto && !atras.length;
   }
   // Se llama con cada foto nueva.
   function empezar() { atras = []; adelante = []; dedos.clear(); trazo = inicio = pellizco = null; k = 1; zx = zy = 0; uso = 'sacar'; }
@@ -232,5 +232,9 @@ const Retoque = (() => {
   });
   new ResizeObserver(() => { if (activa()) limitar(); }).observe(stage);
 
-  return { empezar, refrescar, usar, tocado: () => atras.length > 0 };
+  // Para guardar los pasos junto con la foto de antes de un recorte.
+  const pasos = () => ({ atras, adelante, uso });
+  function reponer(p) { ({ atras, adelante, uso } = p); refrescar(); }
+
+  return { empezar, refrescar, usar, pasos, reponer, decir, tocado: () => atras.length > 0 };
 })();
