@@ -13,18 +13,22 @@
 <link rel="stylesheet" href="comun/estilo.css">
 </head>
 <body>
+<div class="p-banda" id="nueva" role="status" hidden><span>Hay una versión nueva del portal.</span><button class="p-btn" type="button">Actualizar</button></div>
 <main class="p-inicio">
-  <div class="p-banda" id="nueva" role="status" hidden><span>Hay una versión nueva del portal.</span><button class="p-btn" type="button">Actualizar</button></div>
   <div class="p-banda" id="instalar" hidden><span>Podés tener el portal como una app en este equipo.</span><button class="p-btn" type="button">Instalar</button></div>
   <h2>Mis herramientas</h2>
   <div class="p-apps" id="listas"></div>
   <h2>Próximamente</h2>
   <div class="p-apps" id="faltan"></div>
+  <p class="p-cuenta"><span>Entraste como <b data-cuenta></b></span><button type="button" id="salir">Cerrar sesión</button></p>
 </main>
 
 <template id="ayuda">
   <h3>Qué es</h3>
   <p>Tus herramientas en un solo lugar. Tocá una para abrirla. Desde adentro volvés con el botón «Portal», arriba a la izquierda.</p>
+  <h3>Entrar y cerrar sesión</h3>
+  <p>Se entra con el mismo email y la misma contraseña que en la Línea de Tiempo, una sola vez por equipo. La primera vez hace falta internet; después abre también sin conexión.</p>
+  <p>«Cerrar sesión», abajo de todo, cierra las dos en ese equipo. Si olvidaste la contraseña, cambiala desde la Línea de Tiempo.</p>
   <h3>Instalarlo como app</h3>
   <ul>
     <li><b>En la PC:</b> tocá «Instalar» si aparece arriba, o el ícono de instalar en la barra de direcciones de Chrome o Edge.</li>
@@ -40,8 +44,11 @@
 </template>
 
 <script src="comun/comun.js"></script>
+<script src="librerias/supabase/supabase.js"></script>
+<script src="comun/ingreso.js"></script>
 <script>
 Portal.encabezado({ titulo: 'Portal personal', inicio: true });
+document.getElementById('salir').onclick = Portal.salir;
 Portal.sinInternet(actualizar => {
   const n = document.getElementById('nueva');
   n.hidden = false;

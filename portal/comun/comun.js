@@ -83,5 +83,5 @@
     } catch (e) { console.warn('No se pudo preparar el uso sin internet', e); }
   }
 
-  window.Portal = { crear, encabezado, sinInternet };
+  window.Portal = { RAIZ, crear, encabezado, sinInternet };
 })();

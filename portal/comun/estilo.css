@@ -43,3 +43,20 @@ a.p-app:hover{border-color:var(--acc)}
 .p-app small{display:block;margin-top:8px;color:var(--ink2);font-size:13px}
 .p-app.falta{border-style:dashed;background:transparent}
 .p-app.falta img{filter:grayscale(1);opacity:.6}
+
+/* Ingreso: hasta entrar solo se ven el encabezado y el formulario */
+:root:not([data-entro]) body>:not(.p-cab):not(.p-ingreso):not(.p-ayuda):not(#nueva){display:none!important}
+#nueva{max-width:968px;margin:16px auto 0}
+@media(max-width:1000px){#nueva{margin:16px 16px 0}}
+.p-ingreso{display:grid;place-items:center;min-height:calc(100dvh - var(--alto) - 80px);padding:20px 16px}
+.p-ingreso form{width:min(400px,100%);display:flex;flex-direction:column;gap:8px;padding:24px;border:1px solid var(--line);border-radius:14px;background:var(--bg2)}
+.p-ingreso h2,.p-ingreso p{margin:0}
+.p-ingreso p{color:var(--ink2)}
+.p-ingreso label{margin-top:8px;font-weight:600;font-size:14px}
+.p-ingreso input{min-height:48px;padding:0 12px;border:1.5px solid var(--ink2);border-radius:10px;background:var(--bg);font-size:16px}
+.p-ingreso .p-btn{min-height:48px;margin-top:4px}
+.p-ingreso .p-btn:disabled{opacity:.6}
+.p-ingreso .p-error{min-height:24px;color:var(--ink);font-weight:600}
+.p-ingreso a{padding:12px 0;color:var(--acc);text-align:center}
+.p-cuenta{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:32px 0 0;padding-top:16px;border-top:1px solid var(--line);color:var(--ink2);overflow-wrap:anywhere}
+.p-cuenta button{min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--ink);cursor:pointer}

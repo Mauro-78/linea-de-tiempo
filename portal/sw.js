@@ -1,7 +1,7 @@
 // Lo que hace andar el portal sin internet.
 // IMPORTANTE: con cada cambio en el portal hay que subir el número de VERSION;
 // así los equipos que ya lo tienen avisan que hay una versión nueva.
-const VERSION = 1;
+const VERSION = 2;
 const PREFIJO = 'portal-';
 const CACHE = PREFIJO + 'v' + VERSION;
 // Lo que descarga «Quitar fondo» para las fotos (62 MB). Se conserva entre versiones del portal.
@@ -11,6 +11,7 @@ const ARCHIVOS = [
   'manifest.webmanifest',
   'comun/estilo.css',
   'comun/comun.js',
+  'comun/ingreso.js',
   'apps/catalogo.json',
   'apps/fondos/',
   'apps/fondos/fondos.css',
@@ -20,6 +21,7 @@ const ARCHIVOS = [
   'librerias/pdfjs/pdf.min.js',
   'librerias/pdfjs/pdf.worker.min.js',
   'librerias/jszip/jszip.min.js',
+  'librerias/supabase/supabase.js',
   'iconos/portal-192.png',
   'iconos/fondos.svg',
   'iconos/pdf.svg',
