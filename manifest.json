@@ -6,8 +6,8 @@
   "start_url": "/linea-de-tiempo/",
   "scope": "/linea-de-tiempo/",
   "display": "standalone",
-  "background_color": "#0f0f0f",
-  "theme_color": "#0f0f0f",
+  "background_color": "#0e1719",
+  "theme_color": "#19272a",
   "orientation": "any",
   "icons": [
     { "src": "logo.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
