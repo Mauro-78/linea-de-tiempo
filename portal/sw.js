@@ -1,11 +1,15 @@
 // Lo que hace andar el portal sin internet.
 // IMPORTANTE: con cada cambio en el portal hay que subir el número de VERSION;
 // así los equipos que ya lo tienen avisan que hay una versión nueva.
-const VERSION = 6;
+const VERSION = 7;
 const PREFIJO = 'portal-';
 const CACHE = PREFIJO + 'v' + VERSION;
 // Lo que descarga «Quitar fondo» para las fotos (78 MB). Se conserva entre versiones del portal.
 const MODELO = PREFIJO + 'modelo-1';
+// Lo que descarga «Renombrar y convertir»: Word a PDF (78 MB) y PDF a Word (57 MB). También se conservan.
+const APDF = PREFIJO + 'a-pdf-1';
+const AWORD = PREFIJO + 'a-word-1';
+const DESCARGAS = [MODELO, APDF, AWORD];
 const ARCHIVOS = [
   './',
   'manifest.webmanifest',
@@ -26,6 +30,13 @@ const ARCHIVOS = [
   'apps/pdf/documento.js',
   'apps/pdf/pantalla.js',
   'apps/pdf/hoja.js',
+  'apps/archivos/',
+  'apps/archivos/archivos.css',
+  'apps/archivos/pantalla.js',
+  'apps/archivos/renombrar.js',
+  'apps/archivos/convertir.js',
+  'apps/archivos/word-a-pdf-trabajo.js',
+  'apps/archivos/pdf-a-word-trabajo.js',
   'librerias/pdfjs/pdf.min.js',
   'librerias/pdfjs/pdf.worker.min.js',
   'librerias/pdflib/pdf-lib.min.js',
@@ -56,7 +67,7 @@ self.addEventListener('install', e => {
 // Solo borra versiones viejas del portal: en esta misma dirección hay otras apps con sus copias.
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys()
-    .then(ks => Promise.all(ks.filter(k => k.startsWith(PREFIJO) && k !== CACHE && k !== MODELO).map(k => caches.delete(k))))
+    .then(ks => Promise.all(ks.filter(k => k.startsWith(PREFIJO) && k !== CACHE && !DESCARGAS.includes(k)).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 
@@ -66,7 +77,7 @@ self.addEventListener('message', e => {
   if (e.data === 'completar') e.waitUntil(completar().catch(() => {}));
 });
 
-// Con estos encabezados el navegador deja usar varios núcleos, y las fotos salen bastante más rápido.
+// Con estos encabezados el navegador deja usar varios núcleos: las fotos salen bastante más rápido, y Word a PDF los necesita.
 function conNucleos(r) {
   const h = new Headers(r.headers);
   h.set('Cross-Origin-Opener-Policy', 'same-origin');
@@ -75,10 +86,10 @@ function conNucleos(r) {
 }
 
 async function responder(pedido, u) {
-  const r = await (await caches.open(CACHE)).match(u.href)
-    || await (await caches.open(MODELO)).match(u.href)
-    || await fetch(pedido);
-  return r.ok && !r.redirected && /\/(apps\/fondos|librerias\/recorte)\//.test(u.pathname) ? conNucleos(r) : r;
+  let r;
+  for (const nombre of [CACHE, ...DESCARGAS]) if ((r = await (await caches.open(nombre)).match(u.href))) break;
+  r ||= await fetch(pedido);
+  return r.ok && !r.redirected && /\/(apps\/(fondos|archivos)|librerias\/(recorte|oficina|apdf))\//.test(u.pathname) ? conNucleos(r) : r;
 }
 
 self.addEventListener('fetch', e => {
