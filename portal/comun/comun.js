@@ -32,7 +32,7 @@
       tema.innerHTML = noche ? SOL : LUNA;
       tema.setAttribute('aria-label', noche ? 'Pasar a modo día' : 'Pasar a modo noche');
       tema.title = tema.getAttribute('aria-label');
-      document.querySelector('meta[name=theme-color]').content = noche ? '#1a1a1c' : '#ffffff';
+      document.querySelector('meta[name=theme-color]').content = noche ? '#19272a' : '#ffffff';
     };
     tema.onclick = () => {
       const nuevo = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';

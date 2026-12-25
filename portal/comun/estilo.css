@@ -1,5 +1,6 @@
-:root{--bg:#0e0e0f;--bg2:#1a1a1c;--ink:#ebe7df;--ink2:#aaa59c;--line:#34343a;--acc:#e2c27a;--acc-ink:#141414;--volver:#e2c27a;--volver-ink:#141414;--alto:60px;color-scheme:dark}
-:root[data-theme=light]{--bg:#f4f2ed;--bg2:#fff;--ink:#1e1c19;--ink2:#5f5a52;--line:#d8d1c3;--acc:#806015;--acc-ink:#fff;--volver:#806015;--volver-ink:#fff;color-scheme:light}
+/* Paleta Petróleo: todas las apps usan estos colores. --acc es el principal y --ambar el secundario (lo elegido y los avisos). */
+:root{--bg:#0e1719;--bg2:#19272a;--ink:#e8f1f2;--ink2:#a3b8bb;--line:#31474b;--acc:#5cb8c4;--acc-ink:#08191c;--ambar:#5a4518;--ambar-ink:#f4ddae;--alto:60px;color-scheme:dark}
+:root[data-theme=light]{--bg:#f3f7f7;--bg2:#fff;--ink:#15292d;--ink2:#4c6468;--line:#c9d8da;--acc:#0f5e6b;--acc-ink:#fff;--ambar:#f4ddae;--ambar-ink:#15292d;color-scheme:light}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
@@ -7,14 +8,14 @@ button,select,input{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
-/* Encabezado: igual en todas las apps. Cada app puede cambiar --acc, pero no --volver. */
+/* Encabezado: igual en todas las apps. */
 .p-cab{position:sticky;top:0;z-index:20;height:var(--alto);display:flex;align-items:center;gap:8px;padding:0 10px;background:var(--bg2);border-bottom:1px solid var(--line)}
 .p-cab b{flex:1;font-size:18px;line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.p-volver{flex:none;min-height:44px;display:flex;align-items:center;gap:6px;padding:0 14px 0 10px;border-radius:10px;background:var(--volver);color:var(--volver-ink);text-decoration:none;font-weight:600}
+.p-volver{flex:none;min-height:44px;display:flex;align-items:center;gap:6px;padding:0 14px 0 10px;border-radius:10px;background:var(--acc);color:var(--acc-ink);text-decoration:none;font-weight:600}
 .p-logo{flex:none;width:40px;height:40px;margin:0 4px}
 .p-ico{flex:none;width:44px;height:44px;display:grid;place-items:center;border:1px solid var(--line);border-radius:10px;background:transparent;cursor:pointer;font-size:20px;font-weight:700}
 .p-ico svg,.p-volver svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.p-sin{flex:none;padding:4px 10px;border:1px solid var(--volver);border-radius:99px;color:var(--volver);font-size:13px;font-weight:600}
+.p-sin{flex:none;padding:4px 10px;border-radius:99px;background:var(--ambar);color:var(--ambar-ink);font-size:13px;font-weight:600}
 @media(max-width:480px){.p-cab{gap:6px;padding:0 8px}.p-cab b{font-size:16px}.p-sin{padding:3px 7px;font-size:12px}}
 
 .p-btn{min-height:44px;padding:0 18px;border:0;border-radius:10px;background:var(--acc);color:var(--acc-ink);font-weight:600;cursor:pointer}
