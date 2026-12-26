@@ -526,6 +526,32 @@ const Documento = (() => {
       e.marcas = vacio().marcas;
     });
   }
+  // Escribe el texto reconocido, invisible, en su lugar de cada página. hechas: [{ id, src, idx, giro, renglones }].
+  async function ponerTexto(hechas) {
+    const L = PDFLib, nuevas = new Map();
+    for (const src of new Set(hechas.map(h => h.src))) {
+      const f = fuentes.get(src); if (!f) continue;
+      const d = await PDFDocument.load(await f.blob.arrayBuffer(), { updateMetadata: false }), fu = await d.embedFont(StandardFonts.Helvetica);
+      for (const h of hechas.filter(x => x.src === src)) {
+        const pg = d.getPage(h.idx), nombre = pg.node.newFontDictionary('Leida', fu.ref), ops = [L.pushGraphicsState(), L.beginText(), L.setTextRenderingMode(L.TextRenderingMode.Invisible), L.setFontAndSize(nombre, 1)];
+        const poner = (t, A, B, tam) => { // la palabra ocupa justo de A a B
+          const an = fu.widthOfTextAtSize(t, 1), x = (B[0] - A[0]), y = (B[1] - A[1]), largo = Math.hypot(x, y); if (!an || !largo) return;
+          ops.push(L.setTextMatrix(x / an, y / an, -y / largo * tam, x / largo * tam, A[0], A[1]), L.showText(fu.encodeText(t)));
+        };
+        for (const l of h.renglones) {
+          const tam = l.map(q => q.tam).sort((a, b) => a - b)[l.length >> 1];
+          for (const q of l) { const t = limpio(q.t).replace(/\n/g, ''); if (!t) continue; poner(t, q.A, q.B, tam); if (q.S) poner(' ', q.B, q.S, tam); }
+        }
+        ops.push(L.endText(), L.popGraphicsState());
+        pg.node.normalize(); pg.getContentStream(); pg.pushOperators(...ops);
+      }
+      const n = await crearFuente(f.nombre, await d.save({ updateFieldAppearances: false }));
+      if (f.escaneo) n.escaneo = true;
+      nuevas.set(src, n.id);
+    }
+    const giros = new Map(hechas.map(h => [h.id, h.giro]));
+    cambiar(e => e.paginas.forEach(p => { if (!nuevas.has(p.src)) return; p.src = nuevas.get(p.src); if (giros.get(p.id)) p.rot = (p.rot + giros.get(p.id)) % 360; }));
+  }
   const camposCreados = () => new Set(estado.paginas.flatMap(p => p.objs.filter(o => o.tipo === 'campo').map(o => o.lazo))).size;
 
   // Propone un nombre para el campo con el texto que tiene al lado o arriba. x, y: centro, en el marco final.
@@ -825,7 +851,7 @@ const Documento = (() => {
 
   const api = {
     listo, fuentes, recursos, nuevoId, raros, ancho, medida, medidas, hoja, hojaVista, imagenesDe, firmaDe, alFinal, alOrigen, girarVector, capas, dibujarCapas,
-    cambiar, agregar, sumarEscaneo, nuevoRecurso, armar, traerCampos, fijar, camposCreados, nombreCercano, achicar, tapada, firmas, completo, datos, conFormulario, leerFormulario, completar, retomar, cerrar,
+    cambiar, agregar, sumarEscaneo, nuevoRecurso, armar, traerCampos, ponerTexto, fijar, camposCreados, nombreCercano, achicar, tapada, firmas, completo, datos, conFormulario, leerFormulario, completar, retomar, cerrar,
     deshacer: () => volver(atras, adelante), rehacer: () => volver(adelante, atras),
     cortarClave: () => { ultimaClave = null; },
     guardado: () => { sucio = false; return yaMismo(); },

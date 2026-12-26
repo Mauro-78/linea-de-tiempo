@@ -7,6 +7,7 @@ Van copiadas acá para que el portal ande sin internet.
 | `pdfjs/` | pdf.js, para leer PDF | 3.11.174 | Apache 2.0 |
 | `pdflib/` | pdf-lib, para armar y modificar PDF | 1.17.1 | MIT |
 | `jszip/` | JSZip, para armar ZIP | 3.10.1 | MIT o GPLv3 |
+| `lectura/` | Tesseract.js con su motor `tesseract.js-core` y el idioma español (`@tesseract.js-data/spa`, `4.0.0_best_int`): reconoce el texto de un escaneo | 7.0.0 | Apache 2.0 |
 | `supabase/` | supabase-js, para el ingreso y los datos | 2.121.0 | MIT |
 | `recorte/ort*` | ONNX Runtime Web, para usar el modelo en el navegador | 1.31.1 | MIT |
 | `recorte/isnet-general-use-q8.onnx` | IS-Net (proyecto DIS), el modelo que separa personas y objetos del fondo | general-use | Apache 2.0 |
@@ -23,3 +24,5 @@ En `oficina/`, los dos archivos grandes van comprimidos con gzip y `soffice.js` 
 - `ENV` trae `MAX_CONCURRENCY` y `SAX_DISABLE_THREADS` en 1, para usar menos hilos.
 
 Aun así, cada tanto se traba al arrancar; `apps/archivos/convertir.js` lo detecta y lo reinicia. Si se actualiza el paquete, hay que repetir estos cambios. Si cambia algún archivo de `oficina/` o `apdf/`, hay que corregir su peso en `convertir.js` y subir el número de su copia ahí y en `sw.js`.
+
+Si cambia algún archivo de `lectura/`, hay que corregir su peso en `apps/pdf/lectura.js` y subir el número de su copia ahí y en `sw.js`.

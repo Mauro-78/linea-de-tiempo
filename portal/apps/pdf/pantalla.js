@@ -44,7 +44,7 @@ async function tarea(cartel, fn) {
 }
 
 /* ---------- guardar ---------- */
-const TIPOS = { pdf: 'application/pdf', jpg: 'image/jpeg', png: 'image/png', zip: 'application/zip' };
+const TIPOS = { pdf: 'application/pdf', jpg: 'image/jpeg', png: 'image/png', zip: 'application/zip', txt: 'text/plain' };
 const nombreLimpio = t => t.replace(/[\\/:*?"<>|\n]/g, ' ').replace(/\s+/g, ' ').trim() || 'documento';
 function descargar(blob, nombre) {
   const a = crear('a', { href: URL.createObjectURL(blob), download: nombre });
