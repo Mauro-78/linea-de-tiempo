@@ -12,6 +12,7 @@ const Documento = (() => {
   const nuevoId = () => crypto.randomUUID();
   const vacio = () => ({
     nombre: '', nombrePropio: false, primero: '', paginas: [], datos: null,
+    clave: null, // { id, limites, sola }: con qué contraseña se guarda. La clave misma no va acá: la tiene «Clave».
     marcas: {
       en: null, // null: todas las páginas; si no, la lista de ids
       num: { on: false, fmt: 'Página {n} de {total}', pos: 'ad', sinPortada: false },
@@ -250,7 +251,7 @@ const Documento = (() => {
   async function crearFuente(nombre, bytes) {
     let d;
     try { d = await PDFDocument.load(bytes, { updateMetadata: false }); }
-    catch (e) { throw new Error(/encrypt/i.test(e.message || '') ? 'está protegido con contraseña' : 'no se pudo leer como PDF'); }
+    catch (e) { throw Object.assign(new Error('no se pudo leer como PDF'), { conClave: /encrypt/i.test(e.message || '') }); }
     let campos = 0, n;
     try { n = d.getPageCount(); } catch (e) { throw new Error('no se pudo leer como PDF'); }
     if (!n) throw new Error('no tiene páginas');
@@ -284,21 +285,28 @@ const Documento = (() => {
     return d.save();
   }
 
-  async function agregar(archivos, avance = () => {}) {
-    const errores = [], paginas = [];
+  // abrirClave(bytes, nombre): pide la contraseña y devuelve el PDF ya abierto, o null si no se sabe.
+  async function agregar(archivos, avance = () => {}, abrirClave) {
+    const errores = [], paginas = []; let clave = null, conClave = 0;
     for (const f of archivos) {
       avance(f.name);
       try {
         if (!esPdf(f) && !esImagen(f)) throw new Error('no es un PDF ni una imagen');
-        const s = await crearFuente(f.name, esPdf(f) ? new Uint8Array(await f.arrayBuffer()) : await imagenAPdf(f));
+        const bytes = esPdf(f) ? new Uint8Array(await f.arrayBuffer()) : await imagenAPdf(f);
+        const s = await crearFuente(f.name, bytes).catch(async e => {
+          if (!e.conClave) throw e;
+          const r = await abrirClave(bytes, f.name); if (!r) throw new Error('no se abrió porque falta la clave');
+          const n = await crearFuente(f.name, r.bytes); clave ||= r.clave; if (r.clave) conClave++;
+          return n;
+        });
         for (let i = 0; i < s.n; i++) paginas.push({ id: nuevoId(), src: s.id, idx: i, rot: 0, objs: [] });
       } catch (e) { errores.push('«' + f.name + '»: ' + e.message); }
     }
     if (paginas.length) {
-      if (estado.paginas.length) cambiar(e => { e.paginas.push(...paginas); });
-      else { estado.primero = fuentes.get(paginas[0].src).nombre.replace(/\.[^.]+$/, ''); estado.paginas.push(...paginas); tocado(); }
+      if (estado.paginas.length) cambiar(e => { e.paginas.push(...paginas); e.clave ||= clave; });
+      else { estado.clave = clave; estado.primero = fuentes.get(paginas[0].src).nombre.replace(/\.[^.]+$/, ''); estado.paginas.push(...paginas); tocado(); }
     }
-    return { agregadas: paginas.length, errores };
+    return { agregadas: paginas.length, errores, conClave };
   }
   // Suma una hoja escaneada, o la pone en lugar de la página «reemplaza». papel: medidas en milímetros.
   async function sumarEscaneo({ datos, w, h, papel, bn }, reemplaza) {

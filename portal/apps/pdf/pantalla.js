@@ -53,19 +53,21 @@ function descargar(blob, nombre) {
 }
 // Devuelve el nombre con el que quedó, o null si se canceló.
 async function guardarUno(blob, nombre) {
-  const ext = nombre.split('.').pop();
+  const ext = nombre.split('.').pop(), cerrado = ext === 'pdf' && D.estado.clave ? ', con contraseña' : '';
+  if (ext === 'pdf') blob = await Clave.aplicar(blob);
   if (window.showSaveFilePicker) {
     try {
       const h = await showSaveFilePicker({ suggestedName: nombre, types: [{ description: ext.toUpperCase(), accept: { [TIPOS[ext]]: ['.' + ext] } }] });
       const w = await h.createWritable(); await w.write(blob); await w.close();
-      return '«' + h.name + '»';
+      return '«' + h.name + '»' + cerrado;
     } catch (e) { if (e.name === 'AbortError') return null; }
   }
   descargar(blob, nombre);
-  return '«' + nombre + '» en Descargas';
+  return '«' + nombre + '» en Descargas' + cerrado;
 }
 async function guardarVarios(archivos, nombreZip) {
   if (archivos.length === 1) return guardarUno(archivos[0].blob, archivos[0].nombre);
+  if (D.estado.clave) for (const a of archivos) if (/\.pdf$/.test(a.nombre)) a.blob = await Clave.aplicar(a.blob);
   if (window.showDirectoryPicker) {
     let dir = null;
     try { dir = await showDirectoryPicker({ mode: 'readwrite' }); } catch (e) { if (e.name === 'AbortError') return null; }
@@ -99,8 +101,11 @@ $('guardar').onclick = () => tarea('Armando el PDF…', async () => {
 });
 const enArchivo = b => new File([b], nombreActual() + '.pdf', { type: 'application/pdf' });
 try { $('compartir').hidden = !navigator.canShare?.({ files: [new File(['a'], 'a.pdf', { type: 'application/pdf' })] }); } catch (e) {}
+let compartido = null; // ya armado, por si hay que tocar compartir otra vez
 $('compartir').onclick = () => tarea('Armando el PDF…', async () => {
-  const f = enArchivo(await D.completo());
+  const v = D.version;
+  if (compartido?.version !== v) compartido = { version: v, blob: await Clave.aplicar(await D.completo()) };
+  const f = enArchivo(compartido.blob);
   try { await navigator.share({ files: [f], title: nombreActual() }); return ''; }
   catch (e) {
     if (e.name === 'AbortError') return '';
@@ -116,9 +121,10 @@ async function abrirArchivos(lista) {
   if (!fs.length) return;
   await tarea('Abriendo…', async () => {
     const nuevo = !D.estado.paginas.length;
-    const r = await D.agregar(fs, n => avisar('Abriendo «' + n + '»…', true));
+    const r = await D.agregar(fs, n => avisar('Abriendo «' + n + '»…', true), Clave.abrir), llave = r.conClave ? (r.conClave === 1 ? 'Uno tenía' : r.conClave + ' tenían') + ' contraseña. Al guardar, el PDF queda con la misma. La podés sacar o cambiar en «Separar y convertir».' : '';
     if (r.errores.length) return (r.agregadas ? 'Se sumaron ' + pags(r.agregadas) + '.\n' : '') + 'No se pudo abrir:\n' + r.errores.join('\n');
-    return nuevo ? '' : 'Se ' + (r.agregadas === 1 ? 'sumó ' : 'sumaron ') + pags(r.agregadas) + ' al final.';
+    if (nuevo) return llave && fs.length === 1 ? llave.replace('Uno tenía', 'Este PDF tenía') : llave;
+    return 'Se ' + (r.agregadas === 1 ? 'sumó ' : 'sumaron ') + pags(r.agregadas) + ' al final.' + (llave && '\n' + llave);
   });
 }
 $('abrir').onclick = $('agregar').onclick = () => { if (!P.trabajando) $('archivos').click(); };
@@ -133,8 +139,8 @@ addEventListener('drop', e => { if (!traeArchivos(e)) return; e.preventDefault()
 $('cerrar').onclick = async () => {
   if (P.trabajando) return;
   if (D.sucio && !await preguntar({ titulo: 'Hay cambios sin guardar', texto: 'Si cerrás ahora se pierden. Tus archivos originales siguen como estaban.', si: 'Cerrar sin guardar', no: 'Seguir trabajando' })) return;
-  P.elegidas.clear(); P.activa = 0; minis.clear(); avisar('');
-  D.cerrar(); verModo('completar'); verTab('paginas');
+  P.elegidas.clear(); P.activa = 0; minis.clear(); avisar(''); compartido = null;
+  D.cerrar(); Clave.olvidar(); verModo('completar'); verTab('paginas');
 };
 
 /* ---------- pestañas ---------- */
@@ -150,7 +156,7 @@ function verTab(t) {
   soltarHoja();
   refrescar();
   if (t === 'form' && !armando()) mostrarFormularios();
-  if (t === 'partes') { mostrarDatos(); Margenes.muestra(); }
+  if (t === 'partes') { mostrarDatos(); Margenes.muestra(); Clave.mostrar(); }
 }
 const armando = () => P.tab === 'form' && P.modoForm === 'armar';
 function verModo(m) {
@@ -491,7 +497,7 @@ function volverUno(fn) {
   if (P.trabajando) return;
   soltarHoja(); fn(); refrescar();
   if (P.tab === 'form' && !armando()) mostrarFormularios();
-  if (P.tab === 'partes') { mostrarDatos(); Margenes.muestra(); }
+  if (P.tab === 'partes') { mostrarDatos(); Margenes.muestra(); Clave.mostrar(); }
   if (P.tab === 'marcas') mostrarMarcas();
 }
 $('atras').onclick = () => volverUno(D.deshacer);
