@@ -17,7 +17,7 @@
 <script>(function(){ // El modo día/noche es el mismo que en todo el portal. La primera vez toma el que ya estaba elegido acá.
 var d=document.documentElement,t;try{t=localStorage.getItem('portal_tema');if(!t&&(t=JSON.parse(localStorage.getItem('lt_prefs_v2')||'{}').theme))localStorage.setItem('portal_tema',t)}catch(e){}
 if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';d.dataset.theme=t;d.dataset.entro='';})();</script>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/vis/4.21.0/vis.min.css"/>
+<link rel="stylesheet" href="portal/librerias/vis/vis.min.css"/>
 <link rel="stylesheet" href="portal/comun/estilo.css"/>
 <style>
 /* Los colores salen de la paleta del portal (portal/comun/estilo.css). Acá solo se les dan los nombres que usa esta app. */
@@ -495,7 +495,7 @@ body.panel-open main{margin-right:var(--panel)}
       <h3>Datos y copias</h3>
       <ul>
         <li>Todo se guarda en <b>Supabase</b>. Cada cambio se copia solo a la planilla <b>"Línea de Tiempo DB"</b> de Google Sheets, desde el servidor.</li>
-        <li>Sin internet se muestra la última copia guardada en ese dispositivo, en modo solo lectura. Al cerrar sesión esa copia se borra.</li>
+        <li>Sin internet se muestra la última copia guardada en ese dispositivo, en modo solo lectura. Para eso hace falta haberla abierto antes una vez con internet en ese dispositivo. Las fotos pueden no verse. Al cerrar sesión esa copia se borra.</li>
         <li><b>Ajustes → Datos y copias:</b> exportar a JSON o CSV, importar un JSON y volver a mandar todo a la planilla.</li>
       </ul>
       <h3>Atajos de teclado (PC)</h3>
@@ -523,8 +523,8 @@ body.panel-open main{margin-right:var(--panel)}
 
 <script src="portal/comun/comun.js"></script>
 <script>Portal.encabezado({titulo:'Línea de Tiempo'});</script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/vis/4.21.0/vis.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js"></script>
+<script src="portal/librerias/vis/vis.min.js"></script>
+<script src="portal/librerias/supabase/supabase.js"></script>
 <script>
 // ════════════════════════════════════════════════════════════════════════════
 //  CONFIGURACIÓN
@@ -534,7 +534,7 @@ const SB_KEY='sb_publishable_nJaZ8NDiBwMcj2KNC6UwcQ_5i40ncxa';
 // La app instalada abre con index.html; los links y los correos llevan siempre la dirección corta
 const DIRECCION=location.origin+location.pathname.replace(/index\.html$/,'');
 const BUCKET='imagenes';
-const LS_CACHE='lt_cache_v5', LS_PREFS='lt_prefs_v2';
+const LS_CACHE='lt_cache_v5', LS_PREFS='lt_prefs_v2', LS_SESION='sb-pzntuakiojjivcwcypvv-auth-token'; // donde supabase-js guarda la sesión
 const MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const COLORES=[['#378ADD','Azul'],['#5BC0EB','Celeste'],['#9B6BFF','Violeta'],['#8b5cf6','Lila'],['#D4537E','Rosa'],['#E24B4A','Rojo'],['#D85A30','Naranja'],['#E0A030','Ámbar'],['#c4a35a','Dorado'],['#8BC34A','Lima'],['#1D9E75','Verde'],['#3BB3C3','Turquesa'],['#A0785A','Marrón'],['#888780','Gris']];
 const YEAR=365.2425*864e5;
@@ -611,16 +611,23 @@ const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(ne
 sb.auth.onAuthStateChange((ev,s)=>{
   if(ev==='PASSWORD_RECOVERY'){recovering=true;user=s?.user||null;show('boot',false);show('app',false);show('login');loginMode('newpass');}
 });
+// La sesión guardada en este equipo. Si Supabase la da por cerrada, él mismo la borra de acá.
+function sesionGuardada(){try{return JSON.parse(localStorage.getItem(LS_SESION));}catch{return null;}}
 async function boot(){
-  const {data:{session}}=await sb.auth.getSession();
+  // Con la sesión vencida y sin internet, Supabase insiste medio minuto y después contesta que no hay sesión:
+  // en ese caso alcanza con la guardada, que solo sirve para mostrar la copia de este equipo.
+  let session=null, sinRed=false;
+  if(navigator.onLine||recovering) try{session=(await withTimeout(sb.auth.getSession(),8000)).data.session;}catch(e){console.warn(e);}
+  if(!session&&!recovering&&sesionGuardada()?.user){session=sesionGuardada();sinRed=true;}
   if(recovering){show('boot',false);show('login');loginMode('newpass');return;}
   if(!session){show('boot',false);show('login');loginMode('login');return;}
-  user=session.user; await start();
+  user=session.user; await start(sinRed);
 }
-async function start(){
+async function start(sinRed=false){
   show('login',false); show('boot'); $('boot-msg').textContent='Cargando tu línea de tiempo…';
   offline=false;
   try{
+    if(sinRed||!navigator.onLine) throw new Error('Sin conexión');
     const r=await withTimeout(sb.rpc('mi_rol'),12000);
     if(r.error) throw r.error;
     rol=r.data;
