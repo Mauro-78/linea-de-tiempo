@@ -41,8 +41,8 @@ const Documento = (() => {
   const ancho = (t, tam, neg) => (neg ? negrita : letra).widthOfTextAtSize(t, tam);
   function medida(o) {
     if (o.tipo !== 'texto') return { w: o.w, h: o.h };
-    const l = limpio(o.txt).split('\n'), borde = o.fondo ? o.tam * 0.9 : 0;
-    return { w: Math.max(o.tam, ...l.map(x => ancho(x, o.tam, o.neg))) + borde, h: l.length * o.tam * INTERLINEA + borde };
+    const l = limpio(o.txt).split('\n'), borde = o.fondo ? o.tam * 2 * (o.aire ?? 0.45) : 0;
+    return { w: Math.max(o.tam, o.minimo || 0, ...l.map(x => ancho(x, o.tam, o.neg))) + borde, h: l.length * o.tam * INTERLINEA + borde };
   }
 
   /* ---------- posiciones ----------
@@ -64,7 +64,9 @@ const Documento = (() => {
   /* ---------- imágenes que ya venían en la página ----------
      Un objeto «propia» dice cómo queda la imagen número k del archivo. No va encima: cambia la página misma. */
   const cambiosDe = p => p.objs.filter(o => o.tipo === 'propia');
-  const firmaDe = p => { const c = cambiosDe(p); return c.length ? JSON.stringify(c.map(o => [o.k, o.cx, o.cy, o.w, o.h, o.ang, o.rec, o.borrada])) : ''; };
+  // Un objeto «letra» dice qué pasa a decir el renglón número k. También cambia la página misma.
+  const letrasDe = p => p.objs.filter(o => o.tipo === 'letra' && o.txt !== o.de);
+  const firmaDe = p => { const c = cambiosDe(p), l = letrasDe(p); return (l.length ? JSON.stringify(l.map(o => [o.k, o.txt, o.alin, o.usa])) : '') + (c.length ? JSON.stringify(c.map(o => [o.k, o.cx, o.cy, o.w, o.h, o.ang, o.rec, o.borrada])) : ''); };
   let abierto = null; // el último archivo leído, para no abrirlo de nuevo con cada cambio
   function leido(id) {
     if (abierto?.id !== id) abierto = { id, doc: fuentes.get(id).blob.arrayBuffer().then(b => PDFDocument.load(b, { updateMetadata: false })) };
@@ -74,6 +76,40 @@ const Documento = (() => {
   async function imagenesDe(p) {
     const h = await hoja(p), v = h.getViewport({ scale: 1 }), d = await leido(p.src);
     return Imagenes.buscar(d.getPage(p.idx), v.transform, v.width, v.height).map(i => ({ ...i, ...i.orig, id: 'propia' + i.k, tipo: 'propia' }));
+  }
+  // Los renglones escritos en la página. «tapa»: no se puede cambiar por dentro (un escaneo, o una letra rara) y hay que escribir encima.
+  async function renglonesDe(p) {
+    const h = await hoja(p), v = h.getViewport({ scale: 1 }), d = await leido(p.src), t = await leerTexto(h);
+    let rs = []; try { rs = await Textos.buscar(d.getPage(p.idx), v.transform, v.width, v.height); } catch (e) { console.warn('No se pudo leer el texto por dentro', e); }
+    const junto = s => s.normalize('NFKC').replace(/\s/g, ''), otros = t.items.filter(i => i.transform && i.str.trim()).map(i => {
+      const n = Math.hypot(i.transform[0], i.transform[1]) || 1, dir = [i.transform[0] / n, i.transform[1] / n], pt = (s, n2) => v.convertToViewportPoint(i.transform[4] + dir[0] * s - dir[1] * n2, i.transform[5] + dir[1] * s + dir[0] * n2);
+      const tam = Math.hypot(i.transform[2], i.transform[3]), a = pt(0, 0), b = pt(i.width, 0), c = pt(i.width / 2, tam * 0.33);
+      return { txt: i.str, a, b, cx: c[0], cy: c[1], w: i.width, h: tam * 1.2, tam, ang: (Math.round(Math.atan2(b[1] - a[1], b[0] - a[0]) * 18000 / Math.PI) / 100 + 360) % 360 };
+    });
+    // Se comprueba contra lo que lee el visor: si no coinciden las letras, no se toca por dentro.
+    const enCaja = (r, x, y) => { const [dx, dy] = girarVector(x - r.cx, y - r.cy, -r.ang); return Math.abs(dx) <= r.w / 2 + 1 && Math.abs(dy) <= r.h / 2; };
+    const buenos = [], sueltos = new Set(otros);
+    for (const r of rs) {
+      const suyos = otros.filter(i => enCaja(r, i.cx, i.cy) || enCaja(i, r.cx, r.cy)), dicen = new Set(junto(suyos.map(i => i.txt).join('')));
+      if (!r.sano || !suyos.length || [...junto(r.txt)].some(c => !dicen.has(c))) continue;
+      suyos.forEach(i => sueltos.delete(i)); buenos.push({ ...r, tapa: r.Tr === 3 });
+    }
+    // Los que quedan se juntan por renglón.
+    const resto = [];
+    for (const i of sueltos) {
+      const u = resto[resto.length - 1], [dx, dy] = u ? girarVector(i.a[0] - u.b[0], i.a[1] - u.b[1], -u.ang) : [];
+      if (u && Math.abs(i.ang - u.ang) < 1 && Math.abs(dy) < u.tam * 0.2 && dx > -u.tam * 0.3 && dx < u.tam) {
+        u.txt += (dx > u.tam * 0.12 && !/\s$/.test(u.txt) && !/^\s/.test(i.txt) ? ' ' : '') + i.txt; u.b = i.b; u.w = Math.hypot(u.b[0] - u.a[0], u.b[1] - u.a[1]);
+        const [ex, ey] = girarVector(u.w / 2, -u.tam * 0.33, u.ang); u.cx = u.a[0] + ex; u.cy = u.a[1] + ey;
+      } else resto.push({ ...i, tapa: true });
+    }
+    return [...buenos, ...resto.map((r, i) => ({ ...r, k: 't' + i }))].filter(r => r.txt.trim());
+  }
+  const letraComun = doc => { const m = new Map(); return cual => { if (!m.has(cual)) m.set(cual, doc.embedFont(StandardFonts[cual])); return m.get(cual); }; };
+  async function corregir(pg, p, comun) {
+    const l = letrasDe(p); if (!l.length) return;
+    await Textos.listo;
+    await Textos.aplicar(pg, l, async cual => pg.node.newFontDictionary('Letra', (await comun(cual)).ref).decodeText());
   }
   async function incrustar(doc, rec, puestas) {
     if (!puestas.has(rec)) {
@@ -95,6 +131,7 @@ const Documento = (() => {
         d.addPage(pg);
         if (capasOC) d.catalog.set(PDFName.of('OCProperties'), copiar.copy(capasOC));
         const puestas = new Map();
+        await corregir(pg, p, letraComun(d));
         await Imagenes.aplicar(pg, V, cambiosDe(p), async rec => (await incrustar(d, rec, puestas)).ref);
         await d.flush(); limpiar(d);
         return pdfjsLib.getDocument({ data: await d.save({ updateFieldAppearances: false }), isEvalSupported: false }).promise;
@@ -119,7 +156,7 @@ const Documento = (() => {
         { neg: true, color: '#808080', op: M.marca.op, ang: -a * 180 / Math.PI });
     }
     for (const o of p.objs) {
-      if (o.tipo === 'propia') continue;
+      if (o.tipo === 'propia' || o.tipo === 'letra') continue;
       const [cx, cy] = alFinal(o.cx, o.cy, p.rot, m.W, m.H), ang = (o.ang + p.rot + 360) % 360, d = medida(o);
       if (o.tipo === 'campo') {
         out.push({ ...o, x: cx, y: cy, ang });
@@ -143,7 +180,7 @@ const Documento = (() => {
         continue;
       }
       if (o.fondo) out.push({ tipo: 'rect', x: cx, y: cy, w: d.w, h: d.h, ang, color: o.fondo });
-      const borde = o.fondo ? o.tam * 0.45 : 0;
+      const borde = o.fondo ? o.tam * (o.aire ?? 0.45) : 0;
       limpio(o.txt).split('\n').forEach((l, k) => {
         if (!l.trim()) return;
         const [dx, dy] = girarVector(-d.w / 2 + borde, -d.h / 2 + borde + (k * INTERLINEA + 0.95) * o.tam, ang);
@@ -719,12 +756,13 @@ const Documento = (() => {
     if (hayTapas) for (const k of ['Outlines', 'Names', 'Metadata', 'PieceInfo', 'StructTreeRoot', 'MarkInfo']) doc.catalog.delete(PDFName.of(k));
     ordenar(doc, orden);
 
-    const letras = {}, imagenes = new Map(), sacadas = [];
+    const letras = {}, imagenes = new Map(), sacadas = [], comun = letraComun(doc);
     const fuente = async neg => letras[neg] ||= await doc.embedFont(neg ? StandardFonts.HelveticaBold : StandardFonts.Helvetica);
     for (const p of enteras) {
       const pg = hojas.get(p.id), m = await medidas(p);
       if (p.rot) pg.setRotation(degrees(m.giro));
       const v = m.hoja.getViewport({ scale: 1, rotation: m.giro }), propias = cambiosDe(p);
+      await corregir(pg, p, comun);
       if (propias.length) sacadas.push(...await Imagenes.aplicar(pg, enPantalla(m.hoja), propias, async rec => (await incrustar(doc, rec, imagenes)).ref));
       for (const c of capas(p, m)) {
         if (c.tipo === 'campo') continue; // van después, todos juntos
@@ -961,7 +999,7 @@ const Documento = (() => {
   }
 
   const api = {
-    listo, fuentes, recursos, nuevoId, raros, ancho, medida, medidas, hoja, hojaVista, imagenesDe, firmaDe, alFinal, alOrigen, girarVector, capas, dibujarCapas,
+    listo, fuentes, recursos, nuevoId, raros, limpio, ancho, medida, medidas, hoja, hojaVista, imagenesDe, renglonesDe, firmaDe, alFinal, alOrigen, girarVector, capas, dibujarCapas,
     cambiar, agregar, sumarEscaneo, nuevoRecurso, armar, traerCampos, ponerTexto, recortar, recortada, repartir, porHoja, fijar, camposCreados, nombreCercano, achicar, tapada, firmas, completo, datos, conFormulario, leerFormulario, completar, retomar, cerrar,
     deshacer: () => volver(atras, adelante), rehacer: () => volver(adelante, atras),
     cortarClave: () => { ultimaClave = null; },

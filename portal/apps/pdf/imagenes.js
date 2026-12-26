@@ -216,5 +216,5 @@ const Imagenes = (() => {
     }
     for (const [XO, l] of listas) for (const [k, usada] of l) if (!usada) XO.delete(k);
   }
-  return { buscar, aplicar, olvidar };
+  return { buscar, aplicar, olvidar, por, punto, instrucciones, contenido, recursosDe, abrir, aTexto, aBytes };
 })();

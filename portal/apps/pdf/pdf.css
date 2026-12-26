@@ -85,6 +85,10 @@ input[type=color]{width:52px;height:44px;padding:3px;border:1.5px solid var(--in
 .caja.propia{border-color:#0f5e6b;background:rgba(92,184,196,.12)}
 .caja.propia:not(.sel){touch-action:auto;cursor:pointer}
 .caja.propia.sel{background:none}
+.caja.letra{border:1px solid rgba(15,94,107,.45);background:rgba(92,184,196,.1);touch-action:auto;cursor:pointer}
+.caja.letra::before{inset:-1px}
+.caja.letra.sel{border:2px solid #0f5e6b;background:none}
+.caja.letra i{display:none}
 .caja:hover{border-color:#0f5e6b}
 .caja.sel{border:2px solid #0f5e6b;box-shadow:0 0 0 1px #fff}
 .caja i{position:absolute;right:-16px;bottom:-16px;width:32px;height:32px;display:none;cursor:nwse-resize;touch-action:none}
@@ -146,6 +150,8 @@ input[type=color]{width:52px;height:44px;padding:3px;border:1.5px solid var(--in
   .elegir p{flex-basis:100%}.rango input{width:100px}
 }
 @media(max-width:400px){#agregar span{display:none}#agregar{width:44px;padding:0;justify-content:center}}
+
+#lalin{grid-template-columns:1fr 1fr}
 
 /* Muestra del ancho del resaltador */
 .muestra{display:grid;align-items:center;min-height:44px;padding:8px 0;border-radius:10px;background:#fff;overflow:hidden}

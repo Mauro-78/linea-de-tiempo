@@ -495,7 +495,8 @@ function refrescar() {
 }
 function volverUno(fn) {
   if (P.trabajando) return;
-  soltarHoja(); fn(); refrescar();
+  const sigue = ['corregir', 'propias'].includes(H.uso) ? H.uso : null;
+  soltarHoja(); fn(); if (sigue && D.estado.paginas.length) usar(sigue); refrescar();
   if (P.tab === 'form' && !armando()) mostrarFormularios();
   if (P.tab === 'partes') { mostrarDatos(); Margenes.muestra(); Clave.mostrar(); }
   if (P.tab === 'marcas') mostrarMarcas();

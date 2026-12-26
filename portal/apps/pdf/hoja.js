@@ -5,25 +5,33 @@ const DECIR = {
   campo: 'Tocá la hoja donde va, o arrastrá para darle el tamaño.', 'c-casilla': 'Tocá la hoja donde va la casilla.', 'c-opcion': 'Tocá la hoja donde va la primera opción.',
   texto: 'Tocá en la hoja el lugar donde va el texto.', nota: 'Tocá en la hoja el lugar donde va la nota.',
   resaltar: 'Elegí el ancho y arrastrá por el medio del renglón.', subrayar: 'Arrastrá por debajo del texto.', dibujar: 'Dibujá sobre la hoja.', flecha: 'Arrastrá desde donde empieza hasta donde apunta.',
-  propias: 'Buscando las imágenes…', varias: 'Tocá de a una las cosas que agregaste, o arrastrá un recuadro que las toque.', copiar: 'Marcá el texto que quieras copiar.',
+  propias: 'Buscando las imágenes…', varias: 'Tocá de a una las cosas que agregaste, o arrastrá un recuadro que las toque.', copiar: 'Marcá el texto que quieras copiar.', corregir: 'Leyendo el texto…',
   tapar: 'Arrastrá sobre los datos a ocultar. Al guardar, esta página pasa a ser una imagen, y lo tapado no se puede recuperar.'
 };
 // Los campos se tocan en «Crear campos», y lo demás en «Firmar y escribir».
 const editando = () => P.tab === 'firmar' || armando();
 const conPropias = () => H.uso === 'propias'; // se están eligiendo las imágenes que ya trae el PDF
-const seToca = o => editando() && o.tipo !== 'propia' && !conPropias() && (o.tipo === 'campo') === armando();
+const conLetras = () => H.uso === 'corregir'; // se está eligiendo el renglón que se quiere corregir
+const seToca = o => editando() && o.tipo !== 'propia' && o.tipo !== 'letra' && !conPropias() && !conLetras() && (o.tipo === 'campo') === armando();
 const pagina = () => D.estado.paginas[P.activa];
 const conVarias = () => H.uso === 'varias', delGrupo = () => conVarias() ? pagina().objs.filter(o => H.varias.has(o.id) && seToca(o)) : [];
 const claveHoja = p => p.src + ':' + p.idx;
 const halladas = () => H.propias?.de === claveHoja(pagina()) ? H.propias.lista : [];
 // Las imágenes del PDF como están ahora. Una que todavía no se cambió no está en la página: sale de lo hallado.
 const propias = () => { const ya = new Map(pagina().objs.filter(o => o.tipo === 'propia').map(o => [o.k, o])); return halladas().map(i => ya.get(i.k) || i).filter(o => !o.borrada); };
-const objeto = () => pagina()?.objs.find(o => o.id === H.obj && !o.borrada) || (conPropias() && pagina() ? propias().find(o => o.id === H.obj) : undefined);
+// Los renglones de la página, cada uno con lo que dice ahora.
+const renglon = k => H.renglones?.de === claveHoja(pagina()) ? H.renglones.lista.find(r => r.k === k) : undefined;
+const letras = () => {
+  if (H.renglones?.de !== claveHoja(pagina())) return [];
+  const ya = new Map(pagina().objs.filter(o => o.tipo === 'letra').map(o => [o.k, o]));
+  return H.renglones.lista.map(r => ya.get(r.k) || { id: 'letra' + r.k, tipo: 'letra', k: r.k, de: r.txt, txt: r.txt, alin: 'i', usa: null, cx: r.cx, cy: r.cy, w: r.w, h: r.h, ang: r.ang });
+};
+const objeto = () => pagina()?.objs.find(o => o.id === H.obj && !o.borrada) || (conLetras() && pagina() ? letras().find(o => o.id === H.obj) : undefined) || (conPropias() && pagina() ? propias().find(o => o.id === H.obj) : undefined);
 const cambiarObjeto = (fn, clave) => {
   const id = H.obj;
   D.cambiar(() => {
     let o = objeto(); if (!o) return;
-    if (o.tipo === 'propia' && !pagina().objs.includes(o)) { o = structuredClone(o); pagina().objs.push(o); }
+    if ((o.tipo === 'propia' || o.tipo === 'letra') && !pagina().objs.includes(o)) { o = structuredClone(o); pagina().objs.push(o); }
     fn(o);
   }, clave && clave + id);
 };
@@ -43,6 +51,7 @@ async function refrescarHoja() {
   // Más de 4096 puntos no entra en la memoria de algunos celulares.
   const d = Math.min(devicePixelRatio || 1, 4096 / (Math.max(m.w, m.h) * e)), an = Math.round(m.w * e * d), al = Math.round(m.h * e * d);
   if (conPropias() && H.propias?.de !== claveHoja(p)) buscarPropias(p);
+  if (conLetras() && H.renglones?.de !== claveHoja(p)) buscarRenglones(p);
   mostrarObjeto(); ponerCajas(); mostrarMuestra(); ponerLetras(p, m, e);
   const firma = D.firmaDe(p), base = [p.src, p.idx, m.giro, an, firma].join();
   // Mientras se dibuja con la nitidez nueva, sirve la misma página que ya estaba, estirada.
@@ -108,6 +117,49 @@ async function buscarPropias(p) {
   H.propias = { de, lista, listo: true };
   if (conPropias()) refrescarHoja();
 }
+async function buscarRenglones(p) {
+  const de = claveHoja(p); H.renglones = { de, lista: [] };
+  let lista = [];
+  try { lista = await D.renglonesDe(p); } catch (e) { console.warn('No se pudo leer el texto de la página', e); }
+  if (H.renglones.de !== de) return;
+  H.renglones = { de, lista, listo: true };
+  if (conLetras()) refrescarHoja();
+}
+function decirLetras(o) {
+  const v = H.renglones?.de === claveHoja(pagina()) && H.renglones.listo;
+  $('firmarmsg').textContent = !v ? DECIR.corregir : o ? '' : H.renglones.lista.length ? 'Tocá el renglón que quieras corregir.' : 'Esta página no tiene texto para corregir. Si es un papel escaneado, primero tocá «Reconocer el texto» en «Separar y convertir».';
+}
+function mostrarLetra(o) {
+  const r = renglon(o.k); if (!r) return;
+  if ($('ltxt') !== document.activeElement || $('ltxt').value !== o.txt) $('ltxt').value = o.txt;
+  $('lalin').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === o.alin));
+  const s = o.txt === o.de ? null : Textos.resolver(r, o.txt, o.alin);
+  $('lmsg').textContent = !s ? 'Cambiá lo que haga falta. Lo de al lado se acomoda solo.' : !o.txt ? 'El renglón va a quedar vacío.'
+    : [s.raros.length ? 'Estos signos no se pueden usar y no van a salir: ' + s.raros.join(' ') + '.' : '', s.usa ? 'Se escribe con la misma letra.' : 'El PDF no trae todas esas letras: se usa una parecida.', s.choca ? 'No entra en su lugar. Probá con «Mismo ancho» o acortalo.' : ''].filter(Boolean).join(' ');
+  $('lvolver').disabled = !s; $('ltodas').hidden = !s || D.estado.paginas.length < 2;
+}
+const cambiarLetra = (fn, clave) => cambiarObjeto(o => { fn(o); const r = renglon(o.k); o.usa = r && o.txt !== o.de ? Textos.resolver(r, o.txt, o.alin).usa : null; }, clave);
+// Un renglón que no se puede cambiar por dentro se tapa con el color del papel y se escribe encima.
+async function escribirEncima(o, r) {
+  const p = pagina(), m = H.m; let fondo = '#ffffff', tinta = '#111111';
+  try {
+    // Se mira el renglón ampliado: en chico, el borde de las letras aclara la tinta.
+    const l = lugar(o), e = Math.min(4, 2400 / (l.x1 - l.x0)), w = Math.max(1, Math.ceil((l.x1 - l.x0) * e)), h = Math.max(1, Math.ceil((l.y1 - l.y0) * e)), x = crear('canvas', { width: w, height: h }).getContext('2d', { willReadFrequently: true }), hoja = await D.hojaVista(p);
+    x.fillStyle = '#fff'; x.fillRect(0, 0, w, h);
+    await hoja.render({ canvasContext: x, viewport: hoja.getViewport({ scale: e, rotation: m.giro, offsetX: -l.x0 * e, offsetY: -l.y0 * e }) }).promise;
+    const d = x.getImageData(0, 0, w, h).data, veces = new Map(), hexa = v => '#' + v.map(n => Math.round(n).toString(16).padStart(2, '0')).join('');
+    for (let i = 0; i < d.length; i += 4) { const k = (d[i] >> 4) << 8 | (d[i + 1] >> 4) << 4 | d[i + 2] >> 4, v = veces.get(k) || [0, 0, 0, 0]; v[0]++; for (let j = 0; j < 3; j++) v[j + 1] += d[i + j]; veces.set(k, v); }
+    const colores = [...veces.values()].map(v => [v[0], v.slice(1).map(n => n / v[0])]), papel = colores.sort((a, b) => b[0] - a[0])[0][1], lejos = q => Math.hypot(...q.map((n, i) => n - papel[i]));
+    const max = Math.max(...colores.map(q => lejos(q[1]))), tintas = colores.filter(q => lejos(q[1]) > max * 0.75), n = tintas.reduce((s, q) => s + q[0], 0);
+    fondo = hexa(papel); if (max > 60) tinta = hexa([0, 1, 2].map(i => tintas.reduce((s, q) => s + q[1][i] * q[0], 0) / n));
+  } catch (e) { console.error(e); }
+  if (!conLetras() || pagina() !== p) return; // mientras tanto cambió de página o de herramienta
+  const id = D.nuevoId(), tam = Math.max(4, Math.round(r.tam * 2) / 2);
+  usar(null); H.obj = id;
+  D.cambiar(() => pagina().objs.push({ id, tipo: 'texto', txt: D.limpio(r.txt), tam, color: tinta, fondo, aire: 0.08, minimo: r.w, neg: false, cx: o.cx, cy: o.cy, ang: o.ang }));
+  mostrarObjeto(); $('otxt').focus({ preventScroll: true });
+  avisar('Este renglón es parte de una imagen o usa una letra especial. Se tapa con el color del papel y se escribe encima. Lo de abajo sigue en el archivo: para datos privados usá «Tapar datos».');
+}
 function decirPropias() {
   const listo = H.propias?.de === claveHoja(pagina()) && H.propias.listo, n = propias().length;
   $('comoestaban').hidden = !pagina().objs.some(o => o.tipo === 'propia');
@@ -118,7 +170,7 @@ function decirPropias() {
 function ponerCajas() {
   const p = pagina(), m = H.m, vistas = new Map([...$('cajas').children].map(c => [c.dataset.id, c]));
   // Las más grandes van primero, así una chica que está encima se puede tocar.
-  for (const o of conPropias() ? propias().sort((a, b) => b.w * b.h - a.w * a.h) : p.objs.filter(seToca)) {
+  for (const o of conPropias() ? propias().sort((a, b) => b.w * b.h - a.w * a.h) : conLetras() ? letras() : p.objs.filter(seToca)) {
     let c = vistas.get(o.id);
     if (!c) { c = crear('div', { className: 'caja' }, crear('i')); c.dataset.id = o.id; $('cajas').append(c); }
     vistas.delete(o.id);
@@ -127,7 +179,7 @@ function ponerCajas() {
     const w = Math.max(d.w * e, 8), h = Math.max(d.h * e, 8);
     Object.assign(c.style, { width: w + 'px', height: h + 'px', left: x * e - w / 2 + 'px', top: y * e - h / 2 + 'px', transform: `rotate(${o.ang + p.rot}deg)` });
     const junto = conVarias() && H.varias.has(o.id);
-    c.classList.toggle('sel', o.id === H.obj || junto); c.classList.toggle('junto', junto); c.classList.toggle('propia', o.tipo === 'propia');
+    c.classList.toggle('sel', o.id === H.obj || junto); c.classList.toggle('junto', junto); c.classList.toggle('propia', o.tipo === 'propia'); c.classList.toggle('letra', o.tipo === 'letra');
     if (o.tipo === 'propia') $('cajas').append(c);
   }
   vistas.forEach(c => c.remove());
@@ -152,8 +204,8 @@ const usos = [...document.querySelectorAll('[data-u]')];
 function usar(u) {
   H.uso = u; H.varias.clear();
   usos.forEach(b => b.setAttribute('aria-pressed', b.dataset.u === u));
-  $('papel').classList.toggle('apuntar', !!u && !['propias', 'varias', 'copiar'].includes(u));
-  $('papel').classList.toggle('dibujar', !!u && u !== 'propias' && u !== 'copiar' && u !== 'texto' && u !== 'nota');
+  $('papel').classList.toggle('apuntar', !!u && !['propias', 'varias', 'copiar', 'corregir'].includes(u));
+  $('papel').classList.toggle('dibujar', !!u && u !== 'propias' && u !== 'copiar' && u !== 'corregir' && u !== 'texto' && u !== 'nota');
   $('firmarmsg').textContent = $('camposmsg').textContent = '';
   $(armando() ? 'camposmsg' : 'firmarmsg').textContent = u ? DECIR[u] || DECIR.campo : armando() && !D.camposCreados() ? 'Elegí qué campo querés poner en la hoja.' : '';
   $('traer').hidden = !D.conFormulario().length;
@@ -196,7 +248,7 @@ let gesto = null;
 $('papel').onpointerdown = e => {
   if (e.button || !editando() || gesto || !H.m) return;
   const caja = e.target.closest('.caja'), [x, y] = punto(e);
-  if (H.uso === 'copiar') return;
+  if (H.uso === 'copiar' || conLetras()) return;
   if (conVarias()) { empezarVarias(e, caja, x, y); return; }
   if (caja && !H.uso && e.shiftKey) { // Mayúsculas y clic: suma a lo que ya estaba elegido
     const antes = H.obj; soltarObjeto(); usar('varias'); if (antes && pagina().objs.some(o => o.id === antes)) H.varias.add(antes);
@@ -261,6 +313,13 @@ $('papel').onclick = e => {
     usar(null); poner(o, x + d.w / 2, y);
     mostrarObjeto(); // tiene que estar a la vista para poder escribir
     $('otxt').focus({ preventScroll: true });
+  } else if (conLetras()) {
+    const id = e.target.closest('.caja')?.dataset.id;
+    if (id === H.obj) return;
+    soltarObjeto(); H.obj = id || null;
+    const o = objeto(), r = o && renglon(o.k);
+    if (r?.tapa) { H.obj = null; escribirEncima(o, r); return; }
+    refrescar(); if (o) { mostrarObjeto(); if (matchMedia('(pointer:fine)').matches) $('ltxt').focus({ preventScroll: true }); }
   } else if (conPropias() && e.target.closest('.caja')) {
     const id = e.target.closest('.caja').dataset.id;
     if (id !== H.obj) { soltarObjeto(); H.obj = id; refrescar(); }
@@ -303,13 +362,14 @@ function mostrarObjeto() {
   const o = objeto(), campo = o?.tipo === 'campo';
   $('objeto').hidden = !o || campo; $('campo').hidden = !campo;
   if (campo) mostrarCampo(o);
-  if (conPropias()) decirPropias();
+  if (conPropias()) decirPropias(); else if (conLetras()) decirLetras(o);
   mostrarVarias(); $('copia').hidden = H.uso !== 'copiar';
   if (!o || campo) return;
   const texto = o.tipo === 'texto', conTinta = o.fondo || o.tipo === 'trazo' || o.clase === 'resaltar';
   $('detexto').hidden = !texto; $('deimagen').hidden = $('ootra').hidden = o.tipo !== 'img' && o.tipo !== 'propia'; $('ogirar').hidden = !texto && $('deimagen').hidden;
   const varias = D.estado.paginas.filter(p => p.src === pagina().src).length > 1, propia = o.tipo === 'propia';
   $('orepetir').hidden = propia; $('otodas').hidden = !propia || !varias || !pagina().objs.includes(o); $('oborrartodas').hidden = !propia || !varias;
+  $('deletra').hidden = o.tipo !== 'letra'; if (o.tipo === 'letra') { $('orepetir').hidden = true; mostrarLetra(o); }
   $('deresaltado').hidden = o.clase !== 'resaltar'; if (o.clase === 'resaltar') $('oresaltado').value = o.vert ? o.w : o.h;
   $('otintas').hidden = !conTinta; if (conTinta) marcarTinta($('otintas'), o.fondo || o.color);
   if (texto) {
@@ -335,6 +395,24 @@ $('oneg').onclick = () => cambiarTexto(o => { o.neg = !o.neg; });
 $('oancho').oninput = () => cambiarObjeto(o => { const k = $('oancho').value / 100 * H.m.w / o.w; o.w *= k; o.h *= k; }, 'ancho');
 $('oresaltado').oninput = () => cambiarObjeto(o => { o[o.vert ? 'w' : 'h'] = +$('oresaltado').value; }, 'resaltado');
 $('ogirar').onclick = () => cambiarObjeto(o => { o.ang = (o.ang + 90) % 360; });
+
+$('ltxt').oninput = () => cambiarLetra(o => { o.txt = $('ltxt').value; }, 'letra');
+$('ltxt').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('ltxt').blur(); soltarObjeto(); refrescar(); } };
+$('lalin').onclick = e => { const m = e.target.closest('button')?.dataset.m; if (m) cambiarLetra(o => { o.alin = m; }); };
+$('lvolver').onclick = () => { D.cortarClave(); cambiarLetra(o => { o.txt = o.de; o.alin = 'i'; }); };
+$('ltodas').onclick = () => tarea('Buscando en las otras páginas…', async () => {
+  const p = pagina(), o = structuredClone(objeto()), hechas = []; let encima = 0;
+  for (const q of D.estado.paginas) {
+    const lista = q === p ? H.renglones.lista : await D.renglonesDe(q), ya = new Set(q.objs.filter(x => x.tipo === 'letra').map(x => x.k));
+    for (const r of lista) {
+      if (r.txt !== o.de || (q === p && r.k === o.k) || ya.has(r.k)) continue;
+      if (r.tapa) { encima++; continue; }
+      hechas.push([q.id, { ...o, id: 'letra' + r.k, k: r.k, usa: Textos.resolver(r, o.txt, o.alin).usa, cx: r.cx, cy: r.cy, w: r.w, h: r.h, ang: r.ang }]);
+    }
+  }
+  if (hechas.length) D.cambiar(e => hechas.forEach(([id, l]) => e.paginas.find(q => q.id === id)?.objs.push(l)));
+  return (hechas.length ? 'Se cambió también en ' + (hechas.length === 1 ? '1 lugar más.' : hechas.length + ' lugares más.') : 'No hay otro renglón que diga exactamente lo mismo.') + (encima ? ' En otros ' + encima + ' hay que hacerlo a mano.' : '');
+});
 
 /* ---------- campos de formulario ---------- */
 const MEDIDA = { texto: [180, 20], fecha: [90, 20], casilla: [13, 13], opcion: [13, 13], desplegable: [150, 20], lista: [150, 62] };
@@ -429,6 +507,7 @@ $('traer').onclick = async () => {
 };
 
 const quitarObjeto = () => {
+  if (objeto()?.tipo === 'letra') { D.cortarClave(); cambiarLetra(o => { o.txt = ''; }); return; }
   if (objeto()?.tipo === 'propia') { cambiarObjeto(o => { o.borrada = true; }); H.obj = null; refrescar(); return; }
   const id = H.obj; H.obj = null; D.cambiar(() => { const p = pagina(); p.objs = p.objs.filter(o => o.id !== id); });
 };
@@ -497,6 +576,7 @@ function teclaHoja(e) {
   const grupo = delGrupo();
   if (!objeto() && !grupo.length) return;
   if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); if (grupo.length) ENGRUPO.borrar(grupo); else quitarObjeto(); return; }
+  if (objeto()?.tipo === 'letra') return;
   const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
   if (!d || e.target.type === 'range') return;
   e.preventDefault();
@@ -585,12 +665,12 @@ document.querySelectorAll('[data-g]').forEach(b => { b.onclick = () => { D.corta
 // Encima de la hoja va el mismo texto, transparente, para poder marcarlo como en cualquier página.
 let turnoLetras = 0;
 async function ponerLetras(p, m, escala) {
-  const caja = $('letras'), clave = H.uso === 'copiar' ? [p.src, p.idx, m.giro, escala].join() : '';
+  const caja = $('letras'), clave = H.uso === 'copiar' ? [p.src, p.idx, m.giro, escala, D.firmaDe(p)].join() : '';
   if (caja.dataset.clave === clave) return;
   caja.dataset.clave = clave; caja.hidden = !clave; caja.replaceChildren(); $('copiarelegido').disabled = true;
   const turno = ++turnoLetras;
   if (!clave) return;
-  const texto = await leerTexto(m.hoja);
+  const texto = await leerTexto(await D.hojaVista(p));
   if (turno !== turnoLetras) return;
   const hay = texto.items.some(i => i.str.trim());
   $('firmarmsg').textContent = hay ? DECIR.copiar : 'Esta página no tiene texto para copiar. Si es un papel escaneado, primero hay que reconocerlo.';
@@ -646,7 +726,7 @@ async function leerTexto(hoja) {
   t.items = quedan;
   return enRenglones(t);
 }
-async function textoDe(p) { const t = await leerTexto(await D.hoja(p)); return t.items.map(i => i.str + (i.hasEOL ? '\n' : '')).join('').trim(); }
+async function textoDe(p) { const t = await leerTexto(await D.hojaVista(p)); return t.items.map(i => i.str + (i.hasEOL ? '\n' : '')).join('').trim(); }
 $('copiarelegido').onclick = () => { const t = marcado; tarea('Copiando…', () => alPortapapeles(t)); };
 $('copiarhoja').onclick = () => tarea('Copiando…', async () => alPortapapeles(await textoDe(pagina())));
 $('copiardoc').onclick = () => tarea('Copiando…', async () => { const l = []; for (const p of D.estado.paginas) l.push(await textoDe(p)); return alPortapapeles(l.filter(Boolean).join('\n\n')); });
