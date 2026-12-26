@@ -84,6 +84,8 @@
             <button type="button" data-u="subrayar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v7a5 5 0 0 0 10 0V4M5 20h14"/></svg>Subrayar</button>
             <button type="button" data-u="dibujar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19zM14 6l4 4"/></svg>Dibujar</button>
             <button type="button" data-u="flecha"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19L19 5M10 5h9v9"/></svg>Flecha</button>
+            <button type="button" data-u="varias"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M12 4h2M18 4a2 2 0 0 1 2 2v2M4 12v2M4 18a2 2 0 0 0 2 2h2"/><path d="M11 10l3.500 10 1.800-4.200L20.500 14z" fill="currentColor"/></svg>Elegir varias</button>
+            <button type="button" data-u="copiar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2M11 12.500h6M11 16h4"/></svg>Copiar texto</button>
             <button type="button" data-u="tapar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="18" height="8" rx="1" fill="currentColor"/></svg>Tapar datos</button>
           </div>
           <input type="file" id="imagen" accept="image/*" hidden>
@@ -133,6 +135,7 @@
             <button type="button" data-u="c-opcion"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="3.500" fill="currentColor"/></svg>Elegir una</button>
             <button type="button" data-u="c-desplegable"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.500" y="6" width="19" height="12" rx="1.500"/><path d="M13 11l2.500 2.500L18 11"/></svg>Desplegable</button>
             <button type="button" data-u="c-lista"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.500" y="3.500" width="17" height="17" rx="2"/><path d="M7 8h10M7 12h10M7 16h10"/></svg>Lista</button>
+            <button type="button" data-u="varias"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M12 4h2M18 4a2 2 0 0 1 2 2v2M4 12v2M4 18a2 2 0 0 0 2 2h2"/><path d="M11 10l3.500 10 1.800-4.200L20.500 14z" fill="currentColor"/></svg>Elegir varias</button>
           </div>
           <p class="hint" id="camposmsg" role="status"></p>
           <button type="button" class="btn" id="traer" hidden>Cambiar los campos que ya tiene</button>
@@ -154,6 +157,24 @@
               <label class="fila">Letra <input type="number" id="ctam" min="4" max="72"></label>
               <label class="fila" data-para="texto">Máximo de letras <input type="number" id="cmaximo" min="1" max="9999" placeholder="sin"></label>
             </div>
+          </div>
+        </div>
+        <div class="panel" id="grupo" hidden>
+          <p class="hint" id="grupomsg" role="status"></p>
+          <div class="fila">
+            <button type="button" class="btn" id="gtodo">Elegir todo</button>
+            <button type="button" class="btn" data-g="borrar">Quitar</button>
+            <button type="button" class="btn" data-g="duplicar">Duplicar</button>
+            <button type="button" class="btn" data-g="repetir">Repetir en todas las páginas</button>
+            <button type="button" class="btn" data-g="izq">Alinear a la izquierda</button>
+            <button type="button" class="btn" data-g="arr">Alinear arriba</button>
+          </div>
+        </div>
+        <div class="panel" id="copia" hidden>
+          <div class="fila">
+            <button type="button" class="btn main" id="copiarelegido" disabled>Copiar lo elegido</button>
+            <button type="button" class="btn" id="copiarhoja">Copiar toda la página</button>
+            <button type="button" class="btn" id="copiardoc">Copiar todo el documento</button>
           </div>
         </div>
 
@@ -205,7 +226,7 @@
         </div>
         <div class="mesa" id="mesa"><div class="papel" id="papel">
           <canvas id="vista" aria-label="Página del PDF"></canvas>
-          <div id="cajas"></div>
+          <div id="cajas"></div><div id="letras" hidden></div><div id="marco" hidden></div>
         </div></div>
       </div>
     </div>
@@ -298,6 +319,10 @@
     <li><b>Imagen o sello:</b> elegí una imagen. Si tiene fondo, sacáselo antes con «Quitar fondo».</li>
     <li>Tocá algo que ya pusiste para moverlo, cambiarle el tamaño desde la esquina, repetirlo en todas las páginas o quitarlo.</li>
   </ul>
+  <h3>Elegir varias cosas juntas</h3>
+  <p>Con <b>Elegir varias</b>, tocá de a una las cosas que agregaste, o arrastrá un recuadro que las toque. Después arrastrá cualquiera y se mueven todas. También podés quitarlas, duplicarlas, alinearlas o repetirlas en todas las páginas. Para soltarlas, tocá un lugar vacío. En la PC también sirve Mayúsculas y clic. Funciona igual con los campos de un formulario.</p>
+  <h3>Copiar texto</h3>
+  <p>Tocá <b>Copiar texto</b> y marcá lo que quieras: en la PC, arrastrando; en el celular, dejando el dedo apretado sobre una palabra. Después tocá <b>Copiar lo elegido</b>. También podés copiar toda la página o todo el documento. Un papel escaneado es una foto y no tiene texto para copiar.</p>
   <h3>Cambiar una imagen que ya está en el PDF</h3>
   <p>En <b>Firmar y escribir</b>, tocá <b>Cambiar imagen</b>. Las imágenes de la hoja quedan marcadas: tocá una para elegirla.</p>
   <ul>
