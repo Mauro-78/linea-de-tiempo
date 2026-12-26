@@ -1,7 +1,7 @@
 // Lo que hace andar el portal sin internet.
 // IMPORTANTE: con cada cambio en el portal hay que subir el número de VERSION;
 // así los equipos que ya lo tienen avisan que hay una versión nueva.
-const VERSION = 15;
+const VERSION = 16;
 const PREFIJO = 'portal-';
 const CACHE = PREFIJO + 'v' + VERSION;
 // Lo que descarga «Quitar fondo» para las fotos (78 MB). Se conserva entre versiones del portal.
@@ -9,7 +9,9 @@ const MODELO = PREFIJO + 'modelo-1';
 // Lo que descarga «Renombrar y convertir»: Word a PDF (78 MB) y PDF a Word (57 MB). También se conservan.
 const APDF = PREFIJO + 'a-pdf-1';
 const AWORD = PREFIJO + 'a-word-1';
-const DESCARGAS = [MODELO, APDF, AWORD];
+// Lo que descarga «Editar PDF» para reconocer el texto de un escaneo (7 MB).
+const TEXTO = PREFIJO + 'texto-1';
+const DESCARGAS = [MODELO, APDF, AWORD, TEXTO];
 const ARCHIVOS = [
   './',
   'manifest.webmanifest',
@@ -32,6 +34,7 @@ const ARCHIVOS = [
   'apps/pdf/pantalla.js',
   'apps/pdf/hoja.js',
   'apps/pdf/escaner.js',
+  'apps/pdf/lectura.js',
   'apps/pdf/escaner-trabajo.js',
   'apps/archivos/',
   'apps/archivos/archivos.css',

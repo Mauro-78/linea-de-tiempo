@@ -176,6 +176,7 @@
         <div class="panel" id="copia" hidden>
           <div class="fila">
             <button type="button" class="btn main" id="copiarelegido" disabled>Copiar lo elegido</button>
+            <button type="button" class="btn main" id="leerhoja" hidden>Reconocer el texto de esta página</button>
             <button type="button" class="btn" id="copiarhoja">Copiar toda la página</button>
             <button type="button" class="btn" id="copiardoc">Copiar todo el documento</button>
           </div>
@@ -257,6 +258,17 @@
           <select id="imgppp" aria-label="Calidad"><option value="100">Liviana</option><option value="150" selected>Buena</option><option value="300">Para imprimir</option></select>
         </div>
         <button type="button" class="btn main" id="aimagenes">Pasar a imágenes</button>
+      </section>
+      <section class="tarjeta">
+        <h2>Reconocer el texto de un escaneo</h2>
+        <p class="hint">Lee las páginas que son una foto, para poder buscar y copiar su texto. La hoja se sigue viendo igual. Todo se hace en este equipo.</p>
+        <select id="leercuales" aria-label="Qué páginas"><option value="todas">Todas las páginas</option><option value="elegidas">Solo las elegidas</option></select>
+        <p class="hint" id="leerpeso" hidden></p>
+        <div class="fila">
+          <button type="button" class="btn main" id="leer">Reconocer el texto</button>
+          <button type="button" class="btn" id="cancelarleer" hidden>Cancelar</button>
+          <button type="button" class="btn" id="atxt">Guardar el texto en un .txt</button>
+        </div>
       </section>
       <section class="tarjeta">
         <h2>Achicar el peso</h2>
@@ -352,6 +364,9 @@
     <li>Con <b>Agregar otra hoja</b> escaneás varias seguidas en el mismo PDF.</li>
     <li>Si ya agregaste la foto de un papel, elegí esa página y tocá <b>Enderezar</b>.</li>
   </ul>
+  <h3>Reconocer el texto de un escaneo</h3>
+  <p>En <b>Separar y convertir</b>, tocá <b>Reconocer el texto</b>. La app lee las hojas escaneadas y deja el texto guardado en el PDF, sin que se note. Después lo podés buscar en cualquier lector, copiarlo con <b>Copiar texto</b> o guardarlo en un archivo .txt. Las páginas que ya tienen texto no se tocan, y si una estaba de costado queda derecha.</p>
+  <p>La primera vez baja el lector de texto; después anda sin internet. Lee letra de imprenta en español. La letra a mano casi nunca la entiende, y puede equivocarse: revisá nombres, números e importes.</p>
   <h3>Páginas</h3>
   <ul>
     <li>Tocá las páginas que quieras cambiar. Abajo aparece lo que podés hacer: girar, mover, borrar o sacar una copia en un PDF aparte.</li>
@@ -371,7 +386,7 @@
   <h3>Elegir varias cosas juntas</h3>
   <p>Con <b>Elegir varias</b>, tocá de a una las cosas que agregaste, o arrastrá un recuadro que las toque. Después arrastrá cualquiera y se mueven todas. También podés quitarlas, duplicarlas, alinearlas o repetirlas en todas las páginas. Para soltarlas, tocá un lugar vacío. En la PC también sirve Mayúsculas y clic. Funciona igual con los campos de un formulario.</p>
   <h3>Copiar texto</h3>
-  <p>Tocá <b>Copiar texto</b> y marcá lo que quieras: en la PC, arrastrando; en el celular, dejando el dedo apretado sobre una palabra. Después tocá <b>Copiar lo elegido</b>. También podés copiar toda la página o todo el documento. Un papel escaneado es una foto y no tiene texto para copiar.</p>
+  <p>Tocá <b>Copiar texto</b> y marcá lo que quieras: en la PC, arrastrando; en el celular, dejando el dedo apretado sobre una palabra. Después tocá <b>Copiar lo elegido</b>. También podés copiar toda la página o todo el documento. Un papel escaneado es una foto: primero tocá <b>Reconocer el texto de esta página</b>.</p>
   <h3>Cambiar una imagen que ya está en el PDF</h3>
   <p>En <b>Firmar y escribir</b>, tocá <b>Cambiar imagen</b>. Las imágenes de la hoja quedan marcadas: tocá una para elegirla.</p>
   <ul>
@@ -430,6 +445,7 @@
 <script src="pantalla.js"></script>
 <script src="hoja.js"></script>
 <script src="escaner.js"></script>
+<script src="lectura.js"></script>
 <script>arrancar();</script>
 </body>
 </html>

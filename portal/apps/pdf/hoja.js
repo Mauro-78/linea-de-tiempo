@@ -590,11 +590,11 @@ async function ponerLetras(p, m, escala) {
   caja.dataset.clave = clave; caja.hidden = !clave; caja.replaceChildren(); $('copiarelegido').disabled = true;
   const turno = ++turnoLetras;
   if (!clave) return;
-  const texto = await m.hoja.getTextContent();
+  const texto = enRenglones(await m.hoja.getTextContent());
   if (turno !== turnoLetras) return;
   const hay = texto.items.some(i => i.str.trim());
-  $('firmarmsg').textContent = hay ? DECIR.copiar : 'Esta página no tiene texto para copiar. Si es un papel escaneado, es una foto.';
-  $('copiarhoja').disabled = !hay;
+  $('firmarmsg').textContent = hay ? DECIR.copiar : 'Esta página no tiene texto para copiar. Si es un papel escaneado, primero hay que reconocerlo.';
+  $('copiarhoja').disabled = !hay; $('leerhoja').hidden = hay; $('copiarelegido').hidden = !hay;
   caja.style.setProperty('--scale-factor', escala);
   await pdfjsLib.renderTextLayer({ textContentSource: texto, container: caja, viewport: m.hoja.getViewport({ scale: escala, rotation: m.giro }) }).promise;
   if (turno === turnoLetras) caja.append(crear('div', { className: 'resto' }));
@@ -620,7 +620,20 @@ async function alPortapapeles(t) {
   }
   return 'Texto copiado. Ya lo podés pegar donde quieras.';
 }
-async function textoDe(p) { const t = await (await D.hoja(p)).getTextContent(); return t.items.map(i => i.str + (i.hasEOL ? '\n' : '')).join('').trim(); }
+// El lector corta el renglón en cada palabra si la hoja quedó apenas torcida. Acá se corta solo cuando el texto baja de verdad.
+function enRenglones(t) {
+  const l = t.items.filter(i => i.transform), falta = new Set();
+  for (let k = 0; k + 1 < l.length; k++) {
+    const a = l[k].transform, b = l[k + 1].transform, n = Math.hypot(a[0], a[1]) || 1, alto = Math.hypot(a[2], a[3]) || 1, x = b[4] - a[4], y = b[5] - a[5];
+    if (Math.abs(a[1]) < 1e-3 * n || Math.abs(a[0]) < 1e-3 * n) continue; // derecho: ya viene bien
+    const baja = Math.abs(-x * a[1] + y * a[0]) / n, sigue = (x * a[0] + y * a[1]) / n;
+    if ((a[0] * b[0] + a[1] * b[1]) / n / (Math.hypot(b[0], b[1]) || 1) < 0.98) continue;
+    l[k].hasEOL = !(baja < alto * 0.5 && sigue > -alto);
+    if (!l[k].hasEOL && sigue - l[k].width > alto * 0.12 && !/\s$/.test(l[k].str) && !/^\s/.test(l[k + 1].str)) l[k].str += ' ';
+  }
+  return t;
+}
+async function textoDe(p) { const t = enRenglones(await (await D.hoja(p)).getTextContent()); return t.items.map(i => i.str + (i.hasEOL ? '\n' : '')).join('').trim(); }
 $('copiarelegido').onclick = () => { const t = marcado; tarea('Copiando…', () => alPortapapeles(t)); };
 $('copiarhoja').onclick = () => tarea('Copiando…', async () => alPortapapeles(await textoDe(pagina())));
 $('copiardoc').onclick = () => tarea('Copiando…', async () => { const l = []; for (const p of D.estado.paginas) l.push(await textoDe(p)); return alPortapapeles(l.filter(Boolean).join('\n\n')); });
