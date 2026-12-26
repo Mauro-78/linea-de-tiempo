@@ -231,7 +231,8 @@ const Documento = (() => {
   function tocado() {
     if (!estado.nombrePropio) {
       const usados = new Set(estado.paginas.map(p => p.src));
-      if (usados.size) estado.nombre = estado.primero + (usados.size > 1 ? ' - unido' : ' - editado');
+      if (usados.size && [...usados].every(s => fuentes.get(s).escaneo)) estado.nombre = estado.primero;
+      else if (usados.size) estado.nombre = estado.primero + (usados.size > 1 ? ' - unido' : ' - editado');
     }
     version++; sucio = true; avisar(); recordar();
   }
@@ -298,6 +299,29 @@ const Documento = (() => {
       else { estado.primero = fuentes.get(paginas[0].src).nombre.replace(/\.[^.]+$/, ''); estado.paginas.push(...paginas); tocado(); }
     }
     return { agregadas: paginas.length, errores };
+  }
+  // Suma una hoja escaneada, o la pone en lugar de la página «reemplaza». papel: medidas en milímetros.
+  async function sumarEscaneo({ datos, w, h, papel, bn }, reemplaza) {
+    const d = await PDFDocument.create(), pt = papel.map(v => v * 72 / 25.4), pg = d.addPage(pt);
+    if (bn) { // un solo bit por punto: pesa mucho menos y queda nítido
+      const fila = Math.ceil(w / 8), b = new Uint8Array(fila * h);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (datos[(y * w + x) * 4] > 127) b[y * fila + (x >> 3)] |= 128 >> (x & 7);
+      const ref = d.context.register(d.context.flateStream(b, { Type: 'XObject', Subtype: 'Image', Width: w, Height: h, ColorSpace: 'DeviceGray', BitsPerComponent: 1 }));
+      const nombre = pg.node.newXObject('Hoja', ref);
+      pg.pushOperators(PDFLib.pushGraphicsState(), PDFLib.concatTransformationMatrix(pt[0], 0, 0, pt[1], 0, 0), PDFLib.drawObject(nombre), PDFLib.popGraphicsState());
+    } else {
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      c.getContext('2d').putImageData(new ImageData(datos, w, h), 0, 0);
+      const j = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.82)); c.width = c.height = 0;
+      if (!j) throw new Error('La hoja es demasiado grande para este equipo.');
+      pg.drawImage(await d.embedJpg(await j.arrayBuffer()), { x: 0, y: 0, width: pt[0], height: pt[1] });
+    }
+    const hoy = new Date(), nombre = 'Escaneo ' + [hoy.getDate(), hoy.getMonth() + 1, hoy.getFullYear()].map(v => String(v).padStart(2, '0')).join('-');
+    const f = await crearFuente(nombre + '.pdf', await d.save()), nueva = { id: nuevoId(), src: f.id, idx: 0, rot: 0, objs: [] };
+    if (reemplaza) { cambiar(e => { const p = e.paginas.find(q => q.id === reemplaza); if (p) Object.assign(p, { src: f.id, idx: 0, rot: 0, objs: [] }); }); return; }
+    f.escaneo = true;
+    if (estado.paginas.length) cambiar(e => { e.paginas.push(nueva); });
+    else { estado.primero = nombre; estado.paginas.push(nueva); tocado(); }
   }
   async function nuevoRecurso(archivo) {
     const r = { id: nuevoId(), ...await prepararImagen(archivo, !/jpe?g$/i.test(archivo.type)) };
@@ -801,7 +825,7 @@ const Documento = (() => {
 
   const api = {
     listo, fuentes, recursos, nuevoId, raros, ancho, medida, medidas, hoja, hojaVista, imagenesDe, firmaDe, alFinal, alOrigen, girarVector, capas, dibujarCapas,
-    cambiar, agregar, nuevoRecurso, armar, traerCampos, fijar, camposCreados, nombreCercano, achicar, tapada, firmas, completo, datos, conFormulario, leerFormulario, completar, retomar, cerrar,
+    cambiar, agregar, sumarEscaneo, nuevoRecurso, armar, traerCampos, fijar, camposCreados, nombreCercano, achicar, tapada, firmas, completo, datos, conFormulario, leerFormulario, completar, retomar, cerrar,
     deshacer: () => volver(atras, adelante), rehacer: () => volver(adelante, atras),
     cortarClave: () => { ultimaClave = null; },
     guardado: () => { sucio = false; return yaMismo(); },

@@ -286,6 +286,11 @@ const ACCIONES = {
     const a = await preguntar({ titulo: s.length === 1 ? 'Mover la página' : 'Mover ' + pags(s.length), texto: (s.length === 1 ? 'Qué número de página va a ser' : 'En qué número empieza el grupo') + ' (de 1 a ' + tope + ').', si: 'Mover', numero: 1, maximo: tope });
     if (a !== null) moverElegidas(new Set(P.elegidas), Math.max(1, Math.min(tope, Math.round(a) || 1)) - 1);
   },
+  enderezar() {
+    const s = elegidas();
+    if (s.length > 1) { avisar('Para enderezar, elegí una sola página.'); return; }
+    enderezarPagina(s[0]);
+  },
   aparte: () => tarea('Armando el PDF…', async () => {
     const s = elegidas(), n = await guardarUno(await D.armar(s), nombreCorto() + ' - parte.pdf');
     return n && 'Guardado: ' + n + ', con ' + pags(s.length) + '.';
