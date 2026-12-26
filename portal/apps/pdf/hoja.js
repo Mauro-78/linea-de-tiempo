@@ -590,7 +590,7 @@ async function ponerLetras(p, m, escala) {
   caja.dataset.clave = clave; caja.hidden = !clave; caja.replaceChildren(); $('copiarelegido').disabled = true;
   const turno = ++turnoLetras;
   if (!clave) return;
-  const texto = enRenglones(await m.hoja.getTextContent());
+  const texto = await leerTexto(m.hoja);
   if (turno !== turnoLetras) return;
   const hay = texto.items.some(i => i.str.trim());
   $('firmarmsg').textContent = hay ? DECIR.copiar : 'Esta página no tiene texto para copiar. Si es un papel escaneado, primero hay que reconocerlo.';
@@ -633,7 +633,20 @@ function enRenglones(t) {
   }
   return t;
 }
-async function textoDe(p) { const t = enRenglones(await (await D.hoja(p)).getTextContent()); return t.items.map(i => i.str + (i.hasEOL ? '\n' : '')).join('').trim(); }
+// El texto que se ve. Lo que quedó escondido por un recorte no cuenta.
+async function leerTexto(hoja) {
+  const t = await hoja.getTextContent(), [x0, y0, x1, y1] = hoja.view, quedan = [];
+  for (const i of t.items) {
+    if (i.transform && i.str.trim()) {
+      const [a, b, , , e, f] = i.transform, n = Math.hypot(a, b) || 1, x = e + a / n * i.width / 2, y = f + b / n * i.width / 2;
+      if (x < x0 || x > x1 || y < y0 - 1 || y > y1) { if (i.hasEOL && quedan.length) quedan[quedan.length - 1].hasEOL = true; continue; }
+    }
+    quedan.push(i);
+  }
+  t.items = quedan;
+  return enRenglones(t);
+}
+async function textoDe(p) { const t = await leerTexto(await D.hoja(p)); return t.items.map(i => i.str + (i.hasEOL ? '\n' : '')).join('').trim(); }
 $('copiarelegido').onclick = () => { const t = marcado; tarea('Copiando…', () => alPortapapeles(t)); };
 $('copiarhoja').onclick = () => tarea('Copiando…', async () => alPortapapeles(await textoDe(pagina())));
 $('copiardoc').onclick = () => tarea('Copiando…', async () => { const l = []; for (const p of D.estado.paginas) l.push(await textoDe(p)); return alPortapapeles(l.filter(Boolean).join('\n\n')); });

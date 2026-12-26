@@ -62,7 +62,7 @@ input[type=color]{width:52px;height:44px;padding:3px;border:1.5px solid var(--in
 .hoja[aria-pressed=true]::after{content:"✓";position:absolute;top:6px;right:6px;width:28px;height:28px;display:grid;place-items:center;border-radius:50%;background:var(--acc);color:var(--acc-ink);font-weight:700}
 .hoja.entra-antes{box-shadow:-5px 0 0 var(--acc)}
 .hoja.entra-despues{box-shadow:5px 0 0 var(--acc)}
-.acciones{position:sticky;bottom:12px;z-index:10;align-self:center;display:grid;grid-template-columns:repeat(9,minmax(72px,1fr));gap:4px;margin-top:-110px;padding:6px;border:1px solid var(--line);border-radius:14px;background:var(--bg2);box-shadow:0 6px 24px #0006}
+.acciones{position:sticky;bottom:12px;z-index:10;align-self:center;display:grid;grid-template-columns:repeat(10,minmax(68px,1fr));gap:4px;margin-top:-110px;padding:6px;border:1px solid var(--line);border-radius:14px;background:var(--bg2);box-shadow:0 6px 24px #0006}
 .acciones button,.usos button{min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:4px 2px;border:0;border-radius:10px;background:transparent;font-size:13px;line-height:1.15;cursor:pointer}
 .acciones button:hover{background:var(--bg)}
 .acciones button:disabled{opacity:.4;cursor:default}
@@ -175,3 +175,18 @@ input[type=color]{width:52px;height:44px;padding:3px;border:1.5px solid var(--in
 #e-filtros button{text-align:center;padding:8px 4px}
 @media(max-width:820px){#escaner{width:100vw;height:100dvh;margin:0;border:0;border-radius:0;padding:14px 12px}#e-mesa{height:calc(100dvh - 210px)}#e-vista{height:calc(100dvh - 290px)}#escaner .sep{display:none}#escaner .fila .btn{flex:1 1 auto}}
 @media(max-width:480px){#e-filtros{grid-template-columns:repeat(2,1fr)}#e-vista{height:calc(100dvh - 340px)}}
+
+/* Recortar y varias páginas por hoja */
+#recorte{width:min(900px,calc(100vw - 24px));max-width:none;max-height:none}
+#recorte [hidden]{display:none}
+#r-modo{grid-template-columns:1fr 1fr;margin-bottom:12px}
+#r-modo button{text-align:center}
+#r-mesa{height:min(50dvh,620px);display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:10px;background:#132124}
+#r-hoja{touch-action:none;flex:none;cursor:pointer}
+#r-pasar{justify-content:center}
+#r-mm{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+#r-mm .hint{grid-column:1/-1}
+#r-mm label{font-size:13px;font-weight:600}
+#r-mm input{width:100%;margin-top:2px}
+#xhvista{align-self:center;max-width:100%;max-height:340px;background:#fff;box-shadow:0 0 0 1px var(--line),0 2px 8px #0003}
+@media(max-width:820px){#recorte{width:100vw;height:100dvh;margin:0;border:0;border-radius:0;padding:14px 12px}#r-mesa{height:max(240px,calc(100dvh - 468px))}#recorte .sep{display:none}#recorte .fila:last-child .btn{flex:1 1 auto}}

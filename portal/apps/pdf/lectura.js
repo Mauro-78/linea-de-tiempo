@@ -84,7 +84,7 @@ const Lectura = (() => {
     return { renglones, giro };
   }
 
-  async function tieneTexto(p) { const t = await (await D.hoja(p)).getTextContent(); return t.items.reduce((s, i) => s + i.str.trim().length, 0) > 15; }
+  async function tieneTexto(p) { const t = await leerTexto(await D.hoja(p)); return t.items.reduce((s, i) => s + i.str.trim().length, 0) > 15; }
 
   // Lee varias páginas. Devuelve qué pasó con ellas para poder contarlo.
   async function reconocer(paginas) {

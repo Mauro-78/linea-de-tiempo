@@ -150,7 +150,7 @@ function verTab(t) {
   soltarHoja();
   refrescar();
   if (t === 'form' && !armando()) mostrarFormularios();
-  if (t === 'partes') mostrarDatos();
+  if (t === 'partes') { mostrarDatos(); Margenes.muestra(); }
 }
 const armando = () => P.tab === 'form' && P.modoForm === 'armar';
 function verModo(m) {
@@ -291,6 +291,7 @@ const ACCIONES = {
     if (s.length > 1) { avisar('Para enderezar, elegí una sola página.'); return; }
     enderezarPagina(s[0]);
   },
+  recortar: () => Margenes.abrir(elegidas()),
   aparte: () => tarea('Armando el PDF…', async () => {
     const s = elegidas(), n = await guardarUno(await D.armar(s), nombreCorto() + ' - parte.pdf');
     return n && 'Guardado: ' + n + ', con ' + pags(s.length) + '.';
@@ -490,7 +491,7 @@ function volverUno(fn) {
   if (P.trabajando) return;
   soltarHoja(); fn(); refrescar();
   if (P.tab === 'form' && !armando()) mostrarFormularios();
-  if (P.tab === 'partes') mostrarDatos();
+  if (P.tab === 'partes') { mostrarDatos(); Margenes.muestra(); }
   if (P.tab === 'marcas') mostrarMarcas();
 }
 $('atras').onclick = () => volverUno(D.deshacer);
