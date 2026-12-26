@@ -180,13 +180,13 @@ const mirador = new IntersectionObserver(es => es.forEach(e => {
 }), { rootMargin: '400px' });
 
 async function imagenMini(p) {
-  const k = p.src + ':' + p.idx + ':' + p.rot;
+  const k = p.src + ':' + p.idx + ':' + p.rot + D.firmaDe(p);
   if (minis.has(k)) { const v = minis.get(k); minis.delete(k); minis.set(k, v); return v; }
-  const m = await D.medidas(p), c = document.createElement('canvas');
-  const e = 176 * Math.min(2, devicePixelRatio || 1) / Math.max(m.w, m.h), v = m.hoja.getViewport({ scale: e, rotation: m.giro });
+  const m = await D.medidas(p), h = await D.hojaVista(p), c = document.createElement('canvas');
+  const e = 176 * Math.min(2, devicePixelRatio || 1) / Math.max(m.w, m.h), v = h.getViewport({ scale: e, rotation: m.giro });
   c.width = Math.max(1, Math.round(v.width)); c.height = Math.max(1, Math.round(v.height));
   const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
-  await m.hoja.render({ canvasContext: x, viewport: v }).promise;
+  await h.render({ canvasContext: x, viewport: v }).promise;
   const r = { canvas: c, m, escala: e };
   minis.set(k, r);
   if (minis.size > 90) minis.delete(minis.keys().next().value);
@@ -199,7 +199,7 @@ function pintarMini(t) {
     t.enCola = false;
     const p = D.estado.paginas.find(x => x.id === t.id);
     if (!t.visible || !p || P.tab !== 'paginas') return;
-    const r = await imagenMini(p), capas = D.capas(p, r.m), firma = p.src + p.idx + p.rot + JSON.stringify(capas);
+    const r = await imagenMini(p), capas = D.capas(p, r.m), firma = p.src + p.idx + p.rot + D.firmaDe(p) + JSON.stringify(capas);
     if (t.pintada === firma) return;
     t.canvas.width = r.canvas.width; t.canvas.height = r.canvas.height;
     const x = t.canvas.getContext('2d');
