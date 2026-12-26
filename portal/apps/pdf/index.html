@@ -84,7 +84,8 @@
           <p class="hint" id="firmarmsg" role="status"></p>
           <div class="grp" id="pluma" hidden>
             <div class="colores" id="tintas" role="group" aria-label="Color"></div>
-            <label class="grp" id="cajagrosor"><span class="lbl">Grosor</span><input type="range" id="grosor" min="0.5" max="12" step="0.5"></label>
+            <label class="grp" id="cajagrosor"><span class="lbl" id="grosorlbl">Grosor</span><input type="range" id="grosor" min="0.5" max="12" step="0.5"></label>
+            <div class="muestra" id="muestra" aria-hidden="true"><i></i></div>
           </div>
           <div class="grp" id="objeto" hidden>
             <div id="detexto" class="grp">
@@ -97,6 +98,10 @@
               </div>
             </div>
             <div class="colores" id="otintas" role="group" aria-label="Color"></div>
+            <div id="deresaltado" class="grp">
+              <label class="lbl" for="oresaltado">Ancho del resaltador</label>
+              <input type="range" id="oresaltado" min="4" max="60" step="1">
+            </div>
             <div id="deimagen" class="grp">
               <label class="lbl" for="oancho">Tamaño</label>
               <input type="range" id="oancho" min="3" max="100" value="30">
@@ -246,6 +251,7 @@
     <li><b>Texto:</b> tocá el botón y después el lugar de la hoja donde va.</li>
     <li><b>Nota:</b> es un texto con fondo de color.</li>
     <li><b>Resaltar, Subrayar, Dibujar y Flecha:</b> tocá el botón y arrastrá sobre la hoja. Podés hacer varios seguidos; para terminar, tocá el botón de nuevo.</li>
+    <li><b>Ancho del resaltador:</b> elegilo con la barra antes de marcar; la muestra tiene el mismo tamaño que en la hoja. Después arrastrá por el medio del renglón. Para cambiar uno ya hecho, terminá de resaltar, tocalo y mové su barra.</li>
     <li><b>Imagen o sello:</b> elegí una imagen. Si tiene fondo, sacáselo antes con «Quitar fondo».</li>
     <li>Tocá algo que ya pusiste para moverlo, cambiarle el tamaño desde la esquina, repetirlo en todas las páginas o quitarlo.</li>
   </ul>

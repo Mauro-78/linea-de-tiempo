@@ -1,9 +1,9 @@
 // Una página en grande: firmar, escribir, marcar, tapar, y números y marca de agua.
-const H = { zoom: 1, obj: null, uso: null, turno: 0, dibujo: null, m: null, escala: 1, fondo: null, color: { resaltar: '#ffe45c', subrayar: '#d32f2f', dibujar: '#1a3f9c', flecha: '#d32f2f' }, grosor: { subrayar: 1.5, dibujar: 2, flecha: 2 } };
+const H = { zoom: 1, obj: null, uso: null, turno: 0, dibujo: null, m: null, escala: 1, fondo: null, color: { resaltar: '#ffe45c', subrayar: '#d32f2f', dibujar: '#1a3f9c', flecha: '#d32f2f' }, grosor: { resaltar: 16, subrayar: 1.5, dibujar: 2, flecha: 2 } };
 const TINTAS = [['#ffe45c', 'Amarillo'], ['#a5e887', 'Verde claro'], ['#ffb3d1', 'Rosa'], ['#d32f2f', 'Rojo'], ['#1a3f9c', 'Azul'], ['#2f7d32', 'Verde'], ['#111111', 'Negro']];
 const DECIR = {
   texto: 'Tocá en la hoja el lugar donde va el texto.', nota: 'Tocá en la hoja el lugar donde va la nota.',
-  resaltar: 'Arrastrá sobre lo que quieras resaltar.', subrayar: 'Arrastrá por debajo del texto.', dibujar: 'Dibujá sobre la hoja.', flecha: 'Arrastrá desde donde empieza hasta donde apunta.',
+  resaltar: 'Elegí el ancho y arrastrá por el medio del renglón.', subrayar: 'Arrastrá por debajo del texto.', dibujar: 'Dibujá sobre la hoja.', flecha: 'Arrastrá desde donde empieza hasta donde apunta.',
   tapar: 'Arrastrá sobre los datos a ocultar. Al guardar, esta página pasa a ser una imagen, y lo tapado no se puede recuperar.'
 };
 const pagina = () => D.estado.paginas[P.activa];
@@ -24,7 +24,7 @@ async function refrescarHoja() {
   $('papel').style.width = m.w * e + 'px'; $('papel').style.height = m.h * e + 'px';
   // Más de 4096 puntos no entra en la memoria de algunos celulares.
   const d = Math.min(devicePixelRatio || 1, 4096 / (Math.max(m.w, m.h) * e)), an = Math.round(m.w * e * d), al = Math.round(m.h * e * d);
-  mostrarObjeto(); ponerCajas();
+  mostrarObjeto(); ponerCajas(); mostrarMuestra();
   const base = [p.src, p.idx, m.giro, an].join();
   // Mientras se dibuja con la nitidez nueva, sirve la misma página que ya estaba, estirada.
   if (H.fondo && [H.fondo.src, H.fondo.idx, H.fondo.giro].join() !== [p.src, p.idx, m.giro].join()) H.fondo = null;
@@ -90,15 +90,23 @@ function usar(u) {
   $('pluma').hidden = !H.color[u];
   if (H.color[u]) {
     marcarTinta($('tintas'), H.color[u]);
-    $('cajagrosor').hidden = !H.grosor[u]; if (H.grosor[u]) $('grosor').value = H.grosor[u];
+    const ancho = u === 'resaltar', g = $('grosor');
+    $('grosorlbl').textContent = ancho ? 'Ancho del resaltador' : 'Grosor';
+    g.min = ancho ? 4 : 0.5; g.max = ancho ? 60 : 12; g.step = ancho ? 1 : 0.5; g.value = H.grosor[u];
+    mostrarMuestra();
   }
 }
 usos.forEach(b => { b.onclick = () => { soltarObjeto(); usar(H.uso === b.dataset.u ? null : b.dataset.u); refrescar(); }; });
 const marcarTinta = (caja, c) => caja.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === c));
-for (const [caja, al] of [[$('tintas'), c => { H.color[H.uso] = c; marcarTinta($('tintas'), c); }], [$('otintas'), c => cambiarObjeto(o => { if (o.fondo) o.fondo = c; else o.color = c; })]]) {
+for (const [caja, al] of [[$('tintas'), c => { H.color[H.uso] = c; marcarTinta($('tintas'), c); mostrarMuestra(); }], [$('otintas'), c => cambiarObjeto(o => { if (o.fondo) o.fondo = c; else o.color = c; })]]) {
   for (const [c, n] of TINTAS) { const b = crear('button', { type: 'button', title: n, onclick: () => al(c) }); b.style.background = c; b.dataset.c = c; b.setAttribute('aria-label', n); caja.append(b); }
 }
-$('grosor').oninput = () => { H.grosor[H.uso] = +$('grosor').value; };
+// Una franja con el color y el ancho que va a tener el resaltador en la hoja, con el acercamiento actual.
+function mostrarMuestra() {
+  $('muestra').hidden = H.uso !== 'resaltar';
+  Object.assign($('muestra').firstElementChild.style, { height: H.grosor.resaltar * H.escala + 'px', background: H.color.resaltar });
+}
+$('grosor').oninput = () => { H.grosor[H.uso] = +$('grosor').value; mostrarMuestra(); };
 
 // Agrega un objeto con el centro en (x, y) del marco que se ve.
 function poner(o, x, y, elegir = true) {
@@ -181,7 +189,12 @@ function trazado(pts) {
   if (u === 'subrayar') pts = [pts[0], [pts[pts.length - 1][0], pts[0][1]]];
   const x0 = Math.min(...xs()), x1 = Math.max(...xs()), y0 = Math.min(...ys()), y1 = Math.max(...ys()), w = x1 - x0, h = y1 - y0, x = (x0 + x1) / 2, y = (y0 + y1) / 2;
   if (Math.max(w, h) * H.escala < 5 && u !== 'dibujar') return null;
-  if (u === 'resaltar' || u === 'tapar') return w > 1 && h > 1 ? { x, y, o: { tipo: 'rect', clase: u, w, h, color: u === 'tapar' ? '#000000' : H.color.resaltar } } : null;
+  if (u === 'resaltar') {
+    // Una franja derecha, del ancho elegido, centrada donde se empezó. Si se arrastra hacia abajo, va parada.
+    const g = H.grosor.resaltar, vert = h > w;
+    return { x: vert ? pts[0][0] : x, y: vert ? y : pts[0][1], o: { tipo: 'rect', clase: u, vert, w: vert ? g : w, h: vert ? h : g, color: H.color.resaltar } };
+  }
+  if (u === 'tapar') return w > 1 && h > 1 ? { x, y, o: { tipo: 'rect', clase: u, w, h, color: '#000000' } } : null;
   return { x, y, o: { tipo: 'trazo', clase: u, w, h, color: H.color[u], grosor: H.grosor[u], pts: pts.map(p => [w ? (p[0] - x) / w : 0, h ? (p[1] - y) / h : 0]) } };
 }
 let pendiente = false;
@@ -204,6 +217,7 @@ function mostrarObjeto() {
   if (!o) return;
   const texto = o.tipo === 'texto', conTinta = o.fondo || o.tipo === 'trazo' || o.clase === 'resaltar';
   $('detexto').hidden = !texto; $('deimagen').hidden = o.tipo !== 'img'; $('ogirar').hidden = o.tipo !== 'texto' && o.tipo !== 'img';
+  $('deresaltado').hidden = o.clase !== 'resaltar'; if (o.clase === 'resaltar') $('oresaltado').value = o.vert ? o.w : o.h;
   $('otintas').hidden = !conTinta; if (conTinta) marcarTinta($('otintas'), o.fondo || o.color);
   if (texto) {
     if ($('otxt') !== document.activeElement || $('otxt').value.replace(/\r/g, '') !== o.txt) $('otxt').value = o.txt;
@@ -226,6 +240,7 @@ $('otam').oninput = () => { const t = +$('otam').value; if (t >= 4 && t <= 200) 
 $('ocolor').oninput = () => cambiarObjeto(o => { o.color = $('ocolor').value; }, 'color');
 $('oneg').onclick = () => cambiarTexto(o => { o.neg = !o.neg; });
 $('oancho').oninput = () => cambiarObjeto(o => { const k = $('oancho').value / 100 * H.m.w / o.w; o.w *= k; o.h *= k; }, 'ancho');
+$('oresaltado').oninput = () => cambiarObjeto(o => { o[o.vert ? 'w' : 'h'] = +$('oresaltado').value; }, 'resaltado');
 $('ogirar').onclick = () => cambiarObjeto(o => { o.ang = (o.ang + 90) % 360; });
 const quitarObjeto = () => { const id = H.obj; H.obj = null; D.cambiar(() => { const p = pagina(); p.objs = p.objs.filter(o => o.id !== id); }); };
 $('oborrar').onclick = quitarObjeto;

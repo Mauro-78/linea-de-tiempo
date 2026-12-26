@@ -126,6 +126,10 @@ input[type=color]{width:52px;height:44px;padding:3px;border:1.5px solid var(--in
 }
 @media(max-width:400px){#agregar span{display:none}#agregar{width:44px;padding:0;justify-content:center}}
 
+/* Muestra del ancho del resaltador */
+.muestra{display:grid;align-items:center;min-height:44px;padding:8px 0;border-radius:10px;background:#fff;overflow:hidden}
+.muestra i{display:block;width:100%}
+
 /* Colores y firmas guardadas */
 .colores{display:flex;flex-wrap:wrap;gap:8px}
 .colores button{width:44px;height:44px;border:1.5px solid var(--ink2);border-radius:10px;cursor:pointer}
