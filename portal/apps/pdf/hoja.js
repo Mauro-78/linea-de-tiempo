@@ -5,14 +5,27 @@ const DECIR = {
   campo: 'Tocá la hoja donde va, o arrastrá para darle el tamaño.', 'c-casilla': 'Tocá la hoja donde va la casilla.', 'c-opcion': 'Tocá la hoja donde va la primera opción.',
   texto: 'Tocá en la hoja el lugar donde va el texto.', nota: 'Tocá en la hoja el lugar donde va la nota.',
   resaltar: 'Elegí el ancho y arrastrá por el medio del renglón.', subrayar: 'Arrastrá por debajo del texto.', dibujar: 'Dibujá sobre la hoja.', flecha: 'Arrastrá desde donde empieza hasta donde apunta.',
+  propias: 'Buscando las imágenes…',
   tapar: 'Arrastrá sobre los datos a ocultar. Al guardar, esta página pasa a ser una imagen, y lo tapado no se puede recuperar.'
 };
 // Los campos se tocan en «Crear campos», y lo demás en «Firmar y escribir».
 const editando = () => P.tab === 'firmar' || armando();
-const seToca = o => editando() && (o.tipo === 'campo') === armando();
+const conPropias = () => H.uso === 'propias'; // se están eligiendo las imágenes que ya trae el PDF
+const seToca = o => editando() && o.tipo !== 'propia' && !conPropias() && (o.tipo === 'campo') === armando();
 const pagina = () => D.estado.paginas[P.activa];
-const objeto = () => pagina()?.objs.find(o => o.id === H.obj);
-const cambiarObjeto = (fn, clave) => { const id = H.obj; D.cambiar(() => { const o = objeto(); if (o) fn(o); }, clave && clave + id); };
+const claveHoja = p => p.src + ':' + p.idx;
+const halladas = () => H.propias?.de === claveHoja(pagina()) ? H.propias.lista : [];
+// Las imágenes del PDF como están ahora. Una que todavía no se cambió no está en la página: sale de lo hallado.
+const propias = () => { const ya = new Map(pagina().objs.filter(o => o.tipo === 'propia').map(o => [o.k, o])); return halladas().map(i => ya.get(i.k) || i).filter(o => !o.borrada); };
+const objeto = () => pagina()?.objs.find(o => o.id === H.obj && !o.borrada) || (conPropias() && pagina() ? propias().find(o => o.id === H.obj) : undefined);
+const cambiarObjeto = (fn, clave) => {
+  const id = H.obj;
+  D.cambiar(() => {
+    let o = objeto(); if (!o) return;
+    if (o.tipo === 'propia' && !pagina().objs.includes(o)) { o = structuredClone(o); pagina().objs.push(o); }
+    fn(o);
+  }, clave && clave + id);
+};
 
 /* ---------- dibujar la página ---------- */
 async function refrescarHoja() {
@@ -28,35 +41,83 @@ async function refrescarHoja() {
   $('papel').style.width = m.w * e + 'px'; $('papel').style.height = m.h * e + 'px';
   // Más de 4096 puntos no entra en la memoria de algunos celulares.
   const d = Math.min(devicePixelRatio || 1, 4096 / (Math.max(m.w, m.h) * e)), an = Math.round(m.w * e * d), al = Math.round(m.h * e * d);
+  if (conPropias() && H.propias?.de !== claveHoja(p)) buscarPropias(p);
   mostrarObjeto(); ponerCajas(); mostrarMuestra();
-  const base = [p.src, p.idx, m.giro, an].join();
+  const firma = D.firmaDe(p), base = [p.src, p.idx, m.giro, an, firma].join();
   // Mientras se dibuja con la nitidez nueva, sirve la misma página que ya estaba, estirada.
   if (H.fondo && [H.fondo.src, H.fondo.idx, H.fondo.giro].join() !== [p.src, p.idx, m.giro].join()) H.fondo = null;
   await pintarHoja(p, m, e * d, an, al, turno);
   if (base === H.fondo?.base || turno !== H.turno) return;
+  // Cambiar una imagen del PDF obliga a dibujar la página de nuevo: se espera a que termine el movimiento.
+  if (H.fondo && H.fondo.firma !== firma) {
+    if (gesto) return;
+    await new Promise(ok => setTimeout(ok, 150));
+    if (turno !== H.turno) return;
+  }
+  const hv = await D.hojaVista(p);
+  if (turno !== H.turno) return;
   H.dibujo?.cancel();
   const c = crear('canvas', { width: an, height: al }), x = c.getContext('2d');
   x.fillStyle = '#fff'; x.fillRect(0, 0, an, al);
-  const t = H.dibujo = m.hoja.render({ canvasContext: x, viewport: m.hoja.getViewport({ scale: e * d, rotation: m.giro }) });
+  const t = H.dibujo = hv.render({ canvasContext: x, viewport: hv.getViewport({ scale: e * d, rotation: m.giro }) });
   try { await t.promise; } catch (err) { if (err.name === 'RenderingCancelledException') return; throw err; }
   const actual = pagina();
-  if (!actual || actual.src !== p.src || actual.idx !== p.idx || actual.rot !== p.rot) return;
-  H.fondo = { canvas: c, base, src: p.src, idx: p.idx, giro: m.giro };
+  if (!actual || actual.src !== p.src || actual.idx !== p.idx || actual.rot !== p.rot || D.firmaDe(actual) !== firma) return;
+  H.fondo = { canvas: c, base, firma, propias: structuredClone(p.objs.filter(o => o.tipo === 'propia')), src: p.src, idx: p.idx, giro: m.giro };
   await pintarHoja(actual, m, e * d, an, al);
 }
 // La página y lo que lleva encima van en el mismo dibujo, para que el resaltador deje ver el texto.
 async function pintarHoja(p, m, escala, an, al, turno = H.turno) {
   const c = crear('canvas', { width: an, height: al }), x = c.getContext('2d');
   x.fillStyle = '#fff'; x.fillRect(0, 0, an, al);
-  if (H.fondo) x.drawImage(H.fondo.canvas, 0, 0, an, al);
+  if (H.fondo) { x.drawImage(H.fondo.canvas, 0, 0, an, al); if (H.fondo.firma !== D.firmaDe(p)) await adelantar(x, p, m, escala); }
   await D.dibujarCapas(x, D.capas(p, m), escala);
   if (turno !== H.turno) return;
   const e = $('vista'); e.width = an; e.height = al; e.getContext('2d').drawImage(c, 0, 0);
 }
+// Mientras se mueve una imagen del PDF se muestra una copia de cómo va a quedar, y el lugar de antes se ve apagado.
+async function adelantar(x, p, m, escala) {
+  const antes = new Map(H.fondo.propias.map(o => [o.k, o])), ahora = new Map(p.objs.filter(o => o.tipo === 'propia').map(o => [o.k, o]));
+  const enCaja = o => { const [cx, cy] = D.alFinal(o.cx, o.cy, p.rot, m.W, m.H); return new DOMMatrix().translate(cx, cy).rotate(o.ang + p.rot).scale(o.w, o.h); };
+  const cambios = [...new Set([...antes.keys(), ...ahora.keys()])].map(k => {
+    const uno = ahora.get(k) || antes.get(k);
+    return [antes.get(k) || { ...uno, ...uno.orig, rec: undefined, borrada: false }, ahora.get(k) || { ...uno, ...uno.orig, rec: undefined, borrada: false }];
+  }).filter(([a, b]) => ['cx', 'cy', 'w', 'h', 'ang', 'rec', 'borrada'].some(k => (a[k] || 0) !== (b[k] || 0)));
+  for (const [, b] of cambios) if (b.rec) await D.dibujarCapas(crear('canvas').getContext('2d'), [{ tipo: 'img', rec: b.rec, x: 0, y: 0, w: 1, h: 1, ang: 0 }], 1);
+  for (const [a] of cambios) if (!a.borrada) { x.save(); x.scale(escala, escala); const t = enCaja(a); x.transform(t.a, t.b, t.c, t.d, t.e, t.f); x.fillStyle = 'rgba(255,255,255,.7)'; x.fillRect(-0.5, -0.5, 1, 1); x.restore(); }
+  for (const [a, b] of cambios) {
+    if (b.borrada) continue;
+    const t = enCaja(b);
+    x.save(); x.scale(escala, escala); x.transform(t.a, t.b, t.c, t.d, t.e, t.f);
+    if (b.rec) x.drawImage(D.recursos.get(b.rec).dibujo, -0.5, -0.5, 1, 1);
+    else if (!a.borrada && !a.rec) {
+      x.beginPath(); x.rect(-0.5, -0.5, 1, 1); x.clip();
+      const v = enCaja(a).inverse(); x.transform(v.a, v.b, v.c, v.d, v.e, v.f);
+      x.drawImage(H.fondo.canvas, 0, 0, m.w, m.h);
+    }
+    x.restore();
+  }
+}
+async function buscarPropias(p) {
+  const de = claveHoja(p);
+  H.propias = { de, lista: [] };
+  let lista = [];
+  try { lista = await D.imagenesDe(p); } catch (e) { console.warn('No se pudieron leer las imágenes de la página', e); }
+  if (H.propias.de !== de) return;
+  H.propias = { de, lista, listo: true };
+  if (conPropias()) refrescarHoja();
+}
+function decirPropias() {
+  const listo = H.propias?.de === claveHoja(pagina()) && H.propias.listo, n = propias().length;
+  $('comoestaban').hidden = !pagina().objs.some(o => o.tipo === 'propia');
+  $('firmarmsg').textContent = !listo ? DECIR.propias : objeto() ? 'Arrastrala para moverla. Desde la esquina cambiás el tamaño.'
+    : n ? (n === 1 ? 'Hay 1 imagen en esta página. Tocala para elegirla.' : 'Hay ' + n + ' imágenes en esta página. Tocá la que quieras cambiar.')
+    : halladas().length ? 'No quedan imágenes en esta página.' : 'En esta página no hay imágenes para cambiar. Un logo dibujado con líneas no cuenta como imagen.';
+}
 function ponerCajas() {
   const p = pagina(), m = H.m, vistas = new Map([...$('cajas').children].map(c => [c.dataset.id, c]));
-  for (const o of p.objs) {
-    if (!seToca(o)) continue;
+  // Las más grandes van primero, así una chica que está encima se puede tocar.
+  for (const o of conPropias() ? propias().sort((a, b) => b.w * b.h - a.w * a.h) : p.objs.filter(seToca)) {
     let c = vistas.get(o.id);
     if (!c) { c = crear('div', { className: 'caja' }, crear('i')); c.dataset.id = o.id; $('cajas').append(c); }
     vistas.delete(o.id);
@@ -64,7 +125,8 @@ function ponerCajas() {
     // Un trazo recto casi no tiene alto: se le da un mínimo para poder tocarlo.
     const w = Math.max(d.w * e, 8), h = Math.max(d.h * e, 8);
     Object.assign(c.style, { width: w + 'px', height: h + 'px', left: x * e - w / 2 + 'px', top: y * e - h / 2 + 'px', transform: `rotate(${o.ang + p.rot}deg)` });
-    c.classList.toggle('sel', o.id === H.obj);
+    c.classList.toggle('sel', o.id === H.obj); c.classList.toggle('propia', o.tipo === 'propia');
+    if (o.tipo === 'propia') $('cajas').append(c);
   }
   vistas.forEach(c => c.remove());
 }
@@ -88,12 +150,12 @@ const usos = [...document.querySelectorAll('[data-u]')];
 function usar(u) {
   H.uso = u;
   usos.forEach(b => b.setAttribute('aria-pressed', b.dataset.u === u));
-  $('papel').classList.toggle('apuntar', !!u);
-  $('papel').classList.toggle('dibujar', !!u && u !== 'texto' && u !== 'nota');
+  $('papel').classList.toggle('apuntar', !!u && u !== 'propias');
+  $('papel').classList.toggle('dibujar', !!u && u !== 'propias' && u !== 'texto' && u !== 'nota');
   $('firmarmsg').textContent = $('camposmsg').textContent = '';
   $(armando() ? 'camposmsg' : 'firmarmsg').textContent = u ? DECIR[u] || DECIR.campo : armando() && !D.camposCreados() ? 'Elegí qué campo querés poner en la hoja.' : '';
   $('traer').hidden = !D.conFormulario().length;
-  $('pluma').hidden = !H.color[u];
+  $('pluma').hidden = !H.color[u]; $('comoestaban').hidden = true;
   if (H.color[u]) {
     marcarTinta($('tintas'), H.color[u]);
     const ancho = u === 'resaltar', g = $('grosor');
@@ -133,10 +195,11 @@ $('papel').onpointerdown = e => {
   if (e.button || !editando() || gesto || !H.m) return;
   const caja = e.target.closest('.caja'), [x, y] = punto(e);
   if (H.uso === 'texto' || H.uso === 'nota') return; // se resuelve al soltar, así se puede desplazar la hoja
-  if (H.uso) {
+  if (H.uso && !conPropias()) {
     e.preventDefault(); $('papel').setPointerCapture(e.pointerId);
     gesto = { id: e.pointerId, tipo: 'trazar', pts: [[x, y]] };
-  } else if (caja) {
+  } else if (caja && conPropias() && H.obj !== caja.dataset.id) return; // primero se elige con un toque, para no mover sin querer el fondo de la hoja
+  else if (caja) {
     e.preventDefault(); $('papel').setPointerCapture(e.pointerId);
     if (H.obj !== caja.dataset.id) { soltarObjeto(); H.obj = caja.dataset.id; refrescar(); }
     const o = objeto();
@@ -163,7 +226,7 @@ $('papel').onpointermove = e => {
   const [lx, ly] = D.girarVector(dx, dy, -(gesto.o.ang + p.rot)), g = gesto.o, d = gesto.d;
   cambiarObjeto(o => {
     if (o.tipo === 'texto') o.tam = Math.round(Math.max(4, Math.min(200, g.tam * Math.max(0.1, 1 + (lx / d.w + ly / d.h) / 2))) * 2) / 2;
-    else if (o.tipo === 'img') { const k = Math.max(0.05, 1 + (lx * d.w + ly * d.h) / (d.w * d.w + d.h * d.h)); o.w = d.w * k; o.h = d.h * k; }
+    else if (o.tipo === 'img' || o.tipo === 'propia') { const k = Math.max(0.05, 1 + (lx * d.w + ly * d.h) / (d.w * d.w + d.h * d.h)); o.w = d.w * k; o.h = d.h * k; }
     else if (o.clase === 'casilla' || o.clase === 'opcion') o.w = o.h = Math.max(6, d.w + (lx + ly) / 2);
     else if (o.tipo === 'campo') { o.w = Math.max(12, d.w + lx); o.h = Math.max(8, d.h + ly); }
     else { o.w = Math.max(2, d.w + lx); o.h = o.clase === 'subrayar' ? 0 : Math.max(o.tipo === 'rect' ? 2 : 0, d.h + ly); }
@@ -174,6 +237,7 @@ $('papel').onpointermove = e => {
 $('papel').onpointerup = $('papel').onpointercancel = e => {
   if (gesto?.id === e.pointerId) {
     const g = gesto; gesto = null; D.cortarClave();
+    if (g.o?.tipo === 'propia') refrescarHoja();
     if (g.tipo === 'trazar' && H.uso.startsWith('c-')) { if (e.type === 'pointerup') nuevoCampo(g.pts); else refrescarHoja(); }
     else if (g.tipo === 'trazar') { const o = e.type === 'pointerup' && trazado(g.pts); if (o) poner(o.o, o.x, o.y, false); else refrescarHoja(); }
   }
@@ -186,7 +250,10 @@ $('papel').onclick = e => {
     usar(null); poner(o, x + d.w / 2, y);
     mostrarObjeto(); // tiene que estar a la vista para poder escribir
     $('otxt').focus({ preventScroll: true });
-  } else if (!H.uso && !e.target.closest('.caja') && H.obj && e.target.closest('#papel') && !recien) { soltarObjeto(); refrescar(); }
+  } else if (conPropias() && e.target.closest('.caja')) {
+    const id = e.target.closest('.caja').dataset.id;
+    if (id !== H.obj) { soltarObjeto(); H.obj = id; refrescar(); }
+  } else if ((!H.uso || conPropias()) && !e.target.closest('.caja') && H.obj && e.target.closest('#papel') && !recien) { soltarObjeto(); refrescar(); }
 };
 // Con el puntero capturado, el clic que sigue a mover una caja llega a la hoja: no tiene que soltarla.
 let recien = false;
@@ -225,9 +292,12 @@ function mostrarObjeto() {
   const o = objeto(), campo = o?.tipo === 'campo';
   $('objeto').hidden = !o || campo; $('campo').hidden = !campo;
   if (campo) mostrarCampo(o);
+  if (conPropias()) decirPropias();
   if (!o || campo) return;
   const texto = o.tipo === 'texto', conTinta = o.fondo || o.tipo === 'trazo' || o.clase === 'resaltar';
-  $('detexto').hidden = !texto; $('deimagen').hidden = o.tipo !== 'img'; $('ogirar').hidden = o.tipo !== 'texto' && o.tipo !== 'img';
+  $('detexto').hidden = !texto; $('deimagen').hidden = $('ootra').hidden = o.tipo !== 'img' && o.tipo !== 'propia'; $('ogirar').hidden = !texto && $('deimagen').hidden;
+  const varias = D.estado.paginas.filter(p => p.src === pagina().src).length > 1, propia = o.tipo === 'propia';
+  $('orepetir').hidden = propia; $('otodas').hidden = !propia || !varias || !pagina().objs.includes(o); $('oborrartodas').hidden = !propia || !varias;
   $('deresaltado').hidden = o.clase !== 'resaltar'; if (o.clase === 'resaltar') $('oresaltado').value = o.vert ? o.w : o.h;
   $('otintas').hidden = !conTinta; if (conTinta) marcarTinta($('otintas'), o.fondo || o.color);
   if (texto) {
@@ -236,7 +306,7 @@ function mostrarObjeto() {
     $('ocolor').value = o.color; $('oneg').setAttribute('aria-pressed', o.neg);
     const feos = D.raros(o.txt);
     $('firmarmsg').textContent = feos.length ? 'Estos signos no se pueden usar en el PDF y no van a salir: ' + feos.join(' ') : '';
-  } else if (o.tipo === 'img') $('oancho').value = o.w / H.m.w * 100;
+  } else if (o.tipo === 'img' || propia) $('oancho').value = o.w / H.m.w * 100;
 }
 // Cambia un texto dejando quieta su esquina de arriba a la izquierda.
 function cambiarTexto(fn, clave) {
@@ -346,7 +416,10 @@ $('traer').onclick = async () => {
   });
 };
 
-const quitarObjeto = () => { const id = H.obj; H.obj = null; D.cambiar(() => { const p = pagina(); p.objs = p.objs.filter(o => o.id !== id); }); };
+const quitarObjeto = () => {
+  if (objeto()?.tipo === 'propia') { cambiarObjeto(o => { o.borrada = true; }); H.obj = null; refrescar(); return; }
+  const id = H.obj; H.obj = null; D.cambiar(() => { const p = pagina(); p.objs = p.objs.filter(o => o.id !== id); });
+};
 $('oborrar').onclick = quitarObjeto;
 $('orepetir').onclick = () => tarea('Repitiendo…', async () => {
   const o = structuredClone(objeto()), p = pagina(), m = H.m, [x, y] = D.alFinal(o.cx, o.cy, p.rot, m.W, m.H), ang = o.ang + p.rot, otras = [];
@@ -358,6 +431,43 @@ $('orepetir').onclick = () => tarea('Repitiendo…', async () => {
   D.cambiar(e => otras.forEach(([id, c]) => e.paginas.find(q => q.id === id)?.objs.push(c)));
   return 'Quedó en las ' + D.estado.paginas.length + ' páginas.' + (o.tipo === 'campo' ? ' Al completar uno se completan todos.' : '');
 });
+// Cambia una imagen por otra: entra entera en el lugar de la anterior, sin estirarse y derecha.
+$('ootra').onclick = () => $('otraimagen').click();
+$('otraimagen').onchange = e => {
+  const f = e.target.files[0], id = H.obj, p = pagina(); e.target.value = '';
+  if (f) tarea('Cambiando la imagen…', async () => {
+    const r = await D.nuevoRecurso(f);
+    if (H.obj !== id || pagina() !== p) return;
+    cambiarObjeto(o => {
+      if (o.tipo === 'propia' && !o.rec && o.ang % 90 === 0) { const a = (360 - pagina().rot) % 360; if ((o.ang - a) % 180) [o.w, o.h] = [o.h, o.w]; o.ang = a; }
+      const k = Math.min(o.w / r.w, o.h / r.h); o.rec = r.id; o.w = r.w * k; o.h = r.h * k;
+    });
+    return 'Listo. Si hace falta, cambiale el tamaño desde la esquina.';
+  });
+};
+// La misma imagen suele estar en todas las páginas, como un logo: se cambia en todas de una vez.
+async function enTodas(cambio) {
+  const p = pagina(), o = objeto(), hechas = [];
+  const suya = halladas().find(i => i.k === o.k), orden = halladas().filter(i => i.ref === suya.ref).indexOf(suya);
+  for (const q of D.estado.paginas) {
+    if (q === p || q.src !== p.src) continue;
+    const iguales = (await D.imagenesDe(q)).filter(i => i.ref === suya.ref), mismo = iguales.filter(i => ['cx', 'cy', 'w', 'h'].every(k => Math.abs(i.orig[k] - suya.orig[k]) < 2));
+    // Si en la otra página está en otro lugar, y hay varias iguales, va la que tiene el mismo orden.
+    for (const i of mismo.length ? mismo : iguales.slice(orden, orden + 1)) hechas.push([q.id, { ...i, ...cambio(i.orig, suya.orig, o) }]);
+  }
+  const n = new Set(hechas.map(([id]) => id)).size;
+  D.cambiar(e => {
+    for (const [id, i] of hechas) { const q = e.paginas.find(x => x.id === id); if (q) q.objs = [...q.objs.filter(x => x.tipo !== 'propia' || x.k !== i.k), i]; }
+    if (cambio === borrar) { const q = pagina(); q.objs = [...q.objs.filter(x => x.tipo !== 'propia' || x.k !== o.k), { ...structuredClone(o), borrada: true }]; }
+  });
+  if (cambio === borrar) { H.obj = null; refrescar(); }
+  return n ? (cambio === borrar ? 'Se quitó de ' : 'Quedó igual en ') + (n + 1) + ' páginas.' : cambio === borrar ? 'Se quitó. No estaba en las otras páginas.' : 'Esta imagen no está en las otras páginas.';
+}
+const borrar = () => ({ borrada: true });
+const igual = (de, a, o) => ({ rec: o.rec, cx: de.cx + o.cx - a.cx, cy: de.cy + o.cy - a.cy, w: de.w * o.w / a.w, h: de.h * o.h / a.h, ang: (de.ang + o.ang - a.ang + 360) % 360 });
+$('otodas').onclick = () => tarea('Cambiando las otras páginas…', () => enTodas(igual));
+$('oborrartodas').onclick = () => tarea('Quitando la imagen…', () => enTodas(borrar));
+$('comoestaban').onclick = () => { H.obj = null; D.cambiar(() => { const p = pagina(); p.objs = p.objs.filter(o => o.tipo !== 'propia'); }); };
 function teclaHoja(e) {
   if (!editando()) return;
   if (e.key === 'Escape') { soltarHoja(); refrescar(); return; }

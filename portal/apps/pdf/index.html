@@ -78,6 +78,7 @@
             <button type="button" id="ponerfirma"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17c3-1 6-11 8-11s-2 11 0 11 2.500-4 4-4 0 4 2 4 2-1 4-1M3 21h18"/></svg>Firma</button>
             <button type="button" data-u="texto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg>Texto</button>
             <button type="button" id="ponerimagen"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.500"/><circle cx="8.500" cy="9.500" r="1.700"/><path d="M4 18l5.500-5.500 3.500 3.500 3-3 4.500 4.500"/></svg>Imagen o sello</button>
+            <button type="button" data-u="propias"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 20H5.500A2.500 2.500 0 0 1 3 17.500v-11A2.500 2.500 0 0 1 5.500 4h13A2.500 2.500 0 0 1 21 6.500V10M4 17l5-5 3 3"/><path d="M20.500 13.500l-6 6L14 22l2.500-.500 6-6z"/></svg>Cambiar imagen</button>
             <button type="button" data-u="nota"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v11l-5 5H4zM15 20v-5h5M8 9h8M8 13h4"/></svg>Nota</button>
             <button type="button" data-u="resaltar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14l-2 2v3h4l1.500-1.500M9 14l8-10 4 3.500-8.500 10zM3 21h18"/></svg>Resaltar</button>
             <button type="button" data-u="subrayar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v7a5 5 0 0 0 10 0V4M5 20h14"/></svg>Subrayar</button>
@@ -86,7 +87,9 @@
             <button type="button" data-u="tapar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="18" height="8" rx="1" fill="currentColor"/></svg>Tapar datos</button>
           </div>
           <input type="file" id="imagen" accept="image/*" hidden>
+          <input type="file" id="otraimagen" accept="image/*" hidden>
           <p class="hint" id="firmarmsg" role="status"></p>
+          <button type="button" class="btn" id="comoestaban" hidden>Dejar las de esta página como estaban</button>
           <div class="grp" id="pluma" hidden>
             <div class="colores" id="tintas" role="group" aria-label="Color"></div>
             <label class="grp" id="cajagrosor"><span class="lbl" id="grosorlbl">Grosor</span><input type="range" id="grosor" min="0.5" max="12" step="0.5"></label>
@@ -112,9 +115,12 @@
               <input type="range" id="oancho" min="3" max="100" value="30">
             </div>
             <div class="fila">
+              <button type="button" class="btn" id="ootra">Cambiar por otra</button>
               <button type="button" class="btn" id="ogirar">Girar</button>
               <button type="button" class="btn" id="orepetir">Repetir en todas las páginas</button>
+              <button type="button" class="btn" id="otodas">Hacer lo mismo en las otras páginas</button>
               <button type="button" class="btn" id="oborrar">Quitar</button>
+              <button type="button" class="btn" id="oborrartodas">Quitar de todas las páginas</button>
             </div>
           </div>
         </div>
@@ -292,6 +298,15 @@
     <li><b>Imagen o sello:</b> elegí una imagen. Si tiene fondo, sacáselo antes con «Quitar fondo».</li>
     <li>Tocá algo que ya pusiste para moverlo, cambiarle el tamaño desde la esquina, repetirlo en todas las páginas o quitarlo.</li>
   </ul>
+  <h3>Cambiar una imagen que ya está en el PDF</h3>
+  <p>En <b>Firmar y escribir</b>, tocá <b>Cambiar imagen</b>. Las imágenes de la hoja quedan marcadas: tocá una para elegirla.</p>
+  <ul>
+    <li>Arrastrala para moverla, o usá la esquina para cambiarle el tamaño. También podés girarla o quitarla.</li>
+    <li><b>Cambiar por otra</b> pone la imagen nueva en el mismo lugar, sin estirarla.</li>
+    <li>Si está repetida, como un logo, podés hacer lo mismo en las otras páginas con un solo toque.</li>
+    <li><b>Dejar las de esta página como estaban</b> vuelve a las originales.</li>
+  </ul>
+  <p>Lo que estaba escrito encima de la imagen sigue encima. Algunos logos están hechos con líneas y no se pueden elegir. En un papel escaneado, toda la hoja es una sola imagen. Para ocultar datos privados usá <b>Tapar datos</b>.</p>
   <h3>Tapar datos</h3>
   <p>Arrastrá sobre lo que quieras ocultar. Al guardar, esa página se convierte en una imagen, y así lo tapado no se puede recuperar. En esa página ya no se puede buscar ni copiar texto. El archivo original sigue teniendo los datos: compartí el que guardaste, no el original.</p>
   <h3>La firma</h3>
@@ -336,6 +351,7 @@
 <script src="../../librerias/pdfjs/pdf.min.js"></script>
 <script src="../../librerias/pdflib/pdf-lib.min.js"></script>
 <script src="../../librerias/jszip/jszip.min.js"></script>
+<script src="imagenes.js"></script>
 <script src="documento.js"></script>
 <script src="pantalla.js"></script>
 <script src="hoja.js"></script>

@@ -60,6 +60,50 @@ const Documento = (() => {
     return { hoja: h, W: v.width, H: v.height, w: g ? v.height : v.width, h: g ? v.width : v.height, giro: (h.rotate + p.rot) % 360 };
   }
 
+  /* ---------- imágenes que ya venían en la página ----------
+     Un objeto «propia» dice cómo queda la imagen número k del archivo. No va encima: cambia la página misma. */
+  const cambiosDe = p => p.objs.filter(o => o.tipo === 'propia');
+  const firmaDe = p => { const c = cambiosDe(p); return c.length ? JSON.stringify(c.map(o => [o.k, o.cx, o.cy, o.w, o.h, o.ang, o.rec, o.borrada])) : ''; };
+  let abierto = null; // el último archivo leído, para no abrirlo de nuevo con cada cambio
+  function leido(id) {
+    if (abierto?.id !== id) abierto = { id, doc: fuentes.get(id).blob.arrayBuffer().then(b => PDFDocument.load(b, { updateMetadata: false })) };
+    return abierto.doc;
+  }
+  const enPantalla = h => h.getViewport({ scale: 1 }).transform;
+  async function imagenesDe(p) {
+    const h = await hoja(p), v = h.getViewport({ scale: 1 }), d = await leido(p.src);
+    return Imagenes.buscar(d.getPage(p.idx), v.transform, v.width, v.height).map(i => ({ ...i, ...i.orig, id: 'propia' + i.k, tipo: 'propia' }));
+  }
+  async function incrustar(doc, rec, puestas) {
+    if (!puestas.has(rec)) {
+      const r = recursos.get(rec), b = await r.blob.arrayBuffer();
+      puestas.set(rec, r.png ? await doc.embedPng(b) : await doc.embedJpg(b));
+    }
+    return puestas.get(rec);
+  }
+  // La página para mostrar, con sus imágenes ya cambiadas. Se arma un PDF de una sola hoja.
+  const cambiadas = new Map();
+  function hojaVista(p) {
+    const firma = firmaDe(p);
+    if (!firma) return hoja(p);
+    const k = p.src + ':' + p.idx + ':' + firma;
+    if (!cambiadas.has(k)) {
+      cambiadas.set(k, (async () => {
+        const src = await leido(p.src), d = await PDFDocument.create(), copiar = PDFLib.PDFObjectCopier.for(src.context, d.context), V = enPantalla(await hoja(p));
+        const nodo = copiar.copy(src.getPage(p.idx).node), pg = PDFLib.PDFPage.of(nodo, d.context.register(nodo), d), capasOC = src.catalog.get(PDFName.of('OCProperties'));
+        d.addPage(pg);
+        if (capasOC) d.catalog.set(PDFName.of('OCProperties'), copiar.copy(capasOC));
+        const puestas = new Map();
+        await Imagenes.aplicar(pg, V, cambiosDe(p), async rec => (await incrustar(d, rec, puestas)).ref);
+        await d.flush(); limpiar(d);
+        return pdfjsLib.getDocument({ data: await d.save({ updateFieldAppearances: false }), isEvalSupported: false }).promise;
+      })());
+      cambiadas.get(k).catch(() => cambiadas.delete(k));
+      if (cambiadas.size > 12) { const [v, doc] = cambiadas.entries().next().value; cambiadas.delete(v); setTimeout(() => doc.then(x => x.destroy()).catch(() => {}), 5000); }
+    }
+    return cambiadas.get(k).then(d => d.getPage(1));
+  }
+
   // Todo lo que va encima de una página, en el marco final. Lo usan la pantalla y el PDF, así salen iguales.
   function capas(p, m, est = estado) {
     const out = [], i = est.paginas.indexOf(p), M = est.marcas, total = est.paginas.length;
@@ -74,6 +118,7 @@ const Documento = (() => {
         { neg: true, color: '#808080', op: M.marca.op, ang: -a * 180 / Math.PI });
     }
     for (const o of p.objs) {
+      if (o.tipo === 'propia') continue;
       const [cx, cy] = alFinal(o.cx, o.cy, p.rot, m.W, m.H), ang = (o.ang + p.rot + 360) % 360, d = medida(o);
       if (o.tipo === 'campo') {
         out.push({ ...o, x: cx, y: cy, ang });
@@ -323,7 +368,8 @@ const Documento = (() => {
     c.width = Math.round(m.w * escala); c.height = Math.round(m.h * escala);
     const x = c.getContext('2d');
     x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
-    await m.hoja.render({ canvasContext: x, viewport: m.hoja.getViewport({ scale: escala, rotation: m.giro }) }).promise;
+    const h = await hojaVista(p);
+    await h.render({ canvasContext: x, viewport: h.getViewport({ scale: escala, rotation: m.giro }) }).promise;
     await dibujarCapas(x, capas(p, m).filter(c => c.tipo !== 'campo'), escala);
     const b = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.9));
     if (!b) throw new Error('No se pudo tapar una página: es demasiado grande para este equipo.');
@@ -512,21 +558,19 @@ const Documento = (() => {
     if (hayTapas) for (const k of ['Outlines', 'Names', 'Metadata', 'PieceInfo', 'StructTreeRoot', 'MarkInfo']) doc.catalog.delete(PDFName.of(k));
     ordenar(doc, orden);
 
-    const letras = {}, imagenes = new Map();
+    const letras = {}, imagenes = new Map(), sacadas = [];
     const fuente = async neg => letras[neg] ||= await doc.embedFont(neg ? StandardFonts.HelveticaBold : StandardFonts.Helvetica);
     for (const p of enteras) {
       const pg = hojas.get(p.id), m = await medidas(p);
       if (p.rot) pg.setRotation(degrees(m.giro));
-      const v = m.hoja.getViewport({ scale: 1, rotation: m.giro });
+      const v = m.hoja.getViewport({ scale: 1, rotation: m.giro }), propias = cambiosDe(p);
+      if (propias.length) sacadas.push(...await Imagenes.aplicar(pg, enPantalla(m.hoja), propias, async rec => (await incrustar(doc, rec, imagenes)).ref));
       for (const c of capas(p, m)) {
         if (c.tipo === 'campo') continue; // van después, todos juntos
         if (c.tipo === 'img') {
-          if (!imagenes.has(c.rec)) {
-            const r = recursos.get(c.rec), b = await r.blob.arrayBuffer();
-            imagenes.set(c.rec, r.png ? await doc.embedPng(b) : await doc.embedJpg(b));
-          }
+          const img = await incrustar(doc, c.rec, imagenes);
           const [dx, dy] = girarVector(-c.w / 2, c.h / 2, c.ang), [x, y] = v.convertToPdfPoint(c.x + dx, c.y + dy);
-          pg.drawImage(imagenes.get(c.rec), { x, y, width: c.w, height: c.h, rotate: degrees(m.giro - c.ang) });
+          pg.drawImage(img, { x, y, width: c.w, height: c.h, rotate: degrees(m.giro - c.ang) });
         } else if (c.tipo === 'rect') {
           const [dx, dy] = girarVector(-c.w / 2, c.h / 2, c.ang), [x, y] = v.convertToPdfPoint(c.x + dx, c.y + dy);
           pg.drawRectangle({ x, y, width: c.w, height: c.h, rotate: degrees(m.giro - c.ang), color: color(c.color), ...(c.mezcla && { blendMode: BlendMode.Multiply }) });
@@ -540,6 +584,7 @@ const Documento = (() => {
         }
       }
     }
+    Imagenes.olvidar(doc, sacadas);
     await ponerCampos(doc, paginas, hojas, await fuente(false));
     const d = estado.datos;
     if (d) {
@@ -747,14 +792,15 @@ const Documento = (() => {
 
   function cerrar() {
     for (const f of fuentes.values()) f.vista?.then(v => v.destroy()).catch(() => {});
-    fuentes.clear(); recursos.clear();
+    for (const d of cambiadas.values()) d.then(x => x.destroy()).catch(() => {});
+    fuentes.clear(); recursos.clear(); cambiadas.clear(); abierto = null;
     estado = vacio(); atras = []; adelante = []; ultimaClave = null; armado = null; sucio = false; version++;
     avisar();
     return yaMismo();
   }
 
   const api = {
-    listo, fuentes, recursos, nuevoId, raros, ancho, medida, medidas, hoja, alFinal, alOrigen, girarVector, capas, dibujarCapas,
+    listo, fuentes, recursos, nuevoId, raros, ancho, medida, medidas, hoja, hojaVista, imagenesDe, firmaDe, alFinal, alOrigen, girarVector, capas, dibujarCapas,
     cambiar, agregar, nuevoRecurso, armar, traerCampos, fijar, camposCreados, nombreCercano, achicar, tapada, firmas, completo, datos, conFormulario, leerFormulario, completar, retomar, cerrar,
     deshacer: () => volver(atras, adelante), rehacer: () => volver(adelante, atras),
     cortarClave: () => { ultimaClave = null; },

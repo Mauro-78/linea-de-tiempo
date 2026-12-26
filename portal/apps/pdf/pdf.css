@@ -82,6 +82,9 @@ input[type=color]{width:52px;height:44px;padding:3px;border:1.5px solid var(--in
 #cajas{position:absolute;inset:0}
 .caja{position:absolute;touch-action:none;cursor:move;border:1.5px dashed transparent;border-radius:3px}
 .caja::before{content:"";position:absolute;inset:-10px}
+.caja.propia{border-color:#0f5e6b;background:rgba(92,184,196,.12)}
+.caja.propia:not(.sel){touch-action:auto;cursor:pointer}
+.caja.propia.sel{background:none}
 .caja:hover{border-color:#0f5e6b}
 .caja.sel{border:2px solid #0f5e6b;box-shadow:0 0 0 1px #fff}
 .caja i{position:absolute;right:-16px;bottom:-16px;width:32px;height:32px;display:none;cursor:nwse-resize;touch-action:none}
