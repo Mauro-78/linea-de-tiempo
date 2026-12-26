@@ -4,7 +4,7 @@ const crear = Portal.crear;
 const D = Documento;
 const pags = n => n + (n === 1 ? ' página' : ' páginas');
 const peso = b => b < 1e6 ? Math.max(1, Math.round(b / 1e3)) + ' KB' : (b / 1e6).toFixed(1).replace('.', ',') + ' MB';
-const P = { tab: 'paginas', elegidas: new Set(), ultima: null, activa: 0, trabajando: false };
+const P = { tab: 'paginas', elegidas: new Set(), ultima: null, activa: 0, trabajando: false, modoForm: 'completar' };
 
 /* ---------- avisos y preguntas ---------- */
 let relojAviso;
@@ -134,7 +134,7 @@ $('cerrar').onclick = async () => {
   if (P.trabajando) return;
   if (D.sucio && !await preguntar({ titulo: 'Hay cambios sin guardar', texto: 'Si cerrás ahora se pierden. Tus archivos originales siguen como estaban.', si: 'Cerrar sin guardar', no: 'Seguir trabajando' })) return;
   P.elegidas.clear(); P.activa = 0; minis.clear(); avisar('');
-  D.cerrar(); verTab('paginas');
+  D.cerrar(); verModo('completar'); verTab('paginas');
 };
 
 /* ---------- pestañas ---------- */
@@ -144,12 +144,21 @@ function verTab(t) {
   P.tab = t;
   tabs.forEach(b => b.setAttribute('aria-selected', b.dataset.t === t));
   for (const k of ['paginas', 'firmar', 'marcas', 'form', 'partes']) $('t-' + k).hidden = k !== t;
-  $('dos').hidden = t !== 'firmar' && t !== 'marcas';
+  $('modoform').hidden = t !== 'form';
+  $('t-campos').hidden = !armando(); if (armando()) $('t-form').hidden = true;
+  $('dos').hidden = t !== 'firmar' && t !== 'marcas' && !armando();
   soltarHoja();
   refrescar();
-  if (t === 'form') mostrarFormularios();
+  if (t === 'form' && !armando()) mostrarFormularios();
   if (t === 'partes') mostrarDatos();
 }
+const armando = () => P.tab === 'form' && P.modoForm === 'armar';
+function verModo(m) {
+  P.modoForm = m;
+  $('modoform').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === m));
+  verTab('form');
+}
+$('modoform').onclick = e => { const b = e.target.closest('button'); if (b && !P.trabajando) verModo(b.dataset.m); };
 tabs.forEach((b, i) => {
   b.onclick = () => verTab(b.dataset.t);
   b.onkeydown = e => {
@@ -327,10 +336,15 @@ $('hojas').addEventListener('dragend', () => { sacarMarcas(); llevando = null; }
 /* ---------- formularios ---------- */
 let turnoForm = 0;
 async function mostrarFormularios() {
-  const turno = ++turnoForm, caja = $('formularios'), fs = D.conFormulario();
+  const turno = ++turnoForm, caja = $('formularios'), fs = D.conFormulario(), nuevos = D.camposCreados();
+  const recien = nuevos ? [crear('section', { className: 'tarjeta' }, crear('h2', { textContent: nuevos === 1 ? 'Creaste 1 campo' : 'Creaste ' + nuevos + ' campos' }),
+    crear('p', { className: 'hint', textContent: 'Guardá el PDF y quien lo reciba lo completa en su lector. Si lo querés completar vos ahora, primero se fija todo lo que hiciste.' }),
+    crear('button', { type: 'button', className: 'btn main', textContent: 'Completarlo ahora', onclick: () => tarea('Preparando…', async () => { P.elegidas.clear(); await D.fijar(); mostrarFormularios(); return ''; }) }))] : [];
+  if (!fs.length && nuevos) { caja.replaceChildren(...recien); return; }
   if (!fs.length) {
     caja.replaceChildren(crear('section', { className: 'tarjeta' }, crear('h2', { textContent: 'Este PDF no tiene campos para completar' }),
-      crear('p', { className: 'hint', textContent: 'Podés escribir en cualquier lugar de la hoja con «Firmar y escribir».' }),
+      crear('p', { className: 'hint', textContent: 'Podés agregarle campos para que otros lo completen, o escribir vos directamente en la hoja.' }),
+      crear('button', { type: 'button', className: 'btn', textContent: 'Crear campos', onclick: () => verModo('armar') }),
       crear('button', { type: 'button', className: 'btn main', textContent: 'Escribir en la hoja', onclick: () => verTab('firmar') })));
     return;
   }
@@ -345,7 +359,12 @@ async function mostrarFormularios() {
       else if (c.tipo === 'largo') ctrl = crear('textarea', { rows: 3, value: c.valor });
       else if (c.tipo === 'texto') ctrl = crear('input', { type: 'text', value: c.valor, autocomplete: 'off' });
       else if (c.tipo === 'lista') { ctrl = crear('select', {}, crear('option', { value: '', textContent: '' }), ...c.opciones.map(o => crear('option', { value: o, textContent: o }))); ctrl.value = c.valor; }
-      else continue; // firmas digitales y botones no se completan acá
+      else if (c.tipo === 'varias') {
+        const caja = crear('fieldset', { className: 'varias', disabled: c.bloqueado }, crear('legend', { textContent: c.rotulo }),
+          ...c.opciones.map(o => crear('label', { className: 'chk' }, crear('input', { type: 'checkbox', value: o, checked: c.valor.includes(o) }), o)));
+        caja.oninput = () => { cambios[c.nombre] = [...caja.querySelectorAll(':checked')].map(x => x.value); };
+        form.append(caja); continue;
+      } else continue; // firmas digitales y botones no se completan acá
       if (c.maximo) ctrl.maxLength = c.maximo;
       ctrl.disabled = c.bloqueado;
       ctrl.oninput = () => { cambios[c.nombre] = c.tipo === 'tilde' ? ctrl.checked : ctrl.value; };
@@ -363,7 +382,7 @@ async function mostrarFormularios() {
     };
     return form;
   }));
-  if (turno === turnoForm) caja.replaceChildren(...armadas);
+  if (turno === turnoForm) caja.replaceChildren(...recien, ...armadas);
 }
 
 /* ---------- separar, imágenes, peso y datos ---------- */
@@ -465,7 +484,7 @@ function refrescar() {
 function volverUno(fn) {
   if (P.trabajando) return;
   soltarHoja(); fn(); refrescar();
-  if (P.tab === 'form') mostrarFormularios();
+  if (P.tab === 'form' && !armando()) mostrarFormularios();
   if (P.tab === 'partes') mostrarDatos();
   if (P.tab === 'marcas') mostrarMarcas();
 }

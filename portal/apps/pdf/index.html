@@ -66,6 +66,11 @@
       </div>
     </div>
 
+    <div class="modo seg" id="modoform" hidden>
+      <button type="button" data-m="completar" aria-pressed="true">Completar</button>
+      <button type="button" data-m="armar" aria-pressed="false">Crear campos</button>
+    </div>
+
     <div class="dos" id="dos" hidden>
       <div class="lado">
         <div class="panel" id="t-firmar" hidden>
@@ -110,6 +115,38 @@
               <button type="button" class="btn" id="ogirar">Girar</button>
               <button type="button" class="btn" id="orepetir">Repetir en todas las páginas</button>
               <button type="button" class="btn" id="oborrar">Quitar</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel" id="t-campos" hidden>
+          <div class="usos" role="group" aria-label="Qué campo agregar">
+            <button type="button" data-u="c-texto"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.500" y="6" width="19" height="12" rx="1.500"/><path d="M6 10v4M5 10h2M5 14h2"/></svg>Texto</button>
+            <button type="button" data-u="c-fecha"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.500" y="5" width="17" height="15" rx="2"/><path d="M3.500 10h17M8 3v4M16 3v4M8 14h.01M12 14h.01M16 14h.01"/></svg>Fecha</button>
+            <button type="button" data-u="c-casilla"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 12l3 3 5-6"/></svg>Casilla</button>
+            <button type="button" data-u="c-opcion"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="3.500" fill="currentColor"/></svg>Elegir una</button>
+            <button type="button" data-u="c-desplegable"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.500" y="6" width="19" height="12" rx="1.500"/><path d="M13 11l2.500 2.500L18 11"/></svg>Desplegable</button>
+            <button type="button" data-u="c-lista"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.500" y="3.500" width="17" height="17" rx="2"/><path d="M7 8h10M7 12h10M7 16h10"/></svg>Lista</button>
+          </div>
+          <p class="hint" id="camposmsg" role="status"></p>
+          <button type="button" class="btn" id="traer" hidden>Cambiar los campos que ya tiene</button>
+          <div class="grp" id="campo" hidden>
+            <div class="fila">
+              <button type="button" class="btn" id="cotro"></button>
+              <button type="button" class="btn" id="crepetir">Repetir en todas las páginas</button>
+              <button type="button" class="btn" id="cborrar">Quitar</button>
+            </div>
+            <label class="grp"><span class="lbl" id="cnombrelbl"></span><input type="text" id="cnombre" autocomplete="off"></label>
+            <label class="grp" data-para="opcion"><span class="lbl">Esta opción es</span><input type="text" id="cvalor" autocomplete="off"></label>
+            <label class="grp" data-para="lista desplegable"><span class="lbl">Para elegir, uno por renglón</span><textarea id="copciones" rows="5"></textarea></label>
+            <label class="chk"><input type="checkbox" id="cobligatorio"> Es obligatorio</label>
+            <label class="chk" data-para="texto"><input type="checkbox" id="clargo"> Varios renglones</label>
+            <label class="chk" data-para="lista"><input type="checkbox" id="cvarios"> Se puede elegir más de uno</label>
+            <label class="chk" data-para="casilla opcion"><input type="checkbox" id="callado"> Escribir el texto al lado</label>
+            <label class="chk"><input type="checkbox" id="cborde"> Con recuadro</label>
+            <div class="fila">
+              <label class="fila">Letra <input type="number" id="ctam" min="4" max="72"></label>
+              <label class="fila" data-para="texto">Máximo de letras <input type="number" id="cmaximo" min="1" max="9999" placeholder="sin"></label>
             </div>
           </div>
         </div>
@@ -262,7 +299,19 @@
   <h3>Números y marca</h3>
   <p>Pone números, un texto o una marca de agua. Los números se acomodan solos si después movés o borrás páginas.</p>
   <h3>Formulario</h3>
-  <p>Aparece si el PDF tiene campos para completar. Si no los tiene, escribí encima con <b>Firmar y escribir</b>.</p>
+  <p><b>Completar</b> muestra los campos del PDF para llenarlos. Si no tiene, escribí encima con <b>Firmar y escribir</b>.</p>
+  <h3>Crear un formulario</h3>
+  <p>En <b>Formulario</b>, tocá <b>Crear campos</b>. Elegí un campo y tocá la hoja, o arrastrá para darle el tamaño. Después lo movés o lo agrandás desde la esquina.</p>
+  <ul>
+    <li><b>Texto:</b> para escribir. Puede tener varios renglones y un máximo de letras.</li>
+    <li><b>Fecha:</b> los lectores que lo permiten muestran un calendario o controlan que la fecha esté bien.</li>
+    <li><b>Casilla:</b> para tildar. Se pueden tildar varias.</li>
+    <li><b>Elegir una:</b> círculos donde se marca uno solo. Con <b>Agregar otra opción</b> sumás más al mismo grupo.</li>
+    <li><b>Desplegable y Lista:</b> escribí lo que se puede elegir, uno por renglón.</li>
+  </ul>
+  <p>El nombre se completa solo con el texto que está al lado, y lo podés cambiar. <b>Otro igual</b> pone uno nuevo abajo. Si repetís un campo en todas las páginas, al completar uno se completan todos.</p>
+  <p>En la pantalla los campos se ven celestes, pero en el PDF quedan vacíos y listos para completar. Para cambiar un formulario que ya existe, abrilo y tocá <b>Cambiar los campos que ya tiene</b>. Si tenía cálculos automáticos, se pierden.</p>
+  <p>Quien lo reciba lo completa con un lector de PDF. En el celular, algunos lectores y la vista previa de WhatsApp muestran el PDF pero no dejan completarlo.</p>
   <h3>Separar y convertir</h3>
   <p>Separa en varios PDF, pasa las páginas a imágenes, achica el peso y cambia el título y el autor. Si salen varios archivos, en la PC elegís la carpeta; en el celular quizás bajen juntos en un ZIP.</p>
   <h3>Guardar</h3>
