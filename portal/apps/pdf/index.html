@@ -298,6 +298,26 @@
         </div>
         <button type="button" class="btn main" id="achicar">Achicar</button>
       </section>
+      <section class="tarjeta" id="t-clave">
+        <h2>Contraseña</h2>
+        <p id="cl-msg" role="status"></p>
+        <label class="grp"><span class="lbl">Clave para abrirlo</span><input type="password" id="cl-abrir" autocomplete="new-password" maxlength="60"></label>
+        <label class="grp"><span class="lbl">Escribila otra vez</span><input type="password" id="cl-otra" autocomplete="new-password" maxlength="60"></label>
+        <label class="chk"><input type="checkbox" id="cl-limitar"> Poner límites a quien lo abre</label>
+        <div class="grp sub" id="cl-caja" hidden>
+          <label class="chk"><input type="checkbox" id="cl-imprimir"> No imprimirlo</label>
+          <label class="chk"><input type="checkbox" id="cl-copiar"> No copiar el texto</label>
+          <label class="chk"><input type="checkbox" id="cl-cambiar"> No cambiarlo</label>
+          <label class="grp"><span class="lbl">Clave tuya, para sacar los límites</span><input type="password" id="cl-duena" autocomplete="new-password" maxlength="60"></label>
+          <p class="hint">Si no ponés clave para abrirlo, cualquiera lo puede ver. Los límites los respetan casi todos los lectores, pero no son una protección fuerte.</p>
+        </div>
+        <label class="chk"><input type="checkbox" id="cl-ver"> Mostrar lo que escribo</label>
+        <p class="hint">Anotá la clave en un lugar seguro: si te la olvidás, no hay forma de recuperarla. Tu archivo original queda como estaba.</p>
+        <div class="fila">
+          <button type="button" class="btn main" id="cl-poner">Poner contraseña</button>
+          <button type="button" class="btn" id="cl-sacar" hidden>Sacar la contraseña</button>
+        </div>
+      </section>
       <section class="tarjeta">
         <h2>Datos del documento</h2>
         <p class="hint">Es lo que muestran los programas en «Propiedades». Se guardan con el PDF.</p>
@@ -315,6 +335,14 @@
 <dialog class="cuadro" id="pregunta"><form method="dialog">
   <h2></h2><p></p><input type="number" min="1" inputmode="numeric" hidden>
   <div class="fila fin"><button class="btn" value="no" type="submit" formnovalidate></button><button class="btn main" value="si" type="submit"></button></div>
+</form></dialog>
+
+<dialog class="cuadro" id="pideclave" aria-labelledby="pc-titulo"><form method="dialog">
+  <h2 id="pc-titulo">Tiene contraseña</h2><p></p>
+  <p id="pc-mal" role="alert" hidden><b>Esa no es la clave.</b> Fijate en las mayúsculas y probá de nuevo.</p>
+  <input type="password" id="pc-clave" aria-labelledby="pc-titulo" autocomplete="off" autocapitalize="none">
+  <label class="chk"><input type="checkbox" id="pc-ver"> Mostrar lo que escribo</label>
+  <div class="fila fin"><button class="btn" value="no" type="submit">No la sé</button><button class="btn main" value="si" type="submit">Abrir</button></div>
 </form></dialog>
 
 <dialog class="cuadro" id="escaner" aria-labelledby="e-titulo">
@@ -468,6 +496,15 @@
   <p>Quien lo reciba lo completa con un lector de PDF. En el celular, algunos lectores y la vista previa de WhatsApp muestran el PDF pero no dejan completarlo.</p>
   <h3>Separar y convertir</h3>
   <p>Separa en varios PDF, pone varias páginas por hoja, pasa las páginas a imágenes, achica el peso y cambia el título y el autor. Si salen varios archivos, en la PC elegís la carpeta; en el celular quizás bajen juntos en un ZIP.</p>
+  <h3>Contraseña</h3>
+  <p>Si abrís un PDF con contraseña, la app te pide la clave. No sirve para abrir un PDF si no la sabés. Al guardar, el PDF nuevo queda con la misma clave, salvo que la saques o la cambies.</p>
+  <ul>
+    <li>En <b>Separar y convertir</b>, en <b>Contraseña</b>, escribí una clave y tocá <b>Poner contraseña</b>. Después guardá el PDF. Para dejarlo libre, tocá <b>Sacar la contraseña</b> y guardalo.</li>
+    <li>Vale para todos los PDF que guardes o compartas desde este trabajo, también al separarlo. Las imágenes y los .txt no llevan contraseña.</li>
+    <li><b>Poner límites</b> pide que no se imprima, copie o cambie. Los lectores suelen respetarlo, pero no es una protección fuerte. Para que nadie lo vea, poné clave para abrirlo.</li>
+    <li>La clave no queda guardada en este equipo. Si la app se cierra con cambios sin guardar, vas a tener que escribirla de nuevo. La copia de respaldo de ese trabajo queda sin contraseña en el equipo hasta que lo guardes o lo cierres.</li>
+    <li>Si te olvidás la clave, no hay forma de recuperarla.</li>
+  </ul>
   <h3>Guardar</h3>
   <p>Arriba podés cambiarle el nombre. En el celular el PDF queda en Descargas, y con el botón de compartir lo mandás por WhatsApp o correo.</p>
   <h3>Si se cierra sin guardar</h3>
@@ -475,7 +512,7 @@
   <h3>Qué no hace</h3>
   <ul>
     <li>No cambia un texto que ya está escrito en el PDF. Para eso conviene pasarlo a Word.</li>
-    <li>No abre archivos protegidos con contraseña.</li>
+    <li>No abre un PDF con contraseña si no sabés la clave.</li>
     <li>Escribir encima no borra lo que hay debajo. Para eso está <b>Tapar datos</b>.</li>
     <li>Si el PDF tenía una firma digital con certificado, deja de ser válida al guardarlo con cambios.</li>
   </ul>
@@ -497,6 +534,7 @@
 <script src="escaner.js"></script>
 <script src="lectura.js"></script>
 <script src="margenes.js"></script>
+<script src="clave.js"></script>
 <script>arrancar();</script>
 </body>
 </html>

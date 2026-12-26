@@ -8,6 +8,7 @@ Van copiadas acá para que el portal ande sin internet.
 | `pdflib/` | pdf-lib, para armar y modificar PDF | 1.17.1 | MIT |
 | `jszip/` | JSZip, para armar ZIP | 3.10.1 | MIT o GPLv3 |
 | `lectura/` | Tesseract.js con su motor `tesseract.js-core` y el idioma español (`@tesseract.js-data/spa`, `4.0.0_best_int`): reconoce el texto de un escaneo | 7.0.0 | Apache 2.0 |
+| `qpdf/` | QPDF para el navegador, del paquete npm `@neslinesli93/qpdf-wasm`: pone y saca la contraseña de un PDF | QPDF 12.2.0 (paquete 0.3.1) | Apache 2.0 (el paquete, ISC) |
 | `supabase/` | supabase-js, para el ingreso y los datos | 2.121.0 | MIT |
 | `recorte/ort*` | ONNX Runtime Web, para usar el modelo en el navegador | 1.31.1 | MIT |
 | `recorte/isnet-general-use-q8.onnx` | IS-Net (proyecto DIS), el modelo que separa personas y objetos del fondo | general-use | Apache 2.0 |

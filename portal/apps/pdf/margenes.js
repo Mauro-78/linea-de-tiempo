@@ -178,12 +178,12 @@ const Margenes = (() => {
   const cuales = () => $('xhcuales').value === 'elegidas' ? elegidas() : [...D.estado.paginas];
   const cargados = () => { if (guardados.version !== D.version) guardados = { version: D.version, m: new Map() }; return guardados.m; };
   async function muestra() {
-    const turno = ++turnoMuestra, ps = cuales(), op = opciones(), caras = D.repartir(ps, op.modo), v = $('xhvista');
+    const turno = ++turnoMuestra, version = D.version, ps = cuales(), op = opciones(), caras = D.repartir(ps, op.modo), v = $('xhvista');
     $('xhguardar').disabled = !ps.length;
     if (!ps.length) { v.hidden = true; $('xhmsg').textContent = 'No hay páginas elegidas. Elegilas en «Páginas».'; return; }
     const n = op.modo === 'folleto' ? caras.length / 2 : caras.length;
     $('xhmsg').textContent = pags(ps.length) + ' en ' + n + (n === 1 ? ' hoja.' : ' hojas.') + (op.modo === 'folleto' ? ' Imprimilo de los dos lados, dando vuelta por el lado corto, y doblá las hojas juntas por la mitad.' : '');
-    await new Promise(ok => setTimeout(ok, 150)); if (turno !== turnoMuestra) return;
+    await new Promise(ok => setTimeout(ok, 150)); if (turno !== turnoMuestra || version !== D.version) return;
     let doc;
     try {
       const b = await D.porHoja(caras.slice(0, 1), op, cargados()); if (turno !== turnoMuestra) return;
