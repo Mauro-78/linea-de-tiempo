@@ -63,6 +63,7 @@
         <button type="button" data-a="despues"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Después</button>
         <button type="button" data-a="mover"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>Mover a…</button>
         <button type="button" data-a="enderezar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7.500 8h9v8h-9z"/></svg>Enderezar</button>
+        <button type="button" data-a="recortar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2v15h15M2 7h15v15"/></svg>Recortar</button>
         <button type="button" data-a="aparte"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>Sacar copia</button>
         <button type="button" data-a="ver"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="M16 16l5 5"/></svg>Ver grande</button>
         <button type="button" data-a="borrar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 4h4M7 7l1 13h8l1-13M10 11v5M14 11v5"/></svg>Borrar</button>
@@ -260,6 +261,23 @@
         <button type="button" class="btn main" id="aimagenes">Pasar a imágenes</button>
       </section>
       <section class="tarjeta">
+        <h2>Varias páginas por hoja</h2>
+        <p class="hint">Para gastar menos papel al imprimir. Se guarda como un PDF aparte, y este trabajo queda como está.</p>
+        <div class="seg" id="xhmodo">
+          <button type="button" data-m="2" aria-pressed="true">2 páginas por hoja</button>
+          <button type="button" data-m="4" aria-pressed="false">4 páginas por hoja</button>
+          <button type="button" data-m="folleto" aria-pressed="false">Folleto, para doblar por la mitad</button>
+        </div>
+        <div class="fila">
+          <select id="xhcuales" aria-label="Qué páginas"><option value="todas">Todas las páginas</option><option value="elegidas">Solo las elegidas</option></select>
+          <select id="xhpapel" aria-label="Tamaño del papel"><option value="595.28,841.89">Papel A4</option><option value="841.89,1190.55">Papel A3</option><option value="612,792">Papel Carta</option><option value="612,1008">Papel Legal</option></select>
+        </div>
+        <label class="chk"><input type="checkbox" id="xhlinea"> Una línea alrededor de cada página</label>
+        <canvas id="xhvista" role="img" aria-label="Cómo queda la primera hoja" hidden></canvas>
+        <p class="hint" id="xhmsg" role="status"></p>
+        <button type="button" class="btn main" id="xhguardar">Guardar para imprimir</button>
+      </section>
+      <section class="tarjeta">
         <h2>Reconocer el texto de un escaneo</h2>
         <p class="hint">Lee las páginas que son una foto, para poder buscar y copiar su texto. La hoja se sigue viendo igual. Todo se hace en este equipo.</p>
         <select id="leercuales" aria-label="Qué páginas"><option value="todas">Todas las páginas</option><option value="elegidas">Solo las elegidas</option></select>
@@ -338,6 +356,29 @@
   </div>
 </dialog>
 
+<dialog class="cuadro" id="recorte" aria-labelledby="r-titulo">
+  <h2 id="r-titulo">Recortar</h2>
+  <p class="hint" id="r-msg" role="status"></p>
+  <div class="seg" id="r-modo" role="group" aria-label="Cómo se recortan">
+    <button type="button" data-m="igual" aria-pressed="true">Igual en todas</button>
+    <button type="button" data-m="cada" aria-pressed="false">Cada una a su medida</button>
+  </div>
+  <div id="r-mesa"><canvas id="r-hoja"></canvas></div>
+  <div class="fila" id="r-pasar"><button type="button" class="btn ico" id="r-ant" aria-label="Página anterior">‹</button><span id="r-cual"></span><button type="button" class="btn ico" id="r-sig" aria-label="Página siguiente">›</button></div>
+  <div id="r-mm" role="group" aria-label="Cuánto se saca, en milímetros">
+    <span class="hint">Milímetros que se sacan de cada lado</span>
+    <label>Izquierda<input type="number" min="0" step="1" data-l="0" inputmode="decimal"></label><label>Arriba<input type="number" min="0" step="1" data-l="1" inputmode="decimal"></label><label>Derecha<input type="number" min="0" step="1" data-l="2" inputmode="decimal"></label><label>Abajo<input type="number" min="0" step="1" data-l="3" inputmode="decimal"></label>
+  </div>
+  <div class="fila">
+    <button type="button" class="btn" id="r-ajustar">Ajustar al contenido</button>
+    <button type="button" class="btn" id="r-entera">No recortar nada</button>
+    <button type="button" class="btn" id="r-sacar" hidden>Quitar el recorte anterior</button>
+    <span class="sep"></span>
+    <button type="button" class="btn" id="r-cancelar">Cancelar</button>
+    <button type="button" class="btn main" id="r-listo">Recortar</button>
+  </div>
+</dialog>
+
 <dialog class="cuadro ancho" id="firmar" aria-label="Firmar">
   <h2>Firma</h2>
   <div id="guardadas" hidden><p class="hint">Tocá una firma guardada, o hacé otra abajo.</p><div class="fila"></div></div>
@@ -373,6 +414,15 @@
     <li>Para elegir muchas, escribí por ejemplo <b>1-3, 5</b>. En la PC también podés usar Mayúsculas y clic.</li>
     <li>Para cambiar el orden usá <b>Antes</b>, <b>Después</b> o <b>Mover a…</b>. En la PC también podés arrastrarlas.</li>
   </ul>
+  <h3>Recortar márgenes</h3>
+  <p>Elegí las páginas y tocá <b>Recortar</b>. Con <b>Ajustar al contenido</b> la app busca lo que está escrito y saca los bordes vacíos. También podés arrastrar los bordes con el dedo o el mouse, o escribir cuántos milímetros sacar de cada lado.</p>
+  <ul>
+    <li><b>Igual en todas:</b> todas las páginas elegidas quedan del mismo tamaño, sin cortar el contenido de ninguna. <b>Cada una a su medida:</b> cada página lleva su propio recorte.</li>
+    <li>Lo recortado no se ve ni se imprime, pero sigue adentro del archivo. Por eso después lo podés recuperar con <b>Quitar el recorte anterior</b>. Para ocultar datos privados usá <b>Tapar datos</b>.</li>
+  </ul>
+  <h3>Varias páginas por hoja</h3>
+  <p>En <b>Separar y convertir</b> podés poner 2 o 4 páginas en cada hoja, para gastar menos papel. Se ve cómo queda la primera y se guarda en un PDF aparte. Ahí los campos de un formulario y los enlaces quedan fijos.</p>
+  <p><b>Folleto</b> acomoda las páginas para armar un librito. Imprimilo de los dos lados, eligiendo dar vuelta por el lado corto. Después doblá todas las hojas juntas por la mitad.</p>
   <h3>Firmar y escribir</h3>
   <ul>
     <li><b>Firma:</b> firmá con el dedo o el mouse y después arrastrala a su lugar. Si la guardás, la próxima vez aparece para usarla con un toque. Queda solo en este equipo, y se borra al cerrar sesión en el portal.</li>
@@ -417,7 +467,7 @@
   <p>En la pantalla los campos se ven celestes, pero en el PDF quedan vacíos y listos para completar. Para cambiar un formulario que ya existe, abrilo y tocá <b>Cambiar los campos que ya tiene</b>. Si tenía cálculos automáticos, se pierden.</p>
   <p>Quien lo reciba lo completa con un lector de PDF. En el celular, algunos lectores y la vista previa de WhatsApp muestran el PDF pero no dejan completarlo.</p>
   <h3>Separar y convertir</h3>
-  <p>Separa en varios PDF, pasa las páginas a imágenes, achica el peso y cambia el título y el autor. Si salen varios archivos, en la PC elegís la carpeta; en el celular quizás bajen juntos en un ZIP.</p>
+  <p>Separa en varios PDF, pone varias páginas por hoja, pasa las páginas a imágenes, achica el peso y cambia el título y el autor. Si salen varios archivos, en la PC elegís la carpeta; en el celular quizás bajen juntos en un ZIP.</p>
   <h3>Guardar</h3>
   <p>Arriba podés cambiarle el nombre. En el celular el PDF queda en Descargas, y con el botón de compartir lo mandás por WhatsApp o correo.</p>
   <h3>Si se cierra sin guardar</h3>
@@ -446,6 +496,7 @@
 <script src="hoja.js"></script>
 <script src="escaner.js"></script>
 <script src="lectura.js"></script>
+<script src="margenes.js"></script>
 <script>arrancar();</script>
 </body>
 </html>

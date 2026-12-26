@@ -552,6 +552,109 @@ const Documento = (() => {
     const giros = new Map(hechas.map(h => [h.id, h.giro]));
     cambiar(e => e.paginas.forEach(p => { if (!nuevas.has(p.src)) return; p.src = nuevas.get(p.src); if (giros.get(p.id)) p.rot = (p.rot + giros.get(p.id)) % 360; }));
   }
+  // Cambia la parte visible de las páginas. zonas: id → [izq, arriba, der, abajo] como se ve, o null para volver a la hoja entera.
+  // Lo recortado queda escondido en el archivo: por eso se puede recuperar.
+  async function recortar(zonas) {
+    const suyas = estado.paginas.filter(p => zonas.has(p.id)), nuevas = new Map(), antes = new Map();
+    for (const p of suyas) antes.set(p.id, await medidas(p));
+    for (const src of new Set(suyas.map(p => p.src))) {
+      const f = fuentes.get(src), d = await PDFDocument.load(await f.blob.arrayBuffer(), { updateMetadata: false });
+      for (const p of suyas.filter(q => q.src === src)) {
+        const z = zonas.get(p.id), m = antes.get(p.id), pg = d.getPage(p.idx);
+        if (!z) { const b = pg.getMediaBox(); pg.setCropBox(b.x, b.y, b.width, b.height); continue; }
+        const v = m.hoja.getViewport({ scale: 1, rotation: m.giro }), [a, b] = v.convertToPdfPoint(z[0], z[1]), [c, e] = v.convertToPdfPoint(z[2], z[3]), [x0, y0, x1, y1] = m.hoja.view;
+        const izq = Math.max(x0, Math.min(a, c)), aba = Math.max(y0, Math.min(b, e)), der = Math.min(x1, Math.max(a, c)), arr = Math.min(y1, Math.max(b, e));
+        pg.setCropBox(izq, aba, der - izq, arr - aba);
+      }
+      const n = await crearFuente(f.nombre, await d.save({ updateFieldAppearances: false }));
+      if (f.escaneo) n.escaneo = true;
+      nuevas.set(src, n.id);
+    }
+    // Lo que se puso encima se guarda contando desde la esquina de la hoja, que ahora es otra.
+    const corridas = new Map();
+    for (const p of suyas) {
+      const v = antes.get(p.id).hoja.getViewport({ scale: 1 }), w = (await hoja({ src: nuevas.get(p.src), idx: p.idx })).getViewport({ scale: 1 });
+      const [x, y] = w.convertToViewportPoint(...v.convertToPdfPoint(0, 0)); corridas.set(p.id, [x, y]);
+    }
+    cambiar(e => e.paginas.forEach(p => {
+      const c = corridas.get(p.id); if (nuevas.has(p.src)) p.src = nuevas.get(p.src);
+      if (c) for (const o of p.objs) for (const q of [o, o.orig]) if (q) { q.cx += c[0]; q.cy += c[1]; }
+    }));
+  }
+  // Si la hoja tiene bordes escondidos por un recorte anterior, de esta app o de otra.
+  async function recortada(p) {
+    const pg = (await leido(p.src)).getPage(p.idx), a = pg.getMediaBox(), b = pg.getCropBox();
+    return a.width - b.width > 1 || a.height - b.height > 1;
+  }
+
+  // Qué páginas van en cada cara impresa. null: un lugar vacío.
+  function repartir(ps, modo) {
+    const caras = [];
+    if (modo === 'folleto') {
+      const n = Math.ceil(ps.length / 4) * 4, q = i => ps[i] || null;
+      for (let i = 0; i < n / 2; i++) caras.push(i % 2 ? [q(i), q(n - 1 - i)] : [q(n - 1 - i), q(i)]);
+    } else for (let i = 0; i < ps.length; i += +modo) caras.push(ps.slice(i, i + +modo));
+    return caras;
+  }
+  // Arma un PDF nuevo con varias páginas en cada hoja. papel: [ancho, alto] en puntos.
+  async function porHoja(caras, { modo, papel, linea }, cargados) {
+    const usan = caras.flat().filter(Boolean), todas = usan.length === estado.paginas.length;
+    const orden = todas ? estado.paginas : estado.paginas.filter(p => usan.includes(p));
+    const blob = todas ? await completo() : await armar(orden, { cargados });
+    const d = await PDFDocument.load(await blob.arrayBuffer(), { updateMetadata: false }), x = d.context, L = PDFLib, N = PDFName.of, hojas = d.getPages();
+    if (d.catalog.getAcroForm()) try { d.getForm().updateFieldAppearances(await d.embedFont(StandardFonts.Helvetica)); } catch (e) { console.warn('Algún campo puede salir vacío', e); }
+    const nums = (o, k, si) => { const a = o.lookup(N(k)); return a instanceof PDFArray ? a.asArray().map(v => x.lookup(v).asNumber()) : si; };
+    const partes = new Map();
+    for (const [i, p] of orden.entries()) {
+      const pg = hojas[i], m = pg.getMediaBox(), c = pg.getCropBox(), giro = ((pg.getRotation().angle % 360) + 360) % 360;
+      let x0 = Math.max(m.x, c.x), y0 = Math.max(m.y, c.y), x1 = Math.min(m.x + m.width, c.x + c.width), y1 = Math.min(m.y + m.height, c.y + c.height);
+      if (x1 <= x0 || y1 <= y0) [x0, y0, x1, y1] = [m.x, m.y, m.x + m.width, m.y + m.height];
+      const w = x1 - x0, h = y1 - y0, gira = giro % 180 !== 0, dibujos = [];
+      const cont = pg.node.Contents();
+      if (cont && !(cont instanceof PDFArray && !cont.size())) dibujos.push({ ref: (await d.embedPage(pg, { left: x0, bottom: y0, right: x1, top: y1 })).ref });
+      // Los campos completados y las notas viven aparte de la página: se dibujan con el aspecto que tienen.
+      for (const r of pg.node.Annots()?.asArray() || []) {
+        const a = x.lookup(r); if (!(a instanceof PDFDict) || a.lookup(N('Subtype')) === N('Popup') || (a.lookup(N('F'))?.asNumber?.() || 0) & 2) continue;
+        const ap = a.lookup(N('AP')); if (!(ap instanceof PDFDict)) continue;
+        let ref = ap.get(N('N')), o = x.lookup(ref);
+        if (o instanceof PDFDict) { const e = a.lookup(N('AS')); ref = e && o.get(e); o = ref && x.lookup(ref); }
+        const R = nums(a, 'Rect'); if (!(o instanceof PDFStream) || !(ref instanceof PDFRef) || !R) continue;
+        const B = nums(o.dict, 'BBox', [0, 0, 1, 1]), M = nums(o.dict, 'Matrix', [1, 0, 0, 1, 0, 0]);
+        const px = [], py = []; for (const u of [B[0], B[2]]) for (const v of [B[1], B[3]]) { px.push(u * M[0] + v * M[2] + M[4]); py.push(u * M[1] + v * M[3] + M[5]); }
+        const bx = Math.min(...px), by = Math.min(...py), bw = Math.max(...px) - bx, bh = Math.max(...py) - by; if (!bw || !bh) continue;
+        const rx = Math.min(R[0], R[2]), ry = Math.min(R[1], R[3]), sx = Math.abs(R[2] - R[0]) / bw, sy = Math.abs(R[3] - R[1]) / bh;
+        o.dict.set(N('Type'), N('XObject')); o.dict.set(N('Subtype'), N('Form'));
+        dibujos.push({ ref, m: [sx, 0, 0, sy, rx - bx * sx, ry - by * sy] });
+      }
+      const a = giro === 90 ? [0, -1, 1, 0, -y0, x1] : giro === 180 ? [-1, 0, 0, -1, x1, y1] : giro === 270 ? [0, 1, -1, 0, y1, -x0] : [1, 0, 0, 1, -x0, -y0];
+      partes.set(p.id, { w: gira ? h : w, h: gira ? w : h, a, dibujos, zona: [x0, y0, w, h] });
+    }
+    // La hoja va parada o acostada, y las páginas al lado o una abajo de la otra: gana lo que se ve más grande.
+    const BORDE = 20, MEDIO = 16, [corto, largo] = [Math.min(...papel), Math.max(...papel)];
+    const formas = modo === '4' ? [[corto, largo, 2, 2], [largo, corto, 2, 2]] : modo === 'folleto' ? [[largo, corto, 2, 1]] : [[largo, corto, 2, 1], [corto, largo, 1, 2]];
+    const celda = ([W, H, c, f]) => [(W - BORDE * 2 - MEDIO * (c - 1)) / c, (H - BORDE * 2 - MEDIO * (f - 1)) / f];
+    const total = fo => { const [w, h] = celda(fo); let s = 0; for (const q of partes.values()) s += Math.min(w / q.w, h / q.h); return s; };
+    const forma = formas.sort((a, b) => total(b) - total(a))[0], [W, H, cols] = forma, [cw, ch] = celda(forma), salen = [];
+    for (const cara of caras) {
+      const pg = d.addPage([W, H]), ops = []; salen.push(pg);
+      cara.forEach((p, i) => {
+        if (!p) return;
+        const q = partes.get(p.id), s = Math.min(cw / q.w, ch / q.h), X = BORDE + (i % cols) * (cw + MEDIO) + (cw - q.w * s) / 2, Y = H - BORDE - Math.floor(i / cols) * (ch + MEDIO) - ch + (ch - q.h * s) / 2;
+        ops.push(L.pushGraphicsState(), L.concatTransformationMatrix(...q.a.map(v => v * s).map((v, k) => k === 4 ? v + X : k === 5 ? v + Y : v)), L.rectangle(...q.zona), L.clip(), L.endPath());
+        for (const b of q.dibujos) {
+          const nombre = pg.node.newXObject('Pagina', b.ref);
+          ops.push(L.pushGraphicsState(), ...(b.m ? [L.concatTransformationMatrix(...b.m)] : []), L.drawObject(nombre), L.popGraphicsState());
+        }
+        ops.push(L.popGraphicsState());
+        if (linea) ops.push(L.pushGraphicsState(), L.setStrokingColor(rgb(0.55, 0.55, 0.55)), L.setLineWidth(0.6), L.rectangle(X, Y, q.w * s, q.h * s), L.stroke(), L.popGraphicsState());
+      });
+      pg.pushOperators(...ops);
+    }
+    for (const k of ['AcroForm', 'Outlines', 'Names', 'Dests', 'OpenAction', 'PageLabels', 'PageMode', 'StructTreeRoot', 'MarkInfo']) d.catalog.delete(N(k));
+    ordenar(d, salen);
+    await d.flush(); limpiar(d);
+    return new Blob([await d.save({ updateFieldAppearances: false, addDefaultPage: false })], { type: 'application/pdf' });
+  }
   const camposCreados = () => new Set(estado.paginas.flatMap(p => p.objs.filter(o => o.tipo === 'campo').map(o => o.lazo))).size;
 
   // Propone un nombre para el campo con el texto que tiene al lado o arriba. x, y: centro, en el marco final.
@@ -851,7 +954,7 @@ const Documento = (() => {
 
   const api = {
     listo, fuentes, recursos, nuevoId, raros, ancho, medida, medidas, hoja, hojaVista, imagenesDe, firmaDe, alFinal, alOrigen, girarVector, capas, dibujarCapas,
-    cambiar, agregar, sumarEscaneo, nuevoRecurso, armar, traerCampos, ponerTexto, fijar, camposCreados, nombreCercano, achicar, tapada, firmas, completo, datos, conFormulario, leerFormulario, completar, retomar, cerrar,
+    cambiar, agregar, sumarEscaneo, nuevoRecurso, armar, traerCampos, ponerTexto, recortar, recortada, repartir, porHoja, fijar, camposCreados, nombreCercano, achicar, tapada, firmas, completo, datos, conFormulario, leerFormulario, completar, retomar, cerrar,
     deshacer: () => volver(atras, adelante), rehacer: () => volver(adelante, atras),
     cortarClave: () => { ultimaClave = null; },
     guardado: () => { sucio = false; return yaMismo(); },
