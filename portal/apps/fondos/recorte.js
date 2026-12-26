@@ -113,16 +113,33 @@ const Recorte = (() => {
     return listo;
   }
 
-  // Lo que hay en un punto {x, y} o dentro de un recuadro {x, y, x2, y2} de la foto.
+  // Dibuja un contorno cerrado y devuelve sus puntos: 255 adentro, 0 afuera.
+  function rellenar(contorno, w, h, e = 1) {
+    const g = document.createElement('canvas'); g.width = w; g.height = h;
+    const c = g.getContext('2d', { willReadFrequently: true });
+    c.beginPath(); contorno.forEach(([x, y]) => c.lineTo(x * e, y * e)); c.closePath(); c.fill();
+    const d = c.getImageData(0, 0, w, h).data, sale = new Uint8ClampedArray(w * h);
+    for (let i = 0; i < sale.length; i++) sale[i] = d[i * 4 + 3];
+    return sale;
+  }
+
+  // Lo que hay en un punto {x, y}, en un recuadro {x, y, x2, y2}, debajo de una raya {raya} o adentro de un contorno {lazo}.
   // ancho: toma también un borde de unos puntos, para que al borrar no quede un halo.
   async function elegir(lienzo, z, entero, ancho) {
     await mirar(lienzo);
     const e = LADO / Math.max(lienzo.width, lienzo.height);
-    const puntos = 'x2' in z ? [[z.x * e, z.y * e, 2], [z.x2 * e, z.y2 * e, 3]] : [[z.x * e, z.y * e, 1]];
+    let lazo = null;
+    if (z.lazo) {
+      const w = Math.max(1, Math.round(lienzo.width * e)), h = Math.max(1, Math.round(lienzo.height * e));
+      lazo = Uint8Array.from(rellenar(z.lazo, w, h, e), v => v > 127 ? 1 : 0);
+      const xs = z.lazo.map(p => p[0]), ys = z.lazo.map(p => p[1]);
+      z = { x: Math.min(...xs), y: Math.min(...ys), x2: Math.max(...xs), y2: Math.max(...ys) };
+    }
+    const puntos = z.raya ? z.raya.map(p => [p[0] * e, p[1] * e, 1]) : 'x2' in z ? [[z.x * e, z.y * e, 2], [z.x2 * e, z.y2 * e, 3]] : [[z.x * e, z.y * e, 1]];
     let r;
-    try { r = await porToques.pedir({ puntos, entero, ancho }); } catch (err) { mirada = null; throw err; }
-    return agrandar(r.mascara, r.w, r.h, lienzo.width, lienzo.height);
+    try { r = await porToques.pedir({ puntos, entero, ancho, lazo }); } catch (err) { mirada = null; throw err; }
+    return { m: agrandar(r.mascara, r.w, r.h, lienzo.width, lienzo.height), toda: r.toda };
   }
 
-  return { estado, descargar, mascara, mirar, elegir };
+  return { estado, descargar, mascara, mirar, elegir, rellenar };
 })();
