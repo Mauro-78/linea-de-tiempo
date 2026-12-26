@@ -165,7 +165,7 @@ $('e-listo').onclick = async () => {
 
 // Una página que ya está en el documento, como una foto de un papel, también se puede enderezar.
 async function enderezarPagina(p) {
-  if (p.objs.some(o => o.tipo !== 'propia')) { avisar('Esta página tiene cosas agregadas. Enderezala antes de firmar o escribir encima.'); return; }
+  if (p.objs.some(o => o.tipo !== 'propia' && o.tipo !== 'letra')) { avisar('Esta página tiene cosas agregadas. Enderezala antes de firmar o escribir encima.'); return; }
   const h = await D.hoja(p), t = await h.getTextContent();
   if (t.items.some(i => i.str.trim()) && !await preguntar({ titulo: 'Enderezar esta página', texto: 'La página pasa a ser una imagen. Vas a verla igual, pero ya no se va a poder buscar ni copiar su texto.', si: 'Seguir' })) return;
   abrirEscaner();

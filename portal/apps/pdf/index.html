@@ -81,6 +81,7 @@
           <div class="usos" role="group" aria-label="Qué agregar">
             <button type="button" id="ponerfirma"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17c3-1 6-11 8-11s-2 11 0 11 2.500-4 4-4 0 4 2 4 2-1 4-1M3 21h18"/></svg>Firma</button>
             <button type="button" data-u="texto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg>Texto</button>
+            <button type="button" data-u="corregir"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5h11v2M8.500 5v13M6 18h5M20.500 10.500l-6.500 6.500-.500 3 3-.500 6-6z"/></svg>Corregir texto</button>
             <button type="button" id="ponerimagen"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.500"/><circle cx="8.500" cy="9.500" r="1.700"/><path d="M4 18l5.500-5.500 3.500 3.500 3-3 4.500 4.500"/></svg>Imagen o sello</button>
             <button type="button" data-u="propias"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 20H5.500A2.500 2.500 0 0 1 3 17.500v-11A2.500 2.500 0 0 1 5.500 4h13A2.500 2.500 0 0 1 21 6.500V10M4 17l5-5 3 3"/><path d="M20.500 13.500l-6 6L14 22l2.500-.500 6-6z"/></svg>Cambiar imagen</button>
             <button type="button" data-u="nota"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v11l-5 5H4zM15 20v-5h5M8 9h8M8 13h4"/></svg>Nota</button>
@@ -110,6 +111,16 @@
                 <input type="color" id="ocolor" value="#000000" aria-label="Color del texto">
                 <button type="button" class="btn" id="oneg" aria-pressed="false"><b>Negrita</b></button>
               </div>
+            </div>
+            <div id="deletra" class="grp">
+              <label class="lbl" for="ltxt">Qué tiene que decir</label>
+              <input type="text" id="ltxt" autocomplete="off">
+              <span class="lbl">Si queda más largo o más corto</span>
+              <div class="seg" id="lalin">
+                <button type="button" data-m="i">Desde la izquierda</button><button type="button" data-m="c">Centrado</button><button type="button" data-m="d">Desde la derecha</button><button type="button" data-m="j">Mismo ancho</button>
+              </div>
+              <p class="hint" id="lmsg" role="status"></p>
+              <div class="fila"><button type="button" class="btn" id="lvolver">Volver a como estaba</button><button type="button" class="btn" id="ltodas">Cambiar en todas las páginas</button></div>
             </div>
             <div class="colores" id="otintas" role="group" aria-label="Color"></div>
             <div id="deresaltado" class="grp">
@@ -463,6 +474,14 @@
   </ul>
   <h3>Elegir varias cosas juntas</h3>
   <p>Con <b>Elegir varias</b>, tocá de a una las cosas que agregaste, o arrastrá un recuadro que las toque. Después arrastrá cualquiera y se mueven todas. También podés quitarlas, duplicarlas, alinearlas o repetirlas en todas las páginas. Para soltarlas, tocá un lugar vacío. En la PC también sirve Mayúsculas y clic. Funciona igual con los campos de un formulario.</p>
+  <h3>Corregir texto</h3>
+  <p>Sirve para cambios cortos, como una fecha, un nombre o un importe. Tocá <b>Corregir texto</b>, después el renglón, y escribí lo que tiene que decir. Lo viejo se saca del PDF.</p>
+  <ul>
+    <li>Si el PDF trae las letras que hacen falta, queda con la misma letra. Si no, se usa una parecida, y la app te avisa.</li>
+    <li>El texto no pasa solo al renglón de abajo. Si no entra, elegí <b>Mismo ancho</b> para apretarlo un poco. Para números alineados a la derecha, elegí <b>Desde la derecha</b>.</li>
+    <li><b>Cambiar en todas las páginas</b> cambia los otros renglones que dicen exactamente lo mismo.</li>
+    <li>En un papel escaneado, primero reconocé el texto. Ahí lo viejo se tapa con el color del papel y se escribe encima. Lo de abajo sigue en el archivo: para datos privados usá <b>Tapar datos</b>.</li>
+  </ul>
   <h3>Copiar texto</h3>
   <p>Tocá <b>Copiar texto</b> y marcá lo que quieras: en la PC, arrastrando; en el celular, dejando el dedo apretado sobre una palabra. Después tocá <b>Copiar lo elegido</b>. También podés copiar toda la página o todo el documento. Un papel escaneado es una foto: primero tocá <b>Reconocer el texto de esta página</b>.</p>
   <h3>Cambiar una imagen que ya está en el PDF</h3>
@@ -511,7 +530,7 @@
   <p>Al volver a abrir la app seguís donde estabas. Esa copia queda solo en este equipo y se borra al guardar, al cerrar el trabajo o al cerrar sesión en el portal.</p>
   <h3>Qué no hace</h3>
   <ul>
-    <li>No cambia un texto que ya está escrito en el PDF. Para eso conviene pasarlo a Word.</li>
+    <li>No reescribe párrafos enteros. Para eso conviene pasar el PDF a Word.</li>
     <li>No abre un PDF con contraseña si no sabés la clave.</li>
     <li>Escribir encima no borra lo que hay debajo. Para eso está <b>Tapar datos</b>.</li>
     <li>Si el PDF tenía una firma digital con certificado, deja de ser válida al guardarlo con cambios.</li>
@@ -528,6 +547,7 @@
 <script src="../../librerias/pdflib/pdf-lib.min.js"></script>
 <script src="../../librerias/jszip/jszip.min.js"></script>
 <script src="imagenes.js"></script>
+<script src="textos.js"></script>
 <script src="documento.js"></script>
 <script src="pantalla.js"></script>
 <script src="hoja.js"></script>
