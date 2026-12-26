@@ -1,9 +1,9 @@
 // Herramientas para elegir qué queda y qué se borra de una foto: toques, pinceles, deshacer y zoom.
 // Trabaja sobre las variables de fondos.js: src, srcCv, out, mask y auto.
 const Retoque = (() => {
-  const herr = $('herr'), sombra = $('sombra'), marco = $('marco'), punta = $('punta');
+  const herr = $('herr'), sombra = $('sombra'), marco = $('marco'), rastro = $('rastro'), punta = $('punta');
   const MAX = 80e6; // memoria para deshacer
-  let uso = 'sacar', entero = true, atras = [], adelante = [], ocupado = false, foto = null;
+  let uso = 'sacar', toma = 'entero', atras = [], adelante = [], ocupado = false, foto = null;
   let k = 1, zx = 0, zy = 0;
 
   const activa = () => S.tipo === 'foto' && S.tab === 'bg' && !!mask;
@@ -63,15 +63,22 @@ const Retoque = (() => {
     const cv = srcCv, dejar = uso === 'dejar';
     ocupado = true; stage.classList.add('working'); refrescar();
     try {
-      if (!(await Recorte.estado()).toques) { decir('Para reconocer lo que tocás falta la descarga. Mientras tanto podés usar los pinceles.'); runPhoto(); return; }
-      decir('Buscando lo que marcaste…');
-      const m = await Recorte.elegir(cv, zona, entero, !dejar);
+      let m, toda = false;
+      if (toma === 'tal') {
+        if (!zona.contorno) { decir('Con «Tal cual» hay que marcar una zona: arrastrá alrededor de lo que querés ' + (dejar ? 'dejar.' : 'sacar.')); return; }
+        m = Recorte.rellenar(zona.contorno, src.w, src.h);
+      } else if (!(await Recorte.estado()).toques) { decir('Para reconocer lo que tocás falta la descarga. Mientras tanto podés usar «Tal cual» o los pinceles.'); runPhoto(); return; }
+      else {
+        decir('Buscando lo que marcaste…');
+        ({ m, toda } = await Recorte.elegir(cv, zona, toma === 'entero', !dejar));
+      }
       if (cv !== srcCv) return;
       const hubo = cambiar(a => {
         if (dejar) { for (let i = 0; i < a.length; i++) if (m[i] > a[i]) a[i] = m[i]; }
         else for (let i = 0; i < a.length; i++) { const r = 255 - m[i]; if (r < a[i]) a[i] = r; }
       });
-      decir(hubo ? 'Listo. Si no era eso, tocá «Deshacer»' + ('x2' in zona ? ' y probá con un toque.' : ' y probá con «' + (entero ? 'Una parte' : 'Entero') + '» o con un recuadro.')
+      decir(hubo ? toma === 'tal' ? 'Listo: tomé justo lo que marcaste.' : toda ? 'Listo. No vi un objeto claro ahí adentro, así que tomé toda la zona.'
+        : 'Listo. Si no era eso, tocá «Deshacer» y probá con ' + (zona.contorno && !zona.raya ? '«Tal cual» o con un toque.' : '«' + (toma === 'entero' ? 'Una parte' : 'Entero') + '» o rodeándolo.')
         : dejar ? 'Eso ya estaba completo.' : 'Eso ya estaba borrado.');
     } catch (e) {
       decir('No se pudo reconocer: ' + e.message + '. Probá con los pinceles.');
@@ -79,6 +86,31 @@ const Retoque = (() => {
       ocupado = false; if (!photoBusy) stage.classList.remove('working'); refrescar();
     }
   }
+
+  // Un trazo que vuelve cerca de donde empezó rodea algo; si no, es una raya por encima de lo que se quiere marcar.
+  function leerTrazo(ps) {
+    let largo = 0, area = 0; const a = ps[0], z = ps[ps.length - 1];
+    for (let i = 0; i < ps.length; i++) {
+      const p = ps[i], q = ps[(i + 1) % ps.length];
+      if (i < ps.length - 1) largo += Math.hypot(q[0] - p[0], q[1] - p[1]);
+      area += (p[0] * q[1] - q[0] * p[1]) / 2;
+    }
+    const abierto = Math.hypot(z[0] - a[0], z[1] - a[1]), redondez = 4 * Math.PI * Math.abs(area) / (largo + abierto) ** 2;
+    if (toma === 'tal' || abierto < largo * .3 && redondez > .15) return { lazo: ps, contorno: ps };
+    // De la raya se toman hasta 8 puntos, repartidos parejo.
+    const raya = [], paso = largo / 7; let van = 0, falta = 0;
+    for (let i = 0; i < ps.length; i++) {
+      if (i) van += Math.hypot(ps[i][0] - ps[i - 1][0], ps[i][1] - ps[i - 1][1]);
+      if (van >= falta) { raya.push(ps[i]); falta = van + paso; }
+    }
+    return { raya, contorno: ps };
+  }
+  function dibujarRastro() {
+    const r = stage.getBoundingClientRect(), d = inicio.ruta.map(p => `${(p.x - r.left).toFixed(1)},${(p.y - r.top).toFixed(1)}`).join(' ');
+    rastro.querySelectorAll('polyline').forEach(l => l.setAttribute('points', d));
+    rastro.toggleAttribute('hidden', false);
+  }
+  const sinMarcas = () => { marco.hidden = true; rastro.toggleAttribute('hidden', true); };
 
   /* ---------- Pinceles ---------- */
   let trazo = null;
@@ -144,9 +176,9 @@ const Retoque = (() => {
     if (!activa() || e.button > 1) return;
     e.preventDefault(); view.setPointerCapture(e.pointerId);
     dedos.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (dedos.size === 2) { soltarTrazo(true); inicio = null; marco.hidden = true; pellizco = medir(); return; }
+    if (dedos.size === 2) { soltarTrazo(true); inicio = null; sinMarcas(); pellizco = medir(); return; }
     if (dedos.size > 2) return;
-    inicio = { x: e.clientX, y: e.clientY, mover: uso === 'mover' || e.button === 1 };
+    inicio = { x: e.clientX, y: e.clientY, mover: uso === 'mover' || e.button === 1, ruta: [{ x: e.clientX, y: e.clientY }] };
     if (esPincel() && !inicio.mover && !ocupado) { trazo = { antes: mask.slice(), ult: enFoto(e) }; pasada(trazo.ult, trazo.ult); }
     mostrarPunta(e);
   });
@@ -163,7 +195,10 @@ const Retoque = (() => {
     } else if (inicio?.mover) { zx += ahora.x - antes.x; zy += ahora.y - antes.y; limitar(); }
     else if (inicio && !esPincel()) {
       const lejos = Math.hypot(ahora.x - inicio.x, ahora.y - inicio.y) > 14; inicio.recuadro ||= lejos;
-      if (inicio.recuadro) {
+      if (S.trazo !== 'recuadro') {
+        for (const m of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) inicio.ruta.push({ x: m.clientX, y: m.clientY });
+        if (inicio.recuadro) dibujarRastro();
+      } else if (inicio.recuadro) {
         const r = stage.getBoundingClientRect(); marco.hidden = false;
         marco.style.cssText = `left:${Math.min(inicio.x, ahora.x) - r.left}px;top:${Math.min(inicio.y, ahora.y) - r.top}px;width:${Math.abs(ahora.x - inicio.x)}px;height:${Math.abs(ahora.y - inicio.y)}px`;
       }
@@ -171,16 +206,19 @@ const Retoque = (() => {
   });
   function soltar(e) {
     if (!dedos.delete(e.pointerId)) return;
-    pellizco = null; marco.hidden = true;
+    pellizco = null; sinMarcas();
     if (e.pointerType !== 'mouse') mostrarPunta(null);
     const i = inicio; inicio = null;
     if (trazo) { soltarTrazo(e.type === 'pointercancel'); return; }
     if (!i || i.mover || esPincel() || e.type === 'pointercancel') return;
     const a = enFoto({ clientX: i.x, clientY: i.y }), b = enFoto(e);
     const X = v => Math.max(0, Math.min(src.w - 1, v)), Y = v => Math.max(0, Math.min(src.h - 1, v));
-    if (i.recuadro) {
+    if (i.recuadro && S.trazo !== 'recuadro') {
+      const ps = [...i.ruta, { x: e.clientX, y: e.clientY }].map(p => enFoto({ clientX: p.x, clientY: p.y })).map(p => [X(p.x), Y(p.y)]);
+      tocar(leerTrazo(ps));
+    } else if (i.recuadro) {
       const z = { x: X(Math.min(a.x, b.x)), y: Y(Math.min(a.y, b.y)), x2: X(Math.max(a.x, b.x)), y2: Y(Math.max(a.y, b.y)) };
-      if (z.x2 - z.x > 4 && z.y2 - z.y > 4) tocar(z);
+      if (z.x2 - z.x > 4 && z.y2 - z.y > 4) tocar({ ...z, contorno: [[z.x, z.y], [z.x2, z.y], [z.x2, z.y2], [z.x, z.y2]] });
     } else if (a.x >= 0 && a.y >= 0 && a.x < src.w && a.y < src.h) tocar(a);
   }
   view.addEventListener('pointerup', soltar);
@@ -191,7 +229,7 @@ const Retoque = (() => {
   /* ---------- Botones ---------- */
   function usar(u) {
     uso = u; refrescar();
-    decir({ dejar: 'Tocá lo que querés conservar, o encerralo con un recuadro. Lo gris es lo que está borrado.', sacar: 'Tocá lo que querés borrar, o encerralo con un recuadro.',
+    decir({ dejar: 'Tocá lo que querés conservar, o rodealo. Lo gris es lo que está borrado.', sacar: 'Tocá lo que querés borrar, o rodealo.',
       pincel: 'Pintá sobre lo gris para recuperarlo.', goma: 'Pasá por encima de lo que querés borrar.', mover: 'Arrastrá para mover la foto.' }[u]);
   }
   function refrescar() {
@@ -201,7 +239,7 @@ const Retoque = (() => {
     stage.classList.toggle('retoque', a);
     stage.classList.toggle('mano', uso === 'mover');
     sombra.hidden = !a || !(uso === 'dejar' || uso === 'pincel');
-    if (!a) { view.style.transform = ''; punta.hidden = marco.hidden = true; return; }
+    if (!a) { view.style.transform = ''; punta.hidden = true; sinMarcas(); return; }
     if (foto !== srcCv) {
       // La copia gris que muestra lo borrado; alcanza con un tamaño chico.
       foto = srcCv; const e = Math.min(1, 1400 / Math.max(src.w, src.h));
@@ -210,7 +248,8 @@ const Retoque = (() => {
     }
     ubicar();
     herr.querySelectorAll('[data-u]').forEach(b => b.setAttribute('aria-pressed', b.dataset.u === uso));
-    herr.querySelectorAll('[data-e]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.e === '1') === entero));
+    herr.querySelectorAll('[data-e]').forEach(b => b.setAttribute('aria-pressed', b.dataset.e === toma));
+    herr.querySelectorAll('[data-z]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.z === 'recuadro') === (S.trazo === 'recuadro')));
     $('cuanto').hidden = uso !== 'dejar' && uso !== 'sacar'; $('cajagrosor').hidden = !esPincel();
     $('atras').disabled = ocupado || !atras.length && !Armado.puedeVolver(); $('adelante').disabled = ocupado || !adelante.length;
     $('conauto').disabled = ocupado || !auto; $('connada').disabled = $('contodo').disabled = ocupado;
@@ -219,7 +258,8 @@ const Retoque = (() => {
   function empezar() { atras = []; adelante = []; dedos.clear(); trazo = inicio = pellizco = null; k = 1; zx = zy = 0; uso = 'sacar'; }
 
   herr.querySelectorAll('[data-u]').forEach(b => { b.onclick = () => usar(b.dataset.u); });
-  herr.querySelectorAll('[data-e]').forEach(b => { b.onclick = () => { entero = b.dataset.e === '1'; refrescar(); }; });
+  herr.querySelectorAll('[data-e]').forEach(b => { b.onclick = () => { toma = b.dataset.e; refrescar(); }; });
+  herr.querySelectorAll('[data-z]').forEach(b => { b.onclick = () => { S.trazo = b.dataset.z; save(); refrescar(); }; });
   $('atras').onclick = deshacer; $('adelante').onclick = rehacer;
   $('menos').onclick = () => alCentro(1 / 1.5); $('mas').onclick = () => alCentro(1.5);
   $('conauto').onclick = () => { cambiar(a => a.set(auto)); usar('sacar'); };

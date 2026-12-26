@@ -155,6 +155,7 @@
     <div class="drop">Soltá el archivo acá</div>
     <div class="busy">Procesando…</div>
     <div id="marco" hidden></div>
+    <svg id="rastro" aria-hidden="true" hidden><polyline/><polyline/></svg>
     <div id="punta" hidden></div>
     <div class="falta" id="falta" hidden>
       <p id="faltatxt"></p>
@@ -171,9 +172,16 @@
     </div>
     <p class="hint" id="photomsg" role="status"></p>
     <div class="row">
-      <div class="row" id="cuanto" role="group" aria-label="Cuánto toma cada toque">
-        <button type="button" data-e="1">Entero</button>
-        <button type="button" data-e="0">Una parte</button>
+      <div class="row" id="cuanto">
+        <div class="grupo" role="group" aria-label="Cómo se marca al arrastrar">
+          <button type="button" data-z="libre">Trazo libre</button>
+          <button type="button" data-z="recuadro">Recuadro</button>
+        </div>
+        <div class="grupo" role="group" aria-label="Qué toma de lo marcado">
+          <button type="button" data-e="entero">Entero</button>
+          <button type="button" data-e="parte">Una parte</button>
+          <button type="button" data-e="tal">Tal cual</button>
+        </div>
       </div>
       <label class="row" id="cajagrosor">Grosor <input type="range" id="grosor" min="6" max="120" value="36"></label>
       <span class="sep"></span>
@@ -190,10 +198,10 @@
     </div>
   </div>
   <div class="herr" id="giro" hidden>
-    <label class="lbl" for="rot">Enderezar <output id="rotv"></output></label>
+    <label class="lbl" for="rot">Girar <output id="rotv"></output></label>
     <div class="fila">
       <button type="button" id="menosg" aria-label="Girar medio grado a la izquierda">−</button>
-      <input type="range" id="rot" min="-45" max="45" step="0.1" value="0">
+      <input type="range" id="rot" min="-180" max="180" step="0.5" value="0">
       <button type="button" id="masg" aria-label="Girar medio grado a la derecha">+</button>
     </div>
     <div class="fila">
@@ -205,7 +213,7 @@
       <button type="button" id="rl" aria-label="Girar 90 grados a la izquierda">⟲ 90°</button>
       <button type="button" id="rr" aria-label="Girar 90 grados a la derecha">⟳ 90°</button>
       <button type="button" id="flip" aria-pressed="false">Voltear</button>
-      <label class="chk"><input type="checkbox" id="llena"> Sin esquinas vacías</label>
+      <label class="chk"><input type="checkbox" id="llena"> Tapar las esquinas (agranda la foto)</label>
     </div>
     <div class="row">
       <button type="button" class="btn main" id="aplicar">Aplicar y seguir</button>
@@ -257,8 +265,8 @@
   <ul>
     <li><b>Dejar esto</b>: tocá una persona u objeto y se conserva. En gris se ve lo que está borrado.</li>
     <li><b>Sacar esto</b>: tocá una persona u objeto y se borra.</li>
-    <li>Con esas dos también podés arrastrar un recuadro alrededor de lo que querés marcar.</li>
-    <li><b>Entero</b> toma a toda la persona; <b>Una parte</b>, solo la zona tocada, como la cara o el saco.</li>
+    <li>Con esas dos también podés arrastrar el dedo o el ratón. Con <b>Trazo libre</b>, rodeá lo que querés marcar o hacele una raya por encima. Con <b>Recuadro</b>, encerralo en un rectángulo.</li>
+    <li><b>Entero</b> toma a toda la persona; <b>Una parte</b>, solo la zona tocada, como la cara o el saco; <b>Tal cual</b>, exactamente lo que rodeaste, sin buscar bordes.</li>
     <li><b>Recuperar</b> y <b>Borrar</b> son pinceles para los detalles. El grosor se cambia con la barra.</li>
     <li><b>Deshacer</b> y <b>Rehacer</b>: también con Ctrl+Z y Ctrl+Y en la PC.</li>
     <li>Para acercarte usá + y −, la rueda del ratón o dos dedos. Con <b>Mover</b> arrastrás la foto.</li>
@@ -267,8 +275,8 @@
   <p>Los retoques se pierden si abrís otra imagen o cerrás la página: descargá antes el PNG.</p>
   <h3>Girar y recortar</h3>
   <ul>
-    <li>Si la foto está inclinada, mové la barra <b>Enderezar</b>. Con − y + va de a medio grado. Las líneas sirven de guía.</li>
-    <li><b>Sin esquinas vacías</b> agranda la foto lo justo para que no queden huecos al girarla. Destildalo si querés achicarla dentro del marco.</li>
+    <li>Con la barra <b>Girar</b> la foto da la vuelta completa sin cambiar de tamaño. Con − y + va de a medio grado, para enderezarla. Las líneas sirven de guía.</li>
+    <li>Al girar, el marco se acomoda para que la foto entre entera y las esquinas quedan transparentes, o con el fondo que elijas. Si no las querés, tildá <b>Tapar las esquinas</b>: agranda la foto lo justo para que no se vean.</li>
     <li>Arrastrá la foto para acomodarla. Con la rueda o con dos dedos hacés zoom, y con dos dedos también la girás.</li>
     <li>En el panel están las formas (círculo, óvalo, estrella y más), la proporción y el borde.</li>
     <li><b>Aplicar y seguir</b> deja la foto así y seguís trabajando con ella. Si cambiás de pestaña o descargás, se aplica solo.</li>

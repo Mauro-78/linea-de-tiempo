@@ -4,7 +4,7 @@ const PDFJS='../../librerias/pdfjs/';
 const ZIPJS='../../librerias/jszip/jszip.min.js';
 let src=null,srcCv=null,out=null,autoBg=null,extra=[],pdf=null,page=1,base='plano',timer=0,mask=null,maskOf=null,auto=null,pasoSolo=false;
 const S={tipo:'color',tab:'bg',mode:'white',bg:'dark',tol:30,soft:70,gain:1};
-const C={shape:'rect',amts:{round:20,chamfer:15,star:60},ratio:'img',fw:16,fh:10,zoom:1,rot:0,flip:false,px:0,py:0,bw:0,bc:'#ffffff',llena:true,toco:false};
+const C={shape:'rect',amts:{round:20,chamfer:15,star:60},ratio:'img',fw:16,fh:10,zoom:1,rot:0,flip:false,px:0,py:0,bw:0,bc:'#ffffff',llena:false,toco:false};
 try{Object.assign(S,JSON.parse(localStorage.getItem('qf-set')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('qf-set',JSON.stringify(pasoSolo?{...S,tipo:'color'}:S));}catch(e){}};
 
@@ -241,13 +241,22 @@ function ratio(){
   if(C.ratio==='img'){if(!srcCv)return 1;const q=Math.abs(((C.rot%180)+180)%180-90)<45;return q?srcCv.height/srcCv.width:srcCv.width/srcCv.height}
   const [a,b]=C.ratio.split(':').map(Number);return a/b;
 }
+// Con el marco suelto la foto gira sin cambiar de tamaño y el marco se estira lo justo para que entre entera.
+const suelto=()=>!C.llena&&C.ratio==='img'&&C.shape!=='circle';
+function girado(img){const a=C.rot*Math.PI/180,co=Math.abs(Math.cos(a)),se=Math.abs(Math.sin(a));return[img.width*co+img.height*se,img.width*se+img.height*co]}
+// Tamaño de la foto en pantalla cuando el zoom es 100%.
+const escalaBase=(img,f)=>suelto()?f.w/girado(img)[0]:Math.max(f.w/img.width,f.h/img.height);
 function frame(){
+  if(suelto()&&out){
+    const w=ccv.clientWidth,h=ccv.clientHeight,k=Math.max(50,Math.min(w,h)-24)/Math.hypot(view.width,view.height),[a,b]=girado(view);
+    return{x:(w-a*k)/2,y:(h-b*k)/2,w:a*k,h:b*k};
+  }
   const w=ccv.clientWidth,h=ccv.clientHeight,m=Math.max(24,Math.min(w,h)*.07),R=ratio();
   let fw=Math.min(w-2*m,(h-2*m)*R),fh=fw/R;return{x:(w-fw)/2,y:(h-fh)/2,w:fw,h:fh};
 }
-// Dónde y de qué tamaño va la imagen. Con «Sin esquinas vacías» se agranda y se corre lo justo para tapar el marco.
+// Dónde y de qué tamaño va la imagen. Con «Tapar las esquinas» se agranda y se corre lo justo para tapar el marco.
 function pose(img,f){
-  const iw=img.width,ih=img.height,b=Math.max(f.w/iw,f.h/ih);let s=b*C.zoom,x=C.px*f.w,y=C.py*f.h;
+  const iw=img.width,ih=img.height,b=escalaBase(img,f);let s=b*C.zoom,x=C.px*b*iw,y=C.py*b*ih; // px y py: corrimiento en partes del ancho y del alto de la foto
   if(C.llena){
     const a=C.rot*Math.PI/180,co=Math.cos(a),se=Math.sin(a);
     const ex=(f.w*Math.abs(co)+f.h*Math.abs(se))/2,ey=(f.w*Math.abs(se)+f.h*Math.abs(co))/2;
@@ -259,7 +268,8 @@ function pose(img,f){
   return{s,x,y,zoom:s/b};
 }
 // Antes de mover con el dedo se parte de donde la imagen está de verdad.
-function fijarPose(){if(!out)return;const f=frame(),p=pose(view,f);C.zoom=p.zoom;C.px=p.x/f.w;C.py=p.y/f.h}
+function fijarPose(){if(!out)return;const f=frame(),p=pose(view,f),[uw,uh]=medida(f);C.zoom=p.zoom;C.px=p.x/uw;C.py=p.y/uh}
+const medida=f=>{const b=escalaBase(view,f);return[b*view.width,b*view.height]};
 function paintImage(c,img,f){
   const iw=img.width,ih=img.height,{s,x,y}=pose(img,f);
   c.save();c.translate(f.x+f.w/2+x,f.y+f.h/2+y);c.rotate(C.rot*Math.PI/180);if(C.flip)c.scale(-1,1);
@@ -290,8 +300,7 @@ function drawCrop(){
 }
 function syncCrop(){
   $('zoom2').value=C.zoom;$('zoomv').textContent=Math.round(C.zoom*100)+'%';
-  if(document.activeElement!==$('rot')||Math.abs(C.rot-cuarto)>45)cuarto=Math.round(C.rot/90)*90;
-  $('rot').value=C.rot-cuarto;$('rotv').textContent=(Math.round((C.rot-cuarto)*10)/10).toLocaleString('es-AR')+'°';
+  $('rot').value=C.rot;$('rotv').textContent=(Math.round(C.rot*10)/10).toLocaleString('es-AR')+'°';
   $('aplicar').disabled=$('center').disabled=!C.toco;$('llena').checked=C.llena;Armado.refrescar();
   $('flip').setAttribute('aria-pressed',C.flip);
   const has=AMT[C.shape];$('amtbox').hidden=!has;if(has){$('amtl').textContent=AMT[C.shape];$('amt').value=amtOf(C.shape);$('amtv').textContent=amtOf(C.shape)+'%'}
@@ -299,14 +308,13 @@ function syncCrop(){
   $('bw').value=C.bw;$('bwv').textContent=C.bw?C.bw+' px':'sin borde';$('bc').value=C.bc;
   drawIcons();
 }
-let cuarto=0; // los giros de a 90 grados van aparte del giro fino
 const upd=()=>{C.toco=true;syncCrop();drawCrop();save()};
 $('shapes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;C.shape=b.dataset.s;upd()});
 $('amt').oninput=e=>{C.amts[C.shape]=+e.target.value;upd()};
 $('ratio').onchange=e=>{C.ratio=e.target.value;upd()};
 $('fw').oninput=e=>{C.fw=+e.target.value||1;upd()};$('fh').oninput=e=>{C.fh=+e.target.value||1;upd()};
 $('zoom2').oninput=e=>{C.zoom=+e.target.value;upd()};
-$('rot').oninput=e=>{C.rot=wrap(cuarto+ +e.target.value);upd()};
+$('rot').oninput=e=>{C.rot=+e.target.value;upd()};
 $('menosg').onclick=()=>{C.rot=wrap(C.rot-.5);upd()};$('masg').onclick=()=>{C.rot=wrap(C.rot+.5);upd()};
 const wrap=a=>((a+180)%360+360)%360-180;
 $('rl').onclick=()=>{C.rot=wrap(C.rot-90);upd()};$('rr').onclick=()=>{C.rot=wrap(C.rot+90);upd()};
@@ -319,21 +327,21 @@ const ptr=new Map();let last=null;
 const gesture=()=>{const p=[...ptr.values()];if(p.length<2)return null;const dx=p[1].x-p[0].x,dy=p[1].y-p[0].y;return{d:Math.hypot(dx,dy),a:Math.atan2(dy,dx),cx:(p[0].x+p[1].x)/2,cy:(p[0].y+p[1].y)/2}};
 function zoomAt(mx,my,r){
   const f=frame(),nz=Math.min(8,Math.max(.1,C.zoom*r));r=nz/C.zoom;
-  const px=mx-(f.x+f.w/2),py=my-(f.y+f.h/2);
-  C.px=(px-(px-C.px*f.w)*r)/f.w;C.py=(py-(py-C.py*f.h)*r)/f.h;C.zoom=nz;
+  const [uw,uh]=medida(f),px=mx-(f.x+f.w/2),py=my-(f.y+f.h/2);
+  C.px=(px-(px-C.px*uw)*r)/uw;C.py=(py-(py-C.py*uh)*r)/uh;C.zoom=nz;
 }
 ccv.addEventListener('pointerdown',e=>{fijarPose();ccv.setPointerCapture(e.pointerId);const r=ccv.getBoundingClientRect();ptr.set(e.pointerId,{x:e.clientX-r.left,y:e.clientY-r.top});last=gesture()});
 ccv.addEventListener('pointermove',e=>{
-  if(!ptr.has(e.pointerId))return;const r=ccv.getBoundingClientRect(),p={x:e.clientX-r.left,y:e.clientY-r.top},o=ptr.get(e.pointerId),f=frame();
-  if(ptr.size===1){C.px+=(p.x-o.x)/f.w;C.py+=(p.y-o.y)/f.h;ptr.set(e.pointerId,p)}
-  else{ptr.set(e.pointerId,p);const g=gesture();if(last&&g){zoomAt(g.cx,g.cy,g.d/last.d);C.px+=(g.cx-last.cx)/f.w;C.py+=(g.cy-last.cy)/f.h;C.rot=wrap(C.rot+(g.a-last.a)*180/Math.PI)}last=g}
+  if(!ptr.has(e.pointerId))return;const r=ccv.getBoundingClientRect(),p={x:e.clientX-r.left,y:e.clientY-r.top},o=ptr.get(e.pointerId),[uw,uh]=medida(frame());
+  if(ptr.size===1){C.px+=(p.x-o.x)/uw;C.py+=(p.y-o.y)/uh;ptr.set(e.pointerId,p)}
+  else{ptr.set(e.pointerId,p);const g=gesture();if(last&&g){zoomAt(g.cx,g.cy,g.d/last.d);C.px+=(g.cx-last.cx)/uw;C.py+=(g.cy-last.cy)/uh;C.rot=wrap(C.rot+(g.a-last.a)*180/Math.PI)}last=g}
   C.toco=true;syncCrop();drawCrop();
 });
 const endPtr=e=>{ptr.delete(e.pointerId);last=gesture()};
 ccv.addEventListener('pointerup',endPtr);ccv.addEventListener('pointercancel',endPtr);
 ccv.addEventListener('wheel',e=>{e.preventDefault();fijarPose();C.toco=true;const r=ccv.getBoundingClientRect();zoomAt(e.clientX-r.left,e.clientY-r.top,Math.exp(-e.deltaY*.0015));syncCrop();drawCrop()},{passive:false});
-ccv.addEventListener('keydown',e=>{fijarPose();const f=frame(),st=e.shiftKey?40:8,mv={ArrowLeft:[-st,0],ArrowRight:[st,0],ArrowUp:[0,-st],ArrowDown:[0,st]}[e.key];
-  if(mv){e.preventDefault();C.px+=mv[0]/f.w;C.py+=mv[1]/f.h;upd()}else if(e.key==='+'||e.key==='-'){zoomAt(f.x+f.w/2,f.y+f.h/2,e.key==='+'?1.1:1/1.1);upd()}});
+ccv.addEventListener('keydown',e=>{fijarPose();const f=frame(),[uw,uh]=medida(f),st=e.shiftKey?40:8,mv={ArrowLeft:[-st,0],ArrowRight:[st,0],ArrowUp:[0,-st],ArrowDown:[0,st]}[e.key];
+  if(mv){e.preventDefault();C.px+=mv[0]/uw;C.py+=mv[1]/uh;upd()}else if(e.key==='+'||e.key==='-'){zoomAt(f.x+f.w/2,f.y+f.h/2,e.key==='+'?1.1:1/1.1);upd()}});
 const ro=new ResizeObserver(()=>drawCrop());ro.observe(ccv);
 
 /* ---------- Controles generales ---------- */
