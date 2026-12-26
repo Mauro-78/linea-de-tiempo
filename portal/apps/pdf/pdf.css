@@ -90,6 +90,13 @@ input[type=color]{width:52px;height:44px;padding:3px;border:1.5px solid var(--in
 .papel.apuntar .caja,.papel.quieto .caja{pointer-events:none}
 
 /* Formulario */
+.modo{grid-template-columns:1fr 1fr;max-width:420px;margin:16px 16px 0}
+.modo button{text-align:center}
+.modo:not([hidden])+.dos .visor{height:max(440px,calc(100dvh - var(--alto) - 212px))}
+#t-campos .chk{min-height:36px}
+#campo{gap:10px}
+.varias{margin:0;padding:4px 14px;border:1.5px solid var(--ink2);border-radius:10px}
+.varias legend{padding:0 6px;font-weight:600;font-size:14px}
 .campo{display:flex;flex-direction:column;gap:4px}
 .campo>span{font-weight:600;font-size:14px;overflow-wrap:anywhere}
 
@@ -141,4 +148,4 @@ input[type=color]{width:52px;height:44px;padding:3px;border:1.5px solid var(--in
 .guardada img{display:block;height:44px;max-width:150px;object-fit:contain}
 .guardada button:last-child{width:44px;background:transparent;font-size:22px}
 .papel.dibujar{touch-action:none}
-@media(max-width:820px){.usos{grid-template-columns:repeat(5,1fr)}.usos button{font-size:12px}}
+@media(max-width:820px){.modo:not([hidden])+.dos .visor{height:min(62dvh,640px)}.modo{margin:12px 10px 0;max-width:none}.usos{grid-template-columns:repeat(5,1fr)}#t-campos .usos{grid-template-columns:repeat(3,1fr)}.usos button{font-size:12px}}

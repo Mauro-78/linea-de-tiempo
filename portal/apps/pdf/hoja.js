@@ -2,10 +2,14 @@
 const H = { zoom: 1, obj: null, uso: null, turno: 0, dibujo: null, m: null, escala: 1, fondo: null, color: { resaltar: '#ffe45c', subrayar: '#d32f2f', dibujar: '#1a3f9c', flecha: '#d32f2f' }, grosor: { resaltar: 16, subrayar: 1.5, dibujar: 2, flecha: 2 } };
 const TINTAS = [['#ffe45c', 'Amarillo'], ['#a5e887', 'Verde claro'], ['#ffb3d1', 'Rosa'], ['#d32f2f', 'Rojo'], ['#1a3f9c', 'Azul'], ['#2f7d32', 'Verde'], ['#111111', 'Negro']];
 const DECIR = {
+  campo: 'Tocá la hoja donde va, o arrastrá para darle el tamaño.', 'c-casilla': 'Tocá la hoja donde va la casilla.', 'c-opcion': 'Tocá la hoja donde va la primera opción.',
   texto: 'Tocá en la hoja el lugar donde va el texto.', nota: 'Tocá en la hoja el lugar donde va la nota.',
   resaltar: 'Elegí el ancho y arrastrá por el medio del renglón.', subrayar: 'Arrastrá por debajo del texto.', dibujar: 'Dibujá sobre la hoja.', flecha: 'Arrastrá desde donde empieza hasta donde apunta.',
   tapar: 'Arrastrá sobre los datos a ocultar. Al guardar, esta página pasa a ser una imagen, y lo tapado no se puede recuperar.'
 };
+// Los campos se tocan en «Crear campos», y lo demás en «Firmar y escribir».
+const editando = () => P.tab === 'firmar' || armando();
+const seToca = o => editando() && (o.tipo === 'campo') === armando();
 const pagina = () => D.estado.paginas[P.activa];
 const objeto = () => pagina()?.objs.find(o => o.id === H.obj);
 const cambiarObjeto = (fn, clave) => { const id = H.obj; D.cambiar(() => { const o = objeto(); if (o) fn(o); }, clave && clave + id); };
@@ -51,8 +55,8 @@ async function pintarHoja(p, m, escala, an, al, turno = H.turno) {
 }
 function ponerCajas() {
   const p = pagina(), m = H.m, vistas = new Map([...$('cajas').children].map(c => [c.dataset.id, c]));
-  $('papel').classList.toggle('quieto', P.tab !== 'firmar');
   for (const o of p.objs) {
+    if (!seToca(o)) continue;
     let c = vistas.get(o.id);
     if (!c) { c = crear('div', { className: 'caja' }, crear('i')); c.dataset.id = o.id; $('cajas').append(c); }
     vistas.delete(o.id);
@@ -86,7 +90,9 @@ function usar(u) {
   usos.forEach(b => b.setAttribute('aria-pressed', b.dataset.u === u));
   $('papel').classList.toggle('apuntar', !!u);
   $('papel').classList.toggle('dibujar', !!u && u !== 'texto' && u !== 'nota');
-  $('firmarmsg').textContent = u ? DECIR[u] : '';
+  $('firmarmsg').textContent = $('camposmsg').textContent = '';
+  $(armando() ? 'camposmsg' : 'firmarmsg').textContent = u ? DECIR[u] || DECIR.campo : armando() && !D.camposCreados() ? 'Elegí qué campo querés poner en la hoja.' : '';
+  $('traer').hidden = !D.conFormulario().length;
   $('pluma').hidden = !H.color[u];
   if (H.color[u]) {
     marcarTinta($('tintas'), H.color[u]);
@@ -124,7 +130,7 @@ function soltarHoja() { soltarObjeto(); usar(null); }
 const punto = e => { const r = $('papel').getBoundingClientRect(); return [(e.clientX - r.left) / H.escala, (e.clientY - r.top) / H.escala]; };
 let gesto = null;
 $('papel').onpointerdown = e => {
-  if (e.button || P.tab !== 'firmar' || gesto || !H.m) return;
+  if (e.button || !editando() || gesto || !H.m) return;
   const caja = e.target.closest('.caja'), [x, y] = punto(e);
   if (H.uso === 'texto' || H.uso === 'nota') return; // se resuelve al soltar, así se puede desplazar la hoja
   if (H.uso) {
@@ -158,6 +164,8 @@ $('papel').onpointermove = e => {
   cambiarObjeto(o => {
     if (o.tipo === 'texto') o.tam = Math.round(Math.max(4, Math.min(200, g.tam * Math.max(0.1, 1 + (lx / d.w + ly / d.h) / 2))) * 2) / 2;
     else if (o.tipo === 'img') { const k = Math.max(0.05, 1 + (lx * d.w + ly * d.h) / (d.w * d.w + d.h * d.h)); o.w = d.w * k; o.h = d.h * k; }
+    else if (o.clase === 'casilla' || o.clase === 'opcion') o.w = o.h = Math.max(6, d.w + (lx + ly) / 2);
+    else if (o.tipo === 'campo') { o.w = Math.max(12, d.w + lx); o.h = Math.max(8, d.h + ly); }
     else { o.w = Math.max(2, d.w + lx); o.h = o.clase === 'subrayar' ? 0 : Math.max(o.tipo === 'rect' ? 2 : 0, d.h + ly); }
     const f = D.medida(o), [sx, sy] = D.girarVector((f.w - d.w) / 2, (f.h - d.h) / 2, o.ang);
     o.cx = g.cx + sx; o.cy = g.cy + sy;
@@ -166,11 +174,12 @@ $('papel').onpointermove = e => {
 $('papel').onpointerup = $('papel').onpointercancel = e => {
   if (gesto?.id === e.pointerId) {
     const g = gesto; gesto = null; D.cortarClave();
-    if (g.tipo === 'trazar') { const o = e.type === 'pointerup' && trazado(g.pts); if (o) poner(o.o, o.x, o.y, false); else refrescarHoja(); }
+    if (g.tipo === 'trazar' && H.uso.startsWith('c-')) { if (e.type === 'pointerup') nuevoCampo(g.pts); else refrescarHoja(); }
+    else if (g.tipo === 'trazar') { const o = e.type === 'pointerup' && trazado(g.pts); if (o) poner(o.o, o.x, o.y, false); else refrescarHoja(); }
   }
 };
 $('papel').onclick = e => {
-  if (P.tab !== 'firmar') return;
+  if (!editando()) return;
   if (H.uso === 'texto' || H.uso === 'nota') {
     const [x, y] = punto(e), nota = H.uso === 'nota';
     const o = { tipo: 'texto', txt: '', tam: H.tam || 12, color: '#000000', neg: false, ...(nota && { fondo: '#ffe45c' }) }, d = D.medida(o);
@@ -185,6 +194,7 @@ $('papel').addEventListener('pointerdown', e => { recien = !!e.target.closest('.
 
 // Convierte los puntos marcados en un objeto. Devuelve null si fue apenas un toque.
 function trazado(pts) {
+  if (H.uso.startsWith('c-')) return marcoCampo(pts);
   const u = H.uso, xs = () => pts.map(p => p[0]), ys = () => pts.map(p => p[1]);
   if (u === 'subrayar') pts = [pts[0], [pts[pts.length - 1][0], pts[0][1]]];
   const x0 = Math.min(...xs()), x1 = Math.max(...xs()), y0 = Math.min(...ys()), y1 = Math.max(...ys()), w = x1 - x0, h = y1 - y0, x = (x0 + x1) / 2, y = (y0 + y1) / 2;
@@ -212,9 +222,10 @@ function vistaPrevia() {
 
 /* ---------- lo elegido ---------- */
 function mostrarObjeto() {
-  const o = objeto();
-  $('objeto').hidden = !o;
-  if (!o) return;
+  const o = objeto(), campo = o?.tipo === 'campo';
+  $('objeto').hidden = !o || campo; $('campo').hidden = !campo;
+  if (campo) mostrarCampo(o);
+  if (!o || campo) return;
   const texto = o.tipo === 'texto', conTinta = o.fondo || o.tipo === 'trazo' || o.clase === 'resaltar';
   $('detexto').hidden = !texto; $('deimagen').hidden = o.tipo !== 'img'; $('ogirar').hidden = o.tipo !== 'texto' && o.tipo !== 'img';
   $('deresaltado').hidden = o.clase !== 'resaltar'; if (o.clase === 'resaltar') $('oresaltado').value = o.vert ? o.w : o.h;
@@ -242,6 +253,99 @@ $('oneg').onclick = () => cambiarTexto(o => { o.neg = !o.neg; });
 $('oancho').oninput = () => cambiarObjeto(o => { const k = $('oancho').value / 100 * H.m.w / o.w; o.w *= k; o.h *= k; }, 'ancho');
 $('oresaltado').oninput = () => cambiarObjeto(o => { o[o.vert ? 'w' : 'h'] = +$('oresaltado').value; }, 'resaltado');
 $('ogirar').onclick = () => cambiarObjeto(o => { o.ang = (o.ang + 90) % 360; });
+
+/* ---------- campos de formulario ---------- */
+const MEDIDA = { texto: [180, 20], fecha: [90, 20], casilla: [13, 13], opcion: [13, 13], desplegable: [150, 20], lista: [150, 62] };
+const LLAMAR = { texto: 'Texto', fecha: 'Fecha', casilla: 'Casilla', opcion: 'Pregunta', desplegable: 'Desplegable', lista: 'Lista' };
+function marcoCampo(pts) {
+  const clase = H.uso.slice(2), a = pts[0], b = pts[pts.length - 1], chico = clase === 'casilla' || clase === 'opcion';
+  let [w, h] = MEDIDA[clase], x = chico ? a[0] : a[0] + w / 2, y = clase === 'lista' ? a[1] + h / 2 : a[1];
+  if (!chico && Math.abs(b[0] - a[0]) * H.escala > 12) {
+    w = Math.max(12, Math.abs(b[0] - a[0])); x = (a[0] + b[0]) / 2;
+    if (Math.abs(b[1] - a[1]) > 8) { h = Math.abs(b[1] - a[1]); y = (a[1] + b[1]) / 2; }
+  }
+  // Que no se salga de la hoja.
+  w = Math.min(w, H.m.w - 4); h = Math.min(h, H.m.h - 4);
+  x = Math.max(w / 2 + 2, Math.min(H.m.w - w / 2 - 2, x)); y = Math.max(h / 2 + 2, Math.min(H.m.h - h / 2 - 2, y));
+  return { x, y, o: {
+    tipo: 'campo', clase, w, h, nombre: '', tam: h < 15 ? Math.max(5, Math.round(h * 0.65)) : 11, borde: true, obligatorio: false,
+    ...(clase === 'texto' && { largo: h >= 36 }), ...(clase === 'opcion' && { valor: 'Opción 1' }),
+    ...((clase === 'lista' || clase === 'desplegable') && { opciones: ['Opción 1', 'Opción 2', 'Opción 3'] })
+  } };
+}
+const todosLosCampos = () => D.estado.paginas.flatMap(p => p.objs.filter(o => o.tipo === 'campo'));
+function nombreSinUsar(base) {
+  const hay = new Set(todosLosCampos().map(o => o.nombre));
+  let n = base; for (let i = 2; hay.has(n); i++) n = base.replace(/ \d+$/, '') + ' ' + i;
+  return n;
+}
+async function nuevoCampo(pts) {
+  const { x, y, o } = marcoCampo(pts), p = pagina(), chico = o.clase === 'casilla' || o.clase === 'opcion';
+  usar(null);
+  let cerca = '';
+  try { cerca = await D.nombreCercano(p, x, y, o.w, o.h, chico); } catch (e) { console.warn('No se pudo leer el texto cercano', e); }
+  if (pagina() !== p || !armando()) return;
+  if (o.clase === 'opcion') { if (cerca) o.valor = cerca; cerca = ''; }
+  poner({ ...o, lazo: D.nuevoId(), nombre: nombreSinUsar(cerca || LLAMAR[o.clase] + ' 1') }, x, y);
+}
+function mostrarCampo(o) {
+  const poner = (id, v) => { if ($(id) !== document.activeElement || $(id).type === 'checkbox') $(id)[typeof v === 'boolean' ? 'checked' : 'value'] = v; };
+  document.querySelectorAll('#campo [data-para]').forEach(e => { e.hidden = !e.dataset.para.split(' ').includes(o.clase); });
+  $('cnombrelbl').textContent = o.clase === 'opcion' ? 'Qué se pregunta (es el mismo para todo el grupo)' : 'Nombre del campo';
+  poner('cnombre', o.nombre); poner('cvalor', o.valor || ''); poner('copciones', (o.opciones || []).join('\n'));
+  poner('cobligatorio', o.obligatorio); poner('clargo', !!o.largo); poner('cvarios', !!o.varios); poner('callado', !!o.alLado); poner('cborde', o.borde);
+  poner('ctam', o.tam); poner('cmaximo', o.maximo || '');
+  $('ctam').parentElement.hidden = (o.clase === 'casilla' || o.clase === 'opcion') && !o.alLado;
+  $('cotro').textContent = o.clase === 'opcion' ? 'Agregar otra opción' : 'Otro igual';
+  $('crepetir').hidden = o.clase === 'opcion' || D.estado.paginas.length < 2;
+  const feos = D.raros([o.valor || '', ...(o.opciones || []), o.alLado ? o.nombre : ''].join(''));
+  $('camposmsg').textContent = feos.length ? 'Estos signos no se pueden usar en el PDF y no van a salir: ' + feos.join(' ')
+    : o.opciones && !o.opciones.some(x => x.trim()) ? 'Escribí al menos una cosa para elegir.' : '';
+}
+// Lo que es de todo el campo cambia en todas sus copias, o en todo el grupo de opciones.
+const cambiarCampo = (fn, clave) => { const l = objeto()?.lazo; if (l) D.cambiar(() => todosLosCampos().forEach(o => { if (o.lazo === l) fn(o); }), clave && clave + l); };
+$('cnombre').oninput = () => cambiarCampo(o => { o.nombre = $('cnombre').value; }, 'cnombre');
+$('cvalor').oninput = () => cambiarObjeto(o => { o.valor = $('cvalor').value; }, 'cvalor');
+$('copciones').oninput = () => cambiarCampo(o => { o.opciones = $('copciones').value.split('\n'); }, 'copciones');
+$('cmaximo').oninput = () => cambiarCampo(o => { o.maximo = Math.max(0, Math.round(+$('cmaximo').value)) || undefined; }, 'cmaximo');
+$('ctam').oninput = () => { const t = +$('ctam').value; if (t >= 4 && t <= 72) cambiarCampo(o => { o.tam = t; }, 'ctam'); };
+for (const [id, k] of [['cobligatorio', 'obligatorio'], ['cvarios', 'varios'], ['callado', 'alLado'], ['cborde', 'borde']]) $(id).onchange = () => cambiarCampo(o => { o[k] = $(id).checked; });
+// Al pasar a varios renglones el campo crece hacia abajo.
+$('clargo').onchange = () => cambiarCampo(o => {
+  o.largo = $('clargo').checked;
+  if (o.largo && o.h < o.tam * 3) { const d = o.tam * 4.5 - o.h, [x, y] = D.girarVector(0, d / 2, o.ang); o.h += d; o.cx += x; o.cy += y; }
+});
+$('cotro').onclick = () => {
+  const o = objeto(), p = pagina(), m = H.m, opcion = o.clase === 'opcion', del = opcion ? p.objs.filter(x => x.lazo === o.lazo) : [o];
+  // Va abajo del último del grupo, o de este.
+  const lugares = del.map(x => D.alFinal(x.cx, x.cy, p.rot, m.W, m.H)), [x, y] = lugares.reduce((a, b) => b[1] > a[1] ? b : a);
+  const [, bajar] = D.girarVector(0, o.h, 0), dy = bajar + (o.h < 16 ? 8 : 6), abajo = y + dy + o.h / 2 < m.h;
+  const n = { ...structuredClone(o), valorPuesto: undefined };
+  if (opcion) { const hay = new Set(todosLosCampos().filter(q => q.lazo === o.lazo).map(q => q.valor)); let k = hay.size + 1; while (hay.has('Opción ' + k)) k++; n.valor = 'Opción ' + k; }
+  else { n.lazo = D.nuevoId(); n.nombre = nombreSinUsar(/ \d+$/.test(o.nombre) ? o.nombre : o.nombre + ' 2'); }
+  const px = abajo ? x : Math.min(m.w - o.w / 2, x + o.w + 10), py = abajo ? y + dy : y, id = D.nuevoId();
+  (async () => {
+    if (opcion || o.clase === 'casilla' || o.clase === 'texto') {
+      const c = await D.nombreCercano(p, px, py, o.w, o.h, o.clase !== 'texto').catch(() => '');
+      if (c && opcion) n.valor = c; else if (c) n.nombre = nombreSinUsar(c);
+    }
+    if (pagina() !== p) return;
+    const [cx, cy] = D.alOrigen(px, py, p.rot, m.W, m.H);
+    H.obj = id; D.cambiar(() => pagina().objs.push({ ...n, id, cx, cy }));
+  })();
+};
+$('crepetir').onclick = () => $('orepetir').click();
+$('cborrar').onclick = () => quitarObjeto();
+$('traer').onclick = async () => {
+  if (!await preguntar({ titulo: 'Cambiar los campos que ya tiene', texto: 'Vas a poder mover, cambiar o quitar cada campo. Se conserva lo que ya esté completado. Si el formulario hace cálculos o controles automáticos, se pierden.', si: 'Cambiar los campos' })) return;
+  tarea('Leyendo los campos…', async () => {
+    let t = 0, q = 0;
+    for (const f of D.conFormulario()) { const r = await D.traerCampos(f); t += r.traidos; q += r.quedan; }
+    usar(null);
+    return (t === 1 ? 'Listo: 1 campo para cambiar.' : 'Listo: ' + t + ' campos para cambiar.') + (q ? ' Quedaron ' + q + ' como estaban, porque son firmas digitales o botones.' : '');
+  });
+};
+
 const quitarObjeto = () => { const id = H.obj; H.obj = null; D.cambiar(() => { const p = pagina(); p.objs = p.objs.filter(o => o.id !== id); }); };
 $('oborrar').onclick = quitarObjeto;
 $('orepetir').onclick = () => tarea('Repitiendo…', async () => {
@@ -252,10 +356,10 @@ $('orepetir').onclick = () => tarea('Repitiendo…', async () => {
   }
   if (!otras.length) return 'El documento tiene una sola página.';
   D.cambiar(e => otras.forEach(([id, c]) => e.paginas.find(q => q.id === id)?.objs.push(c)));
-  return 'Quedó en las ' + D.estado.paginas.length + ' páginas.';
+  return 'Quedó en las ' + D.estado.paginas.length + ' páginas.' + (o.tipo === 'campo' ? ' Al completar uno se completan todos.' : '');
 });
 function teclaHoja(e) {
-  if (P.tab !== 'firmar') return;
+  if (!editando()) return;
   if (e.key === 'Escape') { soltarHoja(); refrescar(); return; }
   if (!objeto()) return;
   if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); quitarObjeto(); return; }

@@ -75,6 +75,14 @@ const Documento = (() => {
     }
     for (const o of p.objs) {
       const [cx, cy] = alFinal(o.cx, o.cy, p.rot, m.W, m.H), ang = (o.ang + p.rot + 360) % 360, d = medida(o);
+      if (o.tipo === 'campo') {
+        out.push({ ...o, x: cx, y: cy, ang });
+        if (o.alLado && (o.clase === 'casilla' || o.clase === 'opcion')) {
+          const [dx, dy] = girarVector(o.w / 2 + 5, o.tam * 0.35, ang), t = limpio(o.clase === 'opcion' ? o.valor : o.nombre);
+          if (t.trim()) texto(t, cx + dx, cy + dy, o.tam, { ang, color: '#000000' });
+        }
+        continue;
+      }
       if (o.tipo === 'img') { out.push({ tipo: 'img', rec: o.rec, x: cx, y: cy, w: o.w, h: o.h, ang }); continue; }
       if (o.tipo === 'rect') { out.push({ tipo: 'rect', x: cx, y: cy, w: o.w, h: o.h, ang, color: o.color, tapa: o.clase === 'tapar', mezcla: o.clase === 'resaltar' }); continue; }
       if (o.tipo === 'trazo') {
@@ -129,7 +137,8 @@ const Documento = (() => {
       else if (c.tipo === 'rect') {
         if (c.mezcla) ctx.globalCompositeOperation = 'multiply';
         ctx.fillStyle = c.color; ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h);
-      } else {
+      } else if (c.tipo === 'campo') dibujarCampo(ctx, c);
+      else {
         ctx.globalAlpha = c.op; ctx.fillStyle = c.color;
         ctx.font = (c.neg ? 'bold ' : '') + '100px Helvetica, Arial, "Liberation Sans", sans-serif';
         // La letra del equipo puede ser apenas distinta: se ajusta al ancho real que va a tener en el PDF.
@@ -139,6 +148,29 @@ const Documento = (() => {
       }
       ctx.restore();
     }
+  }
+  // Cómo se ve un campo mientras se arma el formulario. En el PDF queda vacío, listo para completar.
+  function dibujarCampo(ctx, c) {
+    const { w, h } = c, x = -w / 2, y = -h / 2;
+    ctx.fillStyle = 'rgba(92,184,196,.28)'; ctx.strokeStyle = '#0f5e6b'; ctx.lineWidth = 0.8;
+    if (!c.borde) ctx.setLineDash([3, 2]);
+    ctx.beginPath();
+    if (c.clase === 'opcion') ctx.ellipse(0, 0, w / 2, h / 2, 0, 0, 7); else ctx.rect(x, y, w, h);
+    ctx.fill(); ctx.stroke();
+    if (c.clase === 'casilla' || c.clase === 'opcion') return;
+    ctx.setLineDash([]);
+    ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+    const lista = c.clase === 'lista', t = Math.min(c.tam, 11);
+    ctx.fillStyle = '#0f5e6b'; ctx.font = t + 'px Helvetica, Arial, sans-serif'; ctx.textBaseline = 'middle';
+    if (lista) c.opciones.forEach((o, i) => ctx.fillText(o, x + 4, y + t * (0.8 + i * 1.25)));
+    else ctx.fillText(c.nombre + (c.obligatorio ? ' *' : ''), x + 4, c.largo ? y + t * 0.8 : 0);
+    if (c.clase === 'desplegable' || c.clase === 'fecha') {
+      const d = Math.min(h * 0.5, 9), a = w / 2 - d - 4;
+      ctx.clearRect(a - 3, y + 1, d + 6, h - 2); ctx.fillStyle = '#d6ecef'; ctx.fillRect(a - 3, y + 0.5, d + 7, h - 1); ctx.fillStyle = '#0f5e6b';
+      if (c.clase === 'fecha') { ctx.strokeRect(a, -d / 2, d, d); ctx.fillRect(a, -d / 2, d, d * 0.3); }
+      else { ctx.beginPath(); ctx.moveTo(a, -d * 0.3); ctx.lineTo(a + d, -d * 0.3); ctx.lineTo(a + d / 2, d * 0.35); ctx.fill(); }
+    }
+    ctx.restore();
   }
   async function dibujo(id) { const r = recursos.get(id); return r.dibujo ||= await createImageBitmap(r.blob); }
 
@@ -292,10 +324,161 @@ const Documento = (() => {
     const x = c.getContext('2d');
     x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
     await m.hoja.render({ canvasContext: x, viewport: m.hoja.getViewport({ scale: escala, rotation: m.giro }) }).promise;
-    await dibujarCapas(x, capas(p, m), escala);
+    await dibujarCapas(x, capas(p, m).filter(c => c.tipo !== 'campo'), escala);
     const b = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.9));
     if (!b) throw new Error('No se pudo tapar una página: es demasiado grande para este equipo.');
     return { w: m.w, h: m.h, bytes: await b.arrayBuffer() };
+  }
+
+  // Crea los campos del formulario. Los objetos con el mismo «lazo» son un solo campo: se completan juntos.
+  async function ponerCampos(doc, paginas, hojas, letraCampo) {
+    const grupos = new Map();
+    for (const p of paginas) {
+      const suyos = p.objs.filter(o => o.tipo === 'campo');
+      if (!suyos.length) continue;
+      const m = await medidas(p), foto = tapada(p), v = m.hoja.getViewport({ scale: 1, rotation: m.giro });
+      const lista = capas(p, m).filter(c => c.tipo === 'campo').sort((a, b) => Math.abs(a.y - b.y) > 6 ? a.y - b.y : a.x - b.x);
+      hojas.get(p.id).node.set(PDFName.of('Tabs'), PDFName.of('R')); // con Tab se avanza por renglón
+      for (const c of lista) {
+        const [dx, dy] = girarVector(-c.w / 2, c.h / 2, c.ang);
+        const [x, y] = foto ? [c.x + dx, m.h - c.y - dy] : v.convertToPdfPoint(c.x + dx, c.y + dy);
+        if (!grupos.has(c.lazo)) grupos.set(c.lazo, []);
+        grupos.get(c.lazo).push({ c, hoja: hojas.get(p.id), x, y, giro: ((foto ? 0 : m.giro) - c.ang + 720) % 360 });
+      }
+    }
+    if (!grupos.size) return;
+    const form = doc.getForm(), usados = new Set(form.getFields().flatMap(f => { const n = f.getName(); return n.split('.').map((_, i, l) => l.slice(0, i + 1).join('.')); }));
+    // Algunos lectores buscan la letra acá cuando alguien completa el campo.
+    const af = form.acroForm.dict, x = doc.context;
+    let dr = af.lookup(PDFName.of('DR')); if (!(dr instanceof PDFDict)) { dr = x.obj({}); af.set(PDFName.of('DR'), dr); }
+    let fs = dr.lookup(PDFName.of('Font')); if (!(fs instanceof PDFDict)) { fs = x.obj({}); dr.set(PDFName.of('Font'), fs); }
+    fs.set(PDFName.of(letraCampo.name), letraCampo.ref);
+    if (!af.get(PDFName.of('DA'))) af.set(PDFName.of('DA'), PDFLib.PDFString.of('/' + letraCampo.name + ' 0 Tf 0 g'));
+
+    for (const items of grupos.values()) {
+      const c = items[0].c, crudo = c.nombre.replace(/\./g, ' ').replace(/\s+/g, ' ').trim() || 'Campo';
+      let nombre = crudo; for (let i = 2; usados.has(nombre); i++) nombre = crudo + ' ' + i;
+      usados.add(nombre);
+      const puesto = i => ({
+        x: i.x, y: i.y, width: i.c.w, height: i.c.h, rotate: degrees(i.giro), font: letraCampo, textColor: rgb(0, 0, 0),
+        backgroundColor: i.c.borde ? rgb(1, 1, 1) : undefined, borderColor: i.c.borde ? rgb(0.35, 0.42, 0.44) : undefined, borderWidth: i.c.borde ? 1 : 0
+      });
+      const opciones = [...new Set((c.opciones || []).map(o => limpio(o).trim()).filter(Boolean))];
+      let f;
+      if (c.clase === 'casilla') {
+        f = form.createCheckBox(nombre); items.forEach(i => f.addToPage(i.hoja, puesto(i)));
+        if (c.valorPuesto) f.check();
+      } else if (c.clase === 'opcion') {
+        f = form.createRadioGroup(nombre);
+        const vistos = new Set();
+        for (const i of items) {
+          const b = i.c.valor.trim() || 'Opción'; let t = b; for (let k = 2; vistos.has(t); k++) t = b + ' ' + k;
+          vistos.add(t); f.addOptionToPage(t, i.hoja, puesto(i));
+          if (i.c.valorPuesto) f.select(t);
+        }
+      } else {
+        if (c.clase === 'lista') { f = form.createOptionList(nombre); f.setOptions(opciones); if (c.varios) f.enableMultiselect(); }
+        else if (c.clase === 'desplegable') { f = form.createDropdown(nombre); f.setOptions(opciones); }
+        else {
+          f = form.createTextField(nombre);
+          if (c.largo) f.enableMultiline();
+          if (c.maximo) f.setMaxLength(c.maximo);
+          if (c.alin) f.setAlignment(c.alin);
+        }
+        if (c.valorPuesto?.length) {
+          if (c.clase === 'lista') f.select(c.valorPuesto.filter(o => opciones.includes(o)));
+          else if (c.clase === 'desplegable') { if (opciones.includes(c.valorPuesto)) f.select(c.valorPuesto); }
+          else f.setText(limpio(c.maximo ? c.valorPuesto.slice(0, c.maximo) : c.valorPuesto));
+        }
+        items.forEach(i => f.addToPage(i.hoja, puesto(i)));
+        f.setFontSize(c.tam); f.updateAppearances(letraCampo);
+        if (c.clase === 'fecha') {
+          const js = t => x.obj({ S: 'JavaScript', JS: PDFLib.PDFString.of(t) });
+          f.acroField.dict.set(PDFName.of('AA'), x.obj({ K: js('AFDate_KeystrokeEx("dd/mm/yyyy");'), F: js('AFDate_FormatEx("dd/mm/yyyy");') }));
+        }
+      }
+      if (c.obligatorio) f.enableRequired();
+      f.acroField.dict.set(PDFName.of('TU'), PDFLib.PDFHexString.fromText(c.nombre.trim() + (c.clase === 'fecha' ? ' (día/mes/año)' : '')));
+    }
+  }
+
+  // Pasa los campos que ya tiene un PDF a objetos que se pueden mover y cambiar.
+  async function traerCampos(f) {
+    const d = await PDFDocument.load(await f.blob.arrayBuffer(), { updateMetadata: false }), L = PDFLib, N = PDFName.of;
+    const form = d.getForm(), hojas = d.getPages(), donde = new Map(), objs = [];
+    hojas.forEach((h, i) => h.node.Annots()?.asArray().forEach(a => donde.set(d.context.lookup(a), i)));
+    let quedan = 0;
+    for (const c of form.getFields()) {
+      const base = { tipo: 'campo', lazo: nuevoId(), nombre: c.acroField.dict.lookup(N('TU'))?.decodeText?.().replace(/ \(día\/mes\/año\)$/, '') || c.getName().split('.').pop(), obligatorio: c.isRequired() };
+      const ws = c.acroField.getWidgets(), partes = [];
+      if (c instanceof L.PDFTextField) {
+        const js = c.acroField.dict.toString() + (c.acroField.dict.lookup(N('AA'))?.lookup?.(N('F'))?.toString() || '');
+        Object.assign(base, { clase: /AFDate/.test(js) ? 'fecha' : 'texto', largo: c.isMultiline(), maximo: c.getMaxLength(), alin: c.getAlignment(), valorPuesto: c.getText() || '' });
+      } else if (c instanceof L.PDFCheckBox) Object.assign(base, { clase: 'casilla', valorPuesto: c.isChecked() });
+      else if (c instanceof L.PDFRadioGroup) base.clase = 'opcion';
+      else if (c instanceof L.PDFDropdown) Object.assign(base, { clase: 'desplegable', opciones: c.getOptions(), valorPuesto: c.getSelected()[0] || '' });
+      else if (c instanceof L.PDFOptionList) Object.assign(base, { clase: 'lista', opciones: c.getOptions(), valorPuesto: c.getSelected(), varios: c.isMultiselect() });
+      else { quedan++; continue; } // firmas con certificado y botones quedan como están
+      if (!ws.length || ws.some(w => !donde.has(w.dict))) { quedan++; continue; }
+      const DA = c.acroField.getDefaultAppearance() || '', puntos = +(DA.match(/([\d.]+)\s+Tf/)?.[1] || 0);
+      const ops = base.clase === 'opcion' ? c.getOptions() : [], puesta = base.clase === 'opcion' ? c.getSelected() : null;
+      for (const [k, w] of ws.entries()) {
+        const i = donde.get(w.dict), h = await (await vista(f)).getPage(i + 1), v = h.getViewport({ scale: 1 }), r = w.getRectangle();
+        const [x0, y0, x1, y1] = v.convertToViewportRectangle([r.x, r.y, r.x + r.width, r.y + r.height]);
+        const mk = w.getAppearanceCharacteristics(), ang = ((h.rotate - (mk?.getRotation() || 0)) % 360 + 360) % 360;
+        let an = Math.abs(x1 - x0), al = Math.abs(y1 - y0); if (ang % 180) [an, al] = [al, an];
+        // El recuadro se dibuja por el medio de su borde: se descuenta para que no crezca en cada vuelta.
+        const borde = !!mk?.getBorderColor(), g = borde ? w.getBorderStyle()?.getWidth() ?? 1 : 0;
+        an = Math.max(2, an - g); al = Math.max(2, al - g);
+        partes.push([i, { ...structuredClone(base), id: nuevoId(), cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, w: an, h: al, ang, borde, tam: puntos || Math.max(6, Math.min(12, Math.round(al * 0.6))),
+          ...(base.clase === 'opcion' && { valor: ops[k] ?? String(k + 1), valorPuesto: puesta !== null && puesta !== undefined && puesta === ops[k] }) }]);
+      }
+      objs.push(...partes);
+      for (const w of ws) {
+        const an = hojas[donde.get(w.dict)].node.Annots();
+        for (let i = an.size() - 1; i >= 0; i--) if (d.context.lookup(an.get(i)) === w.dict) an.remove(i);
+      }
+      form.acroForm.removeField(c.acroField);
+    }
+    limpiar(d);
+    const n = await crearFuente(f.nombre, await d.save({ updateFieldAppearances: false }));
+    cambiar(e => e.paginas.forEach(p => {
+      if (p.src !== f.id) return;
+      p.src = n.id; p.objs.push(...objs.filter(([i]) => i === p.idx).map(([, o]) => o));
+    }));
+    return { traidos: new Set(objs.map(([, o]) => o.lazo)).size, quedan };
+  }
+  // Deja fijo todo lo hecho en un PDF nuevo, para completar en el momento un formulario recién creado.
+  async function fijar() {
+    const n = await crearFuente(estado.nombre + '.pdf', new Uint8Array(await (await completo()).arrayBuffer()));
+    cambiar(e => {
+      e.paginas = Array.from({ length: n.n }, (_, i) => ({ id: nuevoId(), src: n.id, idx: i, rot: 0, objs: [] }));
+      e.marcas = vacio().marcas;
+    });
+  }
+  const camposCreados = () => new Set(estado.paginas.flatMap(p => p.objs.filter(o => o.tipo === 'campo').map(o => o.lazo))).size;
+
+  // Propone un nombre para el campo con el texto que tiene al lado o arriba. x, y: centro, en el marco final.
+  async function nombreCercano(p, x, y, w, h, porDerecha) {
+    const m = await medidas(p), v = m.hoja.getViewport({ scale: 1, rotation: m.giro }), t = await m.hoja.getTextContent();
+    const x0 = x - w / 2, x1 = x + w / 2, y0 = y - h / 2, y1 = y + h / 2, izq = [], der = [], arr = [];
+    for (const i of t.items) {
+      if (!i.str.trim()) continue;
+      const [a, b] = v.convertToViewportPoint(i.transform[4], i.transform[5]), [c, d] = v.convertToViewportPoint(i.transform[4] + i.transform[0] / Math.hypot(i.transform[0], i.transform[1]) * i.width, i.transform[5] + i.transform[1] / Math.hypot(i.transform[0], i.transform[1]) * i.width);
+      if (Math.abs(d - b) > 2 || c <= a) continue; // solo renglones derechos
+      const alto = Math.hypot(i.transform[2], i.transform[3]), medio = b - alto * 0.35, letra = (c - a) / i.str.length;
+      if (medio > y0 - 3 && medio < y1 + 3) {
+        if (a < x0 + 2) izq.push([a, Math.min(c, x0), i.str.slice(0, Math.round((x0 - a) / letra))]);
+        if (c > x1 - 2) der.push([Math.max(a, x1), c, i.str.slice(Math.max(0, Math.round((x1 - a) / letra)))]);
+      } else if (b < y0 + 2 && y0 - b < 14 && a < x1 && c > x0) arr.push([a, c, i.str]);
+    }
+    const limpiarNombre = s => s.replace(/[_.…:·*]+$|^[_.…:·*]+/g, '').replace(/\s+/g, ' ').trim();
+    const cortar = s => s.split(/_{2,}|\.{3,}|…+|\s{3,}/).map(limpiarNombre).filter(Boolean);
+    const juntar = l => l.sort((a, b) => a[0] - b[0]).reduce((s, i, k) => s + (k && i[0] - l[k - 1][1] > 14 ? '   ' : k && i[0] - l[k - 1][1] > 1 ? ' ' : '') + i[2], '');
+    const deIzq = () => { const s = izq.sort((a, b) => a[0] - b[0]); return s.length && x0 - s[s.length - 1][1] < 60 ? cortar(juntar(s)).pop() : ''; };
+    const deDer = () => { const s = der.sort((a, b) => a[0] - b[0]); return s.length && s[0][0] - x1 < 25 ? cortar(juntar(s))[0] : ''; };
+    const n = porDerecha ? deDer() || deIzq() : deIzq() || cortar(juntar(arr))[0];
+    return (n || '').slice(0, 60);
   }
 
   async function armar(paginas = estado.paginas, { cargados = new Map() } = {}) {
@@ -336,6 +519,7 @@ const Documento = (() => {
       if (p.rot) pg.setRotation(degrees(m.giro));
       const v = m.hoja.getViewport({ scale: 1, rotation: m.giro });
       for (const c of capas(p, m)) {
+        if (c.tipo === 'campo') continue; // van después, todos juntos
         if (c.tipo === 'img') {
           if (!imagenes.has(c.rec)) {
             const r = recursos.get(c.rec), b = await r.blob.arrayBuffer();
@@ -356,6 +540,7 @@ const Documento = (() => {
         }
       }
     }
+    await ponerCampos(doc, paginas, hojas, await fuente(false));
     const d = estado.datos;
     if (d) {
       // Los datos viejos pueden estar repetidos en un bloque aparte (XMP): se saca para que no se contradigan.
@@ -470,6 +655,7 @@ const Documento = (() => {
         if (c instanceof L.PDFTextField) { r.valor = c.getText() || ''; r.tipo = c.isMultiline() ? 'largo' : 'texto'; r.maximo = c.getMaxLength(); }
         else if (c instanceof L.PDFCheckBox) { r.tipo = 'tilde'; r.valor = c.isChecked(); }
         else if (c instanceof L.PDFRadioGroup) { r.tipo = 'lista'; r.opciones = c.getOptions(); r.valor = c.getSelected() || ''; }
+        else if (c instanceof L.PDFOptionList && c.isMultiselect()) { r.tipo = 'varias'; r.opciones = c.getOptions(); r.valor = c.getSelected(); }
         else if (c instanceof L.PDFDropdown || c instanceof L.PDFOptionList) { r.tipo = 'lista'; r.opciones = c.getOptions(); r.valor = c.getSelected()[0] || ''; }
       } catch (e) { r.tipo = 'otro'; }
       return r;
@@ -484,7 +670,7 @@ const Documento = (() => {
       const c = form.getField(nombre);
       if (c instanceof L.PDFTextField) c.setText(limpio(valor) || undefined);
       else if (c instanceof L.PDFCheckBox) valor ? c.check() : c.uncheck();
-      else if (valor) c.select(valor); else c.clear();
+      else if (valor?.length) c.select(valor); else c.clear();
     }
     form.updateFieldAppearances(await d.embedFont(StandardFonts.Helvetica));
     if (fijar) form.flatten({ updateFieldAppearances: false });
@@ -569,7 +755,7 @@ const Documento = (() => {
 
   const api = {
     listo, fuentes, recursos, nuevoId, raros, ancho, medida, medidas, hoja, alFinal, alOrigen, girarVector, capas, dibujarCapas,
-    cambiar, agregar, nuevoRecurso, armar, achicar, tapada, firmas, completo, datos, conFormulario, leerFormulario, completar, retomar, cerrar,
+    cambiar, agregar, nuevoRecurso, armar, traerCampos, fijar, camposCreados, nombreCercano, achicar, tapada, firmas, completo, datos, conFormulario, leerFormulario, completar, retomar, cerrar,
     deshacer: () => volver(atras, adelante), rehacer: () => volver(adelante, atras),
     cortarClave: () => { ultimaClave = null; },
     guardado: () => { sucio = false; return yaMismo(); },
