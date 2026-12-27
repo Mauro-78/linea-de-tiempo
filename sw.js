@@ -1,8 +1,8 @@
 // Red primero: siempre la última versión; si no hay conexión, la copia guardada.
 // Con cada cambio en estos archivos hay que subir el número de CACHE.
-const CACHE = 'lt-v8';
+const CACHE = 'lt-v9';
 // portal/comun: el encabezado y los colores, que son los mismos en todo el portal.
-const SHELL = ['./', 'index.html', 'logo.svg', 'favicon.svg', 'manifest.json', 'icon-192.png',
+const SHELL = ['./', 'index.html', 'pendientes.js', 'logo.svg', 'favicon.svg', 'manifest.json', 'icon-192.png',
   'portal/comun/estilo.css', 'portal/comun/comun.js',
   'portal/librerias/vis/vis.min.css', 'portal/librerias/vis/vis.min.js', 'portal/librerias/supabase/supabase.js'];
 const ESPERA = 4000; // si la red no contesta en este tiempo y hay copia, se usa la copia

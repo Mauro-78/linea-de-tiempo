@@ -260,7 +260,13 @@ body.panel-open main{margin-right:var(--panel)}
 .cuadro::backdrop{background:#000a}
 .cuadro p{line-height:1.5;overflow-wrap:anywhere}
 .cuadro .fi{margin-top:12px}
-.cuadro .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
+.cuadro.ancho{width:min(640px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto}
+.cuadro h4{font-size:18px;margin-bottom:8px;overflow-wrap:anywhere}
+.lados{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:10px;margin-top:14px}
+.lado{padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--bg)}
+.lado h5{font-size:14px;margin-bottom:6px}
+.sinsubir{padding:1px 8px;border-radius:99px;background:var(--ambar);color:var(--ambar-ink);font-weight:600}
+.cuadro .acts{flex-wrap:wrap;display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
 .keys{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:13px;color:var(--text2);align-items:center}
 
 #lightbox{position:fixed;inset:0;background:rgba(0,0,0,.93);z-index:300;display:flex;align-items:center;justify-content:center}
@@ -492,10 +498,18 @@ body.panel-open main{margin-right:var(--panel)}
         <li><b>Fotos:</b> elegí varias o <b>arrastralas</b> sobre el recuadro. Se achican solas y se guardan de forma privada. La primera es la miniatura.</li>
         <li>Quien tiene permiso de <b>solo ver</b> no ve los botones de edición.</li>
       </ul>
+      <h3>Sin internet</h3>
+      <ul>
+        <li>Podés ver todo y también <b>crear, editar y borrar eventos, y agregar notas y fotos</b>. Hace falta haber abierto la app antes, una vez con internet, en ese dispositivo.</li>
+        <li>Lo que cambies queda guardado en ese dispositivo con la marca <b>Sin subir</b>, y <b>sube solo</b> cuando vuelve internet y abrís la app. Arriba dice cuántos cambios faltan.</li>
+        <li>Si el mismo evento se cambió también desde otro dispositivo, los cambios se juntan solos. Si es la misma parte (por ejemplo, el título), aparece <b>Revisar</b> para que elijas cuál queda.</li>
+        <li>Las categorías, los accesos y la importación necesitan internet. Las fotos ya cargadas pueden no verse.</li>
+        <li><b>Cuidado:</b> no borres los datos de Chrome ni desinstales la app mientras haya cambios sin subir.</li>
+      </ul>
       <h3>Datos y copias</h3>
       <ul>
         <li>Todo se guarda en <b>Supabase</b>. Cada cambio se copia solo a la planilla <b>"Línea de Tiempo DB"</b> de Google Sheets, desde el servidor.</li>
-        <li>Sin internet se muestra la última copia guardada en ese dispositivo, en modo solo lectura. Para eso hace falta haberla abierto antes una vez con internet en ese dispositivo. Las fotos pueden no verse. Al cerrar sesión esa copia se borra.</li>
+        <li>Al cerrar sesión se borra la copia guardada en ese dispositivo. Los cambios sin subir se conservan y suben cuando vuelvas a entrar ahí con la misma cuenta.</li>
         <li><b>Ajustes → Datos y copias:</b> exportar a JSON o CSV, importar un JSON y volver a mandar todo a la planilla.</li>
       </ul>
       <h3>Atajos de teclado (PC)</h3>
@@ -510,6 +524,7 @@ body.panel-open main{margin-right:var(--panel)}
       </div>
 </template>
 
+<dialog class="cuadro ancho" id="eleccion"><form method="dialog"><div id="el-cuerpo"></div><div class="acts" id="el-botones"></div></form></dialog>
 <dialog class="cuadro" id="pregunta"><form method="dialog"><p id="pg-texto"></p><input class="fi hidden" id="pg-link" readonly aria-label="Link"/><div class="acts"><button class="btn" value="no" id="pg-no">Cancelar</button><button class="btn pri" value="si" id="pg-si">Sí</button></div></form></dialog>
 
 <div id="lightbox" class="hidden" onclick="if(event.target===this)closeLb()">
@@ -525,6 +540,7 @@ body.panel-open main{margin-right:var(--panel)}
 <script>Portal.encabezado({titulo:'Línea de Tiempo'});</script>
 <script src="portal/librerias/vis/vis.min.js"></script>
 <script src="portal/librerias/supabase/supabase.js"></script>
+<script src="pendientes.js"></script>
 <script>
 // ════════════════════════════════════════════════════════════════════════════
 //  CONFIGURACIÓN
@@ -545,6 +561,7 @@ const ROLES={'dueño':'Dueño','editor':'Puede editar','lector':'Solo ver'};
 // ════════════════════════════════════════════════════════════════════════════
 const sb=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 let user=null, rol=null, offline=false;
+let pend=new Map(), cambios=0, actualizando=null; // cambios sin subir, y cuántas veces se tocaron los datos desde que se abrió
 let events=[], cats=[], notes={}, signed={};
 let view='timeline', q='', sgI=-1, sortK='inicio', sortD=1;
 let tl=null, panelId=null, panelMode=null, formImgs=[], lb=[], lbI=0, loginM='login', recovering=location.hash.includes('type=recovery');
@@ -562,7 +579,8 @@ const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u03
 function savePrefs(){prefs.hidden=[...hidden];try{localStorage.setItem(LS_PREFS,JSON.stringify(prefs));}catch{}}
 function toast(m,t='ok'){const e=$('toast');e.textContent=m;e.className=`toast ${t} show`;clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('show'),3200);}
 const show=(el,v=true)=>(typeof el==='string'?$(el):el).classList.toggle('hidden',!v);
-const canEdit=()=>!offline&&(rol==='dueño'||rol==='editor');
+const canEdit=()=>rol==='dueño'||rol==='editor';   // eventos, notas y fotos: también sin conexión
+const canEditRed=()=>!offline&&canEdit();             // categorías e importar: solo con conexión
 const isOwner=()=>!offline&&rol==='dueño';
 const eraY=y=>y==null?'—':y<0?`${-y} a.e.C.`:`${y}`;
 const eraYL=y=>y==null?'—':y<0?`${-y} a.e.C.`:`${y} d.C.`;
@@ -582,6 +600,7 @@ const getCat=id=>cats.find(c=>c.id===id)||null;
 const catColor=e=>getCat(e.categoria_id)?.color||'#888780';
 // El color de la categoría como texto, acercado al del texto común para que se lea de día y de noche
 const catInk=c=>`color-mix(in srgb,${c} 45%,var(--text))`;
+const idNuevo=()=>Date.now(); // distinto en cada equipo, aunque los dos estén sin conexión
 const nextId=a=>a.length?Math.max(...a.map(x=>+x.id||0))+1:1;
 function duration(e){
   if(!isRange(e))return'';
@@ -596,6 +615,13 @@ function duration(e){
 }
 function imgSrc(p){if(!p)return null;if(safeUrl(p)||p.startsWith('data:image/')||p.startsWith('blob:'))return p;return signed[p]||null;}
 const firstImg=e=>imgSrc(e.imagenes?.[0]);
+// Como confirmBox, pero con el contenido y los botones que se le pasen. Cerrarla equivale al primer botón.
+function preguntar(html,botones){
+  const d=$('eleccion'); $('el-cuerpo').innerHTML=html;
+  $('el-botones').innerHTML=botones.map(([v,t],i)=>`<button class="btn ${i===botones.length-1?'pri':''}" value="${v}">${t}</button>`).join('');
+  d.returnValue=botones[0][0]; d.showModal();
+  return new Promise(r=>d.addEventListener('close',()=>r(d.returnValue||botones[0][0]),{once:true}));
+}
 // Pregunta propia, en lugar de los cuadros del navegador. Con link muestra una dirección para copiar a mano.
 function confirmBox(msg,si='Sí, seguir',link=''){
   const d=$('pregunta'); $('pg-texto').textContent=msg; $('pg-si').textContent=si;
@@ -603,7 +629,7 @@ function confirmBox(msg,si='Sí, seguir',link=''){
   d.returnValue='no'; d.showModal(); if(link)$('pg-link').select();
   return new Promise(r=>d.addEventListener('close',()=>r(d.returnValue==='si'),{once:true}));
 }
-const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error('Tiempo de espera agotado')),ms))]);
+const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(Object.assign(new Error('Tiempo de espera agotado'),{red:true})),ms))]);
 
 // ════════════════════════════════════════════════════════════════════════════
 //  INICIO Y SESIÓN
@@ -623,27 +649,153 @@ async function boot(){
   if(!session){show('boot',false);show('login');loginMode('login');return;}
   user=session.user; await start(sinRed);
 }
+// Trae todo de la nube, después de subir lo que estaba pendiente.
+async function traer(){
+  // Con la sesión sin renovar, Supabase contesta como si la cuenta no tuviera acceso: eso no es un rechazo.
+  const {data:{session}}=await withTimeout(sb.auth.getSession(),12000);
+  if(!session){if(sesionGuardada()?.user)throw new Error('No se pudo renovar la sesión');return false;}
+  const r=await withTimeout(sb.rpc('mi_rol'),12000);
+  if(r.error) throw r.error;
+  rol=r.data; if(!rol) return false;
+  offline=false;
+  let v; do{v=cambios; await subir(); await loadData();}while(v!==cambios); // si se guardó algo mientras tanto, se trae de nuevo
+  await verPendientes(true); cacheSave(); return true;
+}
+async function sinAcceso(){await sb.auth.signOut();show('app',false);show('boot',false);show('login');loginMode('login');loginMsg('Esta cuenta no tiene acceso. Pedile al dueño que te agregue en Ajustes → Accesos.','err');}
 async function start(sinRed=false){
   show('login',false); show('boot'); $('boot-msg').textContent='Cargando tu línea de tiempo…';
   offline=false;
   try{
     if(sinRed||!navigator.onLine) throw new Error('Sin conexión');
-    const r=await withTimeout(sb.rpc('mi_rol'),12000);
-    if(r.error) throw r.error;
-    rol=r.data;
-    if(!rol){await sb.auth.signOut();show('boot',false);show('login');loginMode('login');loginMsg('Esta cuenta no tiene acceso. Pedile al dueño que te agregue en Ajustes → Accesos.','err');return;}
-    await loadData(); cacheSave();
+    if(!await traer()) return sinAcceso();
   }catch(err){
     console.warn(err);
     if(!cacheLoad()){show('boot',false);show('login');loginMode('login');loginMsg('No se pudo conectar. Revisá internet y probá de nuevo.','err');return;}
-    offline=true;
+    offline=true; await verPendientes(true).catch(e=>console.warn(e));
   }
   show('boot',false); show('app');
-  applyRole(); setView(prefs.view||'timeline',true); renderAll();
-  banner(offline?`<b>Sin conexión:</b> estás viendo la última copia guardada en este dispositivo (solo lectura). <a href="#" onclick="start();return false">Reintentar</a>`:'');
+  applyRole(); setView(prefs.view||'timeline',true); renderAll(); aviso();
   openFromHash();
 }
 function banner(h){$('banner').innerHTML=h;show('banner',!!h);}
+
+// ── Sin conexión: cambios pendientes ─────────────────────────────────────────
+const cuantos=n=>`${n} cambio${n!==1?'s':''}`;
+const porElegir=()=>[...pend.values()].filter(c=>c.conflicto||c.error);
+const hayPend=(tipo,id)=>pend.has(Pendientes.clave(user?.id,tipo,id));
+const sinSubir=e=>hayPend('evento',e.id)||(notes[e.id]||[]).some(n=>hayPend('nota',n.id));
+function aviso(){
+  const n=pend.size, m=porElegir().length, link=(f,t)=>`<a href="#" onclick="${f};return false">${t}</a>`;
+  banner(offline
+    ?`<b>Sin conexión:</b> ${!canEdit()?'estás viendo la última copia guardada en este dispositivo (solo lectura).':n?`podés seguir cargando y editando. ${cuantos(n)} sin subir: se ${n!==1?'suben solos':'sube solo'} cuando vuelva internet.`:'podés cargar y editar eventos igual. Se suben solos cuando vuelva internet.'} ${link('actualizar(true)','Reintentar')}`
+    :m?`<b>${cuantos(m)} para revisar.</b> ${link('revisar()','Revisar')}`
+    :n?`<b>${cuantos(n)} sin subir.</b> ${link('actualizar(true)','Subir ahora')}`:'');
+}
+// Vuelve a leer lo pendiente de este equipo. Con aplicar, lo pone encima de los datos cargados.
+async function verPendientes(aplicar){
+  pend=new Map((await Pendientes.listar(user.id)).map(c=>[c.clave,c]));
+  if(!aplicar) return;
+  for(const c of pend.values()){
+    for(const [ruta,foto] of Object.entries(c.fotos)) signed[ruta]||=URL.createObjectURL(foto);
+    if(c.tipo==='evento') ponerEvento(c.id,c.nuevo);
+    else{const l=(notes[c.evento_id]||[]).filter(n=>n.id!==c.id);if(c.nuevo)l.push(c.nuevo);notes[c.evento_id]=l;}
+  }
+}
+function ponerEvento(id,e){
+  if(!e){events=events.filter(x=>x.id!==id);delete notes[id];}
+  else if(events.some(x=>x.id===id))events=events.map(x=>x.id===id?e:x);
+  else events.push(e);
+}
+// Deja un cambio guardado en este equipo para subirlo después
+async function dejarPendiente(c){
+  navigator.storage?.persist?.().catch(()=>{});
+  await Pendientes.poner({uid:user.id,...c}); await verPendientes(); aviso();
+}
+// Dos pestañas abiertas no suben a la vez
+async function subir(){
+  const tarea=async()=>{for(const c of await Pendientes.listar(user.id))await subirUno(c);};
+  if(navigator.locks) await navigator.locks.request('lt-subida',tarea); else await tarea();
+  await verPendientes();
+}
+async function subirUno(c){
+  await verPendientes(); c=pend.get(c.clave); // la última versión, por si se editó recién
+  if(!c) return;
+  if(c.tipo==='nota'&&pend.get(Pendientes.clave(user.id,'evento',c.evento_id))) return; // primero tiene que subir su evento
+  try{
+    if(c.tipo==='nota'){
+      if(c.nuevo) await sbDo(sb.from('comentarios').upsert({...c.nuevo,evento_id:c.evento_id}));
+      else await sbDo(sb.from('comentarios').delete().eq('id',c.id));
+      return await Pendientes.subido(c,c.nuevo);
+    }
+    const fila=await sbDo(sb.from('eventos').select('*').eq('id',c.id).maybeSingle()), nube=fila&&unEvento(fila);
+    if(!c.nuevo){
+      if(nube){
+        if(c.base&&Pendientes.distintas(c.base,nube).length) return await Pendientes.anotar(c,{conflicto:{nube},error:null});
+        await sbDo(sb.from('eventos').delete().eq('id',c.id));
+        borrarFotos([...c.quitar,...nube.imagenes]);
+      }
+      return await Pendientes.subido(c,null);
+    }
+    if(!nube&&c.base) return await Pendientes.anotar(c,{conflicto:{nube:null},error:null});
+    let junto=c.nuevo;
+    if(nube&&c.base){const x=Pendientes.juntar(c.base,c.nuevo,nube);if(x.chocan.length)return await Pendientes.anotar(c,{conflicto:{nube,partes:x.chocan},error:null});junto=x.junto;}
+    for(const ruta of junto.imagenes) if(c.fotos[ruta]) await subirFoto(ruta,c.fotos[ruta]);
+    await Pendientes.anotar(c,{intentado:true});
+    try{await sbDo(sb.from('eventos').upsert(evRow(junto)));}
+    catch(err){ // la categoría se borró desde otro equipo
+      if(err.code!=='23503') throw err;
+      junto={...junto,categoria_id:null}; await sbDo(sb.from('eventos').upsert(evRow(junto)));
+      toast(`"${junto.titulo}" quedó sin categoría: la que tenía ya no existe`);
+    }
+    borrarFotos(c.quitar.filter(p=>!junto.imagenes.includes(p)));
+    await Pendientes.subido(c,junto);
+  }catch(err){
+    if(err.red) throw err;
+    console.warn(err); await Pendientes.anotar(c,{error:err.code==='23503'?'El evento de esta nota ya no existe.':err.message});
+  }
+}
+// Se fija si volvió internet, sube lo pendiente y trae lo último. No interrumpe si hay algo a medio escribir.
+function actualizar(pedido){
+  if(actualizando) return actualizando;
+  if(!user||$('app').classList.contains('hidden')) return;
+  if(panelMode==='edit'||isOpen('settings')||document.querySelector('dialog[open]')){if(pedido)toast('Primero guardá o cerrá lo que estás editando','err');return;}
+  const antes=pend.size;
+  return actualizando=(async()=>{
+    if(pedido) banner('Conectando…');
+    try{
+      if(!navigator.onLine) throw new Error('Sin conexión');
+      if(!await traer()) return await sinAcceso();
+      applyRole(); renderAll(); if(antes&&!pend.size)toast('Todo subido');
+    }catch(err){console.warn(err);offline=true;await verPendientes().catch(()=>{});applyRole();renderSidebar();if(pedido)toast('Todavía no hay conexión','err');}
+    if(user) aviso();
+  })().finally(()=>{actualizando=null;});
+}
+const hacefalta=()=>user&&navigator.onLine&&document.visibilityState==='visible'&&(offline||pend.size>porElegir().length);
+// Si justo hay un intento en marcha, espera a que termine y se vuelve a fijar
+const intentar=()=>Promise.resolve(actualizando).then(()=>{if(hacefalta())actualizar();});
+window.addEventListener('online',intentar);
+window.addEventListener('offline',()=>{if(user&&!$('app').classList.contains('hidden')){offline=true;applyRole();renderSidebar();aviso();}});
+document.addEventListener('visibilitychange',intentar);
+setInterval(intentar,30000);
+
+// Muestra de a uno los cambios que no se pudieron subir solos, para elegir qué versión queda
+const verParte={'Título':e=>e.titulo,'Inicio':e=>fmtDate(e.anio_inicio,e.mes_dia_inicio),'Fin':e=>isRange(e)?fmtEnd(e):'Sin fin','Categoría':e=>getCat(e.categoria_id)?.nombre||'Sin categoría','Descripción':e=>e.descripcion||'Vacía','Enlaces':e=>e.enlaces.map(l=>l.texto||l.url).join(', ')||'Ninguno','Fotos':e=>`${e.imagenes.length} foto${e.imagenes.length!==1?'s':''}`};
+async function revisar(){
+  for(const c of porElegir()){
+    const nube=c.conflicto?.nube, titulo=(c.nuevo?.titulo||c.base?.titulo||nube?.titulo||c.nuevo?.texto||c.base?.texto||'').slice(0,80);
+    const lado=(t,e,otro)=>`<div class="lado"><h5>${t}</h5>${e?(otro?Pendientes.distintas(e,otro):['Título','Inicio']).map(p=>`<p><b>${p}:</b> ${esc(String(verParte[p](e)).slice(0,300))}</p>`).join(''):'<p>Borrado</p>'}</div>`;
+    const v=await preguntar(c.error
+      ?`<h4>${esc(titulo)}</h4><p>Este cambio no se pudo subir: ${esc(c.error)}</p>`
+      :`<h4>${esc(titulo)}</h4><p>Este evento se cambió en este equipo y también desde otro. ¿Cuál dejamos?</p><div class="lados">${lado('En este equipo',c.nuevo,nube)}${lado('En la nube',nube,c.nuevo)}</div>`,
+      c.error?[['luego','Más tarde'],['nube','Descartarlo'],['equipo','Probar de nuevo']]:[['luego','Más tarde'],['nube','Dejar la de la nube'],['equipo','Dejar la de este equipo']]);
+    if(v==='luego') break;
+    try{
+      if(v==='nube') await Pendientes.quitar([c.clave]);
+      else await Pendientes.anotar(c,c.error?{error:null}:{base:nube,conflicto:null});
+    }catch(err){toast(err.message,'err');break;}
+  }
+  await verPendientes(); aviso(); actualizar(true);
+}
 function applyRole(){
   document.querySelectorAll('.can-edit').forEach(e=>show(e,canEdit()));
   document.querySelectorAll('.owner-only').forEach(e=>show(e,isOwner()));
@@ -695,8 +847,10 @@ async function loginSubmit(){
   }finally{b.disabled=false;}
 }
 async function logout(){
-  closeMenu(); await sb.auth.signOut(); try{localStorage.removeItem(LS_CACHE);}catch{}
-  user=null;rol=null;events=[];cats=[];notes={};signed={}; if(tl){tl.destroy();tl=null;}
+  closeMenu();
+  if(pend.size&&!await confirmBox(`Hay ${cuantos(pend.size)} sin subir. Quedan guardados en este equipo y suben cuando vuelvas a entrar acá con esta misma cuenta. ¿Cerrar sesión igual?`,'Cerrar sesión')) return;
+  await sb.auth.signOut(); try{localStorage.removeItem(LS_CACHE);}catch{}
+  user=null;rol=null;events=[];cats=[];notes={};signed={};pend=new Map(); if(tl){tl.destroy();tl=null;}
   closePanel(); show('app',false); show('login'); loginMode('login');
 }
 
@@ -704,12 +858,13 @@ async function logout(){
 //  DATOS
 // ════════════════════════════════════════════════════════════════════════════
 function parseArr(v,fb){if(Array.isArray(v))return v.length?v:fb;if(typeof v==='string'&&v.trim().startsWith('[')){try{const a=JSON.parse(v);if(Array.isArray(a)&&a.length)return a;}catch{}}return fb;}
-function normalize(d){
-  const num=v=>(v===''||v==null)?null:Number(v), str=v=>(v===''||v==null)?null:String(v);
-  cats=(d.cats||[]).map(c=>({id:+c.id,nombre:String(c.nombre),color:c.color||'#888780',seccion:c.seccion==='historia'?'historia':'mia'}));
-  events=(d.events||[]).map(e=>({id:+e.id,titulo:String(e.titulo||''),descripcion:str(e.descripcion),anio_inicio:num(e.anio_inicio),mes_dia_inicio:str(e.mes_dia_inicio),anio_fin:num(e.anio_fin),mes_dia_fin:str(e.mes_dia_fin),en_curso:e.en_curso===true||e.en_curso==='true',categoria_id:num(e.categoria_id),
+const num=v=>(v===''||v==null)?null:Number(v), str=v=>(v===''||v==null)?null:String(v);
+const unEvento=e=>({id:+e.id,titulo:String(e.titulo||''),descripcion:str(e.descripcion),anio_inicio:num(e.anio_inicio),mes_dia_inicio:str(e.mes_dia_inicio),anio_fin:num(e.anio_fin),mes_dia_fin:str(e.mes_dia_fin),en_curso:e.en_curso===true||e.en_curso==='true',categoria_id:num(e.categoria_id),
     enlaces:parseArr(e.enlaces,e.link?[{url:e.link,texto:''}]:[]).map(l=>typeof l==='string'?{url:l,texto:''}:{url:String(l.url||''),texto:String(l.texto||'')}).filter(l=>safeUrl(l.url)),
-    imagenes:parseArr(e.imagenes,e.imagen_url?[e.imagen_url]:[]).map(String)})).filter(e=>e.anio_inicio!=null);
+    imagenes:parseArr(e.imagenes,e.imagen_url?[e.imagen_url]:[]).map(String)});
+function normalize(d){
+  cats=(d.cats||[]).map(c=>({id:+c.id,nombre:String(c.nombre),color:c.color||'#888780',seccion:c.seccion==='historia'?'historia':'mia'}));
+  events=(d.events||[]).map(unEvento).filter(e=>e.anio_inicio!=null);
   notes={}; const cm=d.comments||[];
   if(Array.isArray(cm)) cm.forEach(c=>(notes[c.evento_id]||=[]).push({id:+c.id,texto:c.texto,created_at:c.created_at}));
   else Object.keys(cm).forEach(k=>notes[+k]=(cm[k]||[]).map(c=>({id:+c.id,texto:c.texto,created_at:c.created_at})));
@@ -730,7 +885,12 @@ async function signImages(paths){
 }
 function cacheSave(){try{localStorage.setItem(LS_CACHE,JSON.stringify({cats,events,comments:notes,rol,savedAt:Date.now()}));}catch(e){console.warn(e);}}
 function cacheLoad(){try{const d=JSON.parse(localStorage.getItem(LS_CACHE));if(d&&d.events){normalize(d);rol=d.rol||'lector';return true;}}catch{}return false;}
-async function sbDo(p){const {error}=await p;if(error)throw new Error(/row-level|permission/i.test(error.message)?'No tenés permiso para hacer esto':error.message);}
+// red: true quiere decir que no llegó a la nube (sin conexión o servidor caído) y se puede volver a intentar.
+const esRed=(error,status)=>!navigator.onLine||status===0||status>=500||/failed to fetch|networkerror|load failed|network request/i.test(error.message||'');
+async function sbDo(p,ms=20000){
+  const {data,error,status}=await withTimeout(p,ms); if(!error) return data;
+  throw Object.assign(new Error(/row-level|permission/i.test(error.message)?'No tenés permiso para hacer esto':error.message),{red:esRed(error,status),code:error.code});
+}
 const evRow=e=>({id:e.id,titulo:e.titulo,descripcion:e.descripcion,anio_inicio:e.anio_inicio,mes_dia_inicio:e.mes_dia_inicio,anio_fin:e.anio_fin,mes_dia_fin:e.mes_dia_fin,en_curso:!!e.en_curso,categoria_id:e.categoria_id,
   link:e.enlaces[0]?.url||null,imagen_url:e.imagenes[0]||null,enlaces:e.enlaces,imagenes:e.imagenes});
 
@@ -762,7 +922,7 @@ function renderSidebar(){
   const none=events.some(e=>e.categoria_id==null)?[{id:0,nombre:'Sin categoría',color:'#888780',seccion:'mia'}]:[];
   $('sb-cats').innerHTML=sec('Mis categorías',[...cats.filter(c=>c.seccion==='mia'),...none],'mia')+sec('Historia universal',cats.filter(c=>c.seccion==='historia'),'historia');
   const f=filtered().length, nN=Object.values(notes).reduce((a,b)=>a+b.length,0);
-  $('sb-foot').innerHTML=`${f===events.length?`${events.length} eventos`:`${f} de ${events.length} eventos`} · ${nN} nota${nN!==1?'s':''}<br>${offline?'Sin conexión (copia local)':'Guardado en Supabase'}`;
+  $('sb-foot').innerHTML=`${f===events.length?`${events.length} eventos`:`${f} de ${events.length} eventos`} · ${nN} nota${nN!==1?'s':''}<br>${pend.size?`${cuantos(pend.size)} sin subir`:offline?'Sin conexión (copia local)':'Guardado en Supabase'}`;
 }
 function toggleCat(id){hidden.has(id)?hidden.delete(id):hidden.add(id);afterFilter();}
 function soloCat(id){hidden=new Set([...cats.map(c=>c.id),0].filter(x=>x!==id));afterFilter();}
@@ -861,7 +1021,7 @@ function renderLista(){
     h+=`<div class="li ${e.id===panelId?'sel':''}" data-id="${e.id}" onclick="openEvent(${e.id})"><div class="li-bar" style="background:${catColor(e)}"></div>
       <div class="li-when"><b>${esc(eraY(e.anio_inicio))}</b>${dm}${r?`<br>→ ${e.en_curso?'hoy':esc(eraY(e.anio_fin))}`:''}</div>
       <div class="li-body"><div class="li-t">${esc(e.titulo)}</div>
-      <div class="li-m">${c?`<span><span class="dot" style="background:${c.color}"></span> ${esc(c.nombre)}</span>`:''}${r?`<span>${duration(e)}</span>`:''}${e.enlaces.length?`<span><svg class="i"><use href="#i-enlace"/></svg> ${e.enlaces.length}</span>`:''}${nn?`<span><svg class="i"><use href="#i-nota"/></svg> ${nn}</span>`:''}${e.imagenes.length>1?`<span><svg class="i"><use href="#i-foto"/></svg> ${e.imagenes.length}</span>`:''}</div>
+      <div class="li-m">${sinSubir(e)?'<span class="sinsubir">Sin subir</span>':''}${c?`<span><span class="dot" style="background:${c.color}"></span> ${esc(c.nombre)}</span>`:''}${r?`<span>${duration(e)}</span>`:''}${e.enlaces.length?`<span><svg class="i"><use href="#i-enlace"/></svg> ${e.enlaces.length}</span>`:''}${nn?`<span><svg class="i"><use href="#i-nota"/></svg> ${nn}</span>`:''}${e.imagenes.length>1?`<span><svg class="i"><use href="#i-foto"/></svg> ${e.imagenes.length}</span>`:''}</div>
       ${e.descripcion?`<div class="li-x">${esc(e.descripcion)}</div>`:''}</div>${img?`<img class="li-img" src="${esc(img)}" alt="" loading="lazy">`:''}</div>`;
   });
   $('v-lista').innerHTML=h;
@@ -923,6 +1083,7 @@ function renderPanel(){
   const e=events.find(x=>x.id===panelId); if(!e){closePanel();return;}
   const c=getCat(e.categoria_id), r=isRange(e), imgs=e.imagenes.map(imgSrc).filter(Boolean), nn=notes[e.id]||[], ed=canEdit();
   lb=imgs;
+  const borrador=$('note-in')?.dataset.ev==e.id?$('note-in').value:''; // una nota a medio escribir no se pierde al actualizar
   const host=u=>{try{return new URL(u).hostname.replace(/^www\./,'');}catch{return'';}};
   $('panel').innerHTML=`
   <div class="p-head"><div class="strip" style="background:${catColor(e)}"></div>
@@ -930,6 +1091,7 @@ function renderPanel(){
       ${ed?`<button class="ibtn" onclick="editEvent(${e.id})" title="Editar (E)" aria-label="Editar"><svg class="i"><use href="#i-lapiz"/></svg></button>`:''}
       <button class="ibtn" onclick="closePanel()" title="Cerrar (Esc)" aria-label="Cerrar"><svg class="i"><use href="#i-x"/></svg></button></div>
     <div class="p-when">${esc(fmtDate(e.anio_inicio,e.mes_dia_inicio))}${r?` → ${esc(fmtEnd(e))}<br><span class="muted">Duración: ${duration(e)}</span>`:''}</div>
+    ${sinSubir(e)?'<div style="margin-top:9px"><span class="sinsubir">Sin subir: está guardado solo en este equipo</span></div>':''}
     ${c?`<div style="margin-top:9px"><span class="tag" style="background:color-mix(in srgb,${c.color} 16%,transparent);color:${catInk(c.color)}"><span class="dot" style="background:${c.color}"></span>${esc(c.nombre)}</span></div>`:''}
   </div>
   <div class="p-body">
@@ -938,7 +1100,7 @@ function renderPanel(){
     ${e.enlaces.length?`<div class="p-sec"><h4>Enlaces</h4><div class="links">${e.enlaces.map(l=>`<a class="lnk" href="${esc(l.url)}" target="_blank" rel="noopener"><svg class="i"><use href="#i-enlace"/></svg> <span>${esc(l.texto||l.url)}</span><small>${esc(host(l.url))}</small></a>`).join('')}</div></div>`:''}
     <div class="p-sec"><h4>Notas${nn.length?` · ${nn.length}`:''}</h4>
       ${nn.length?nn.map(n=>`<div class="note">${esc(n.texto)}<small>${esc(n.created_at||'')}</small>${ed?`<button class="ibtn sm" title="Borrar nota" aria-label="Borrar nota" onclick="delNote(${e.id},${n.id})"><svg class="i"><use href="#i-x"/></svg></button>`:''}</div>`).join(''):'<div class="muted" style="font-size:13px">Sin notas todavía.</div>'}
-      ${ed?`<div class="note-form" style="margin-top:8px"><textarea class="ft" id="note-in" placeholder="Escribí una nota…" onkeydown="if(event.key==='Enter'&&(event.ctrlKey||event.metaKey))addNote()"></textarea><button class="btn pri" onclick="addNote()">Agregar</button></div><div class="fhint hide-m">Ctrl + Enter para agregar.</div>`:''}
+      ${ed?`<div class="note-form" style="margin-top:8px"><textarea class="ft" id="note-in" data-ev="${e.id}" placeholder="Escribí una nota…" onkeydown="if(event.key==='Enter'&&(event.ctrlKey||event.metaKey))addNote()"></textarea><button class="btn pri" onclick="addNote()">Agregar</button></div><div class="fhint hide-m">Ctrl + Enter para agregar.</div>`:''}
     </div>
   </div>
   <div class="p-foot">
@@ -947,6 +1109,7 @@ function renderPanel(){
     <span style="flex:1"></span>
     ${ed?`<button class="btn danger" onclick="deleteEvent(${e.id})" title="Eliminar" aria-label="Eliminar"><svg class="i"><use href="#i-tacho"/></svg></button><button class="btn pri" onclick="editEvent(${e.id})">Editar</button>`:''}
   </div>`;
+  if(borrador&&$('note-in')) $('note-in').value=borrador;
 }
 function centerFromPanel(id){if(innerWidth<=900)closePanel();focusEvent(id);}
 function copyLink(id){const u=`${DIRECCION}#e=${id}`;(navigator.clipboard?.writeText(u)||Promise.reject()).then(()=>toast('Link copiado')).catch(()=>confirmBox('Copiá este link:','Listo',u));}
@@ -996,7 +1159,7 @@ function editEvent(id,year){
   openPanel(); markSel(); setTimeout(()=>$('f-title').focus(),220);
 }
 function toggleCurso(){const on=$('f-curso').checked;['ey','ee','em','ed'].forEach(k=>{$('f-'+k).disabled=on;});if(on)setDate('e',null,null);}
-function cancelEdit(){if(panelId)openEvent(panelId);else closePanel();}
+function cancelEdit(){if(panelId)openEvent(panelId);else closePanel();intentar();}
 function addLinkRow(l={url:'',texto:''}){const d=document.createElement('div');d.className='ed-link';
   d.innerHTML=`<input class="fi lk-url" type="url" placeholder="https://…" value="${esc(l.url)}"/><input class="fi lk-txt" placeholder="Texto (opcional)" value="${esc(l.texto)}"/><button class="ibtn" title="Quitar" aria-label="Quitar" onclick="this.parentElement.remove()"><svg class="i"><use href="#i-x"/></svg></button>`;$('f-links').appendChild(d);}
 function readLinks(){const out=[];let bad=false;document.querySelectorAll('#f-links .ed-link').forEach(r=>{const url=r.querySelector('.lk-url').value.trim(),texto=r.querySelector('.lk-txt').value.trim();if(!url)return;if(!safeUrl(url))bad=true;else out.push({url,texto});});return bad?null:out;}
@@ -1007,11 +1170,11 @@ async function shrink(file,max=1800){
   const s=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);
   c.getContext('2d').drawImage(img,0,0,c.width,c.height);return new Promise(r=>c.toBlob(r,'image/jpeg',.86));
 }
-async function upload(file,evId){
-  const blob=await shrink(file),path=`eventos/${evId}-${Date.now()}-${Math.random().toString(36).slice(2,7)}.jpg`;
-  const {error}=await sb.storage.from(BUCKET).upload(path,blob,{contentType:'image/jpeg'});if(error)throw new Error('Foto: '+error.message);
-  return path;
+async function subirFoto(ruta,blob){
+  const {error}=await withTimeout(sb.storage.from(BUCKET).upload(ruta,blob,{contentType:'image/jpeg'}),60000);
+  if(error&&!/already exists|duplicate/i.test(error.message)) throw Object.assign(new Error('Foto: '+error.message),{red:esRed(error,error.status)}); // si ya estaba, llegó en un intento anterior
 }
+function borrarFotos(rutas){const l=rutas.filter(p=>!safeUrl(p)); if(l.length) sb.storage.from(BUCKET).remove(l);}
 async function saveEvent(){
   const titulo=$('f-title').value.trim(),s=getDate('s'),curso=$('f-curso').checked,en=curso?{y:null,md:null}:getDate('e'),enlaces=readLinks();
   if(!titulo||s.y==null) return toast('Título y año de inicio son obligatorios','err');
@@ -1019,36 +1182,55 @@ async function saveEvent(){
   if(en.y!=null&&sv(en.y,en.md)<sv(s.y,s.md)) return toast('El fin es anterior al inicio (¿d.C. / a.e.C.?)','err');
   if(!enlaces) return toast('Los enlaces tienen que empezar con http:// o https://','err');
   const b=$('f-save'); b.disabled=true;
-  const id=panelId||nextId(events), prev=events.find(x=>x.id===id);
+  const id=panelId||idNuevo(), prev=events.find(x=>x.id===id);
   const data={id,titulo,descripcion:$('f-desc').value.trim()||null,anio_inicio:s.y,mes_dia_inicio:s.md,anio_fin:en.y,mes_dia_fin:en.md,en_curso:curso,categoria_id:$('f-cat').value?+$('f-cat').value:null,enlaces,imagenes:[]};
+  let cola=offline||!navigator.onLine||hayPend('evento',id), intentado=false; const fotos={};
+  const probar=async f=>{if(!cola)try{return await f();}catch(err){if(!err.red)throw err;cola=true;}}; // si no llega a la nube, queda pendiente
   try{
-    for(let i=0;i<formImgs.length;i++){const im=formImgs[i];if(im.file){b.textContent=`Subiendo foto ${i+1}/${formImgs.length}…`;im.path=await upload(im.file,id);signed[im.path]=im.src;delete im.file;}data.imagenes.push(im.path);}
+    for(let i=0;i<formImgs.length;i++){const im=formImgs[i];
+      if(im.file){im.blob=await shrink(im.file);im.path=`eventos/${id}-${Date.now()}-${Math.random().toString(36).slice(2,7)}.jpg`;signed[im.path]=im.src;delete im.file;}
+      if(im.blob&&!im.subida){fotos[im.path]=im.blob;b.textContent=`${cola?'Guardando':'Subiendo'} foto ${i+1}/${formImgs.length}…`;await probar(async()=>{await subirFoto(im.path,im.blob);im.subida=true;});}
+      data.imagenes.push(im.path);}
     b.textContent='Guardando…';
-    await sbDo(sb.from('eventos').upsert(evRow(data)));
-    const removed=(prev?.imagenes||[]).filter(p=>!data.imagenes.includes(p)&&!safeUrl(p)); if(removed.length) sb.storage.from(BUCKET).remove(removed);
-    if(prev)events=events.map(x=>x.id===id?data:x);else events.push(data);
-    cacheSave(); toast(prev?'Evento actualizado':'Evento creado');
+    await probar(async()=>{intentado=true;await sbDo(sb.from('eventos').upsert(evRow(data)));});
+    const removed=(prev?.imagenes||[]).filter(p=>!data.imagenes.includes(p));
+    if(cola) await dejarPendiente({tipo:'evento',id,base:prev||null,nuevo:data,fotos,quitar:removed,intentado}); else borrarFotos(removed);
+    cambios++; ponerEvento(id,data);
+    cacheSave(); toast(cola?'Guardado en este equipo. Se sube solo cuando haya internet.':prev?'Evento actualizado':'Evento creado');
     renderSidebar(); renderView(); openEvent(id); if(view==='timeline'&&innerWidth>900)focusEvent(id);
+    if(cola){intentar();return;}
     data.imagenes.forEach(p=>{if(signed[p]?.startsWith('blob:'))delete signed[p];});
     signImages(data.imagenes).then(()=>{renderView();if(panelId===id&&panelMode==='view')renderPanel();});
   }catch(err){toast(err.message,'err');b.disabled=false;b.textContent='Guardar';}
 }
+// Hace el cambio en la nube o, si no hay conexión, lo deja pendiente en este equipo
+async function guardarOPendiente(enLaNube,cambio,forzar){
+  let cola=offline||!navigator.onLine||forzar||hayPend(cambio.tipo,cambio.id), intentado=false;
+  if(!cola) try{intentado=true;await enLaNube();}catch(err){if(!err.red)throw err;cola=true;}
+  if(cola) await dejarPendiente({...cambio,intentado});
+  cambios++; return cola;
+}
 async function deleteEvent(id){
   const e=events.find(x=>x.id===id); if(!e||!await confirmBox(`¿Eliminar "${e.titulo}"? No se puede deshacer.`,'Eliminar')) return;
-  try{await sbDo(sb.from('eventos').delete().eq('id',id));
-    const paths=e.imagenes.filter(p=>!safeUrl(p)); if(paths.length) sb.storage.from(BUCKET).remove(paths);
-    events=events.filter(x=>x.id!==id);delete notes[id];cacheSave();closePanel();renderSidebar();renderView();toast('Evento eliminado');
+  try{
+    const cola=await guardarOPendiente(()=>sbDo(sb.from('eventos').delete().eq('id',id)),{tipo:'evento',id,base:e,nuevo:null,quitar:e.imagenes});
+    if(!cola) borrarFotos(e.imagenes);
+    const deNotas=[...pend.values()].filter(c=>c.tipo==='nota'&&c.evento_id===id).map(c=>c.clave); // las notas se borran con su evento
+    if(deNotas.length){await Pendientes.quitar(deNotas);await verPendientes();}
+    ponerEvento(id,null);cacheSave();closePanel();renderSidebar();renderView();aviso();toast(cola?'Borrado en este equipo. En la nube se borra cuando haya internet.':'Evento eliminado');
+    if(cola) intentar();
   }catch(err){toast(err.message,'err');}
 }
 async function addNote(){
   const t=$('note-in').value.trim(); if(!t||!panelId) return;
   const n={id:Date.now(),texto:t,created_at:new Date().toLocaleString('es-AR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})};
-  try{await sbDo(sb.from('comentarios').insert({...n,evento_id:panelId}));(notes[panelId]||=[]).push(n);cacheSave();renderPanel();renderSidebar();if(view!=='timeline')renderView();toast('Nota agregada');}
+  const ev=panelId;
+  try{const cola=await guardarOPendiente(()=>sbDo(sb.from('comentarios').insert({...n,evento_id:ev})),{tipo:'nota',id:n.id,evento_id:ev,base:null,nuevo:n},hayPend('evento',ev));(notes[ev]||=[]).push(n);cacheSave();$('note-in').value='';renderPanel();renderSidebar();if(view!=='timeline')renderView();toast(cola?'Nota guardada en este equipo. Se sube sola cuando haya internet.':'Nota agregada');if(cola)intentar();}
   catch(err){toast(err.message,'err');}
 }
 async function delNote(evId,nid){
   if(!await confirmBox('¿Borrar esta nota?','Borrar')) return;
-  try{await sbDo(sb.from('comentarios').delete().eq('id',nid));notes[evId]=(notes[evId]||[]).filter(n=>n.id!==nid);cacheSave();renderPanel();renderSidebar();toast('Nota borrada');}
+  try{await guardarOPendiente(()=>sbDo(sb.from('comentarios').delete().eq('id',nid)),{tipo:'nota',id:nid,evento_id:evId,base:(notes[evId]||[]).find(n=>n.id===nid)||null,nuevo:null});notes[evId]=(notes[evId]||[]).filter(n=>n.id!==nid);cacheSave();renderPanel();renderSidebar();toast('Nota borrada');}
   catch(err){toast(err.message,'err');}
 }
 
@@ -1056,7 +1238,7 @@ async function delNote(evId,nid){
 //  AJUSTES
 // ════════════════════════════════════════════════════════════════════════════
 function openSettings(t){closeMenu();show('settings');setTab(t||'categorias');}
-function closeSettings(){show('settings',false);}
+function closeSettings(){show('settings',false);intentar();}
 function setTab(t){
   if(t==='accesos'&&!isOwner())t='categorias';
   document.querySelectorAll('#set-tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
@@ -1064,10 +1246,10 @@ function setTab(t){
 }
 const colorSel=(id,v)=>`<select class="fs" id="${id}">${COLORES.map(([c,n])=>`<option value="${c}" ${c.toLowerCase()===String(v).toLowerCase()?'selected':''}>${n}</option>`).join('')}${!v||COLORES.some(x=>x[0].toLowerCase()===String(v).toLowerCase())?'':`<option value="${esc(v)}" selected>Actual</option>`}</select>`;
 function renderCatSettings(){
-  const ed=canEdit(),count=id=>events.filter(e=>e.categoria_id===id).length;
+  const ed=canEditRed(),count=id=>events.filter(e=>e.categoria_id===id).length;
   const row=c=>`<tr><td><span class="dot" style="background:${c.color};margin-right:8px"></span>${esc(c.nombre)}</td><td class="muted">${c.seccion==='historia'?'Historia universal':'Mis categorías'}</td><td class="muted">${count(c.id)}</td>
     <td style="text-align:right;white-space:nowrap">${ed?`<button class="ibtn sm" title="Editar" aria-label="Editar" onclick="catForm(${c.id})"><svg class="i"><use href="#i-lapiz"/></svg></button>${count(c.id)?'':`<button class="ibtn sm" title="Eliminar" aria-label="Eliminar" onclick="delCat(${c.id})"><svg class="i"><use href="#i-tacho"/></svg></button>`}`:''}</td></tr>`;
-  $('set-body').innerHTML=`<p class="lead">Las categorías dan el color de cada evento y se agrupan en el panel izquierdo en <b>Mis categorías</b> e <b>Historia universal</b>. Solo se puede eliminar una categoría vacía.</p>
+  $('set-body').innerHTML=`<p class="lead">Las categorías dan el color de cada evento y se agrupan en el panel izquierdo en <b>Mis categorías</b> e <b>Historia universal</b>. Solo se puede eliminar una categoría vacía.${offline&&canEdit()?' <b>Para cambiarlas hace falta conexión.</b>':''}</p>
     <table><thead><tr><th>Nombre</th><th>Sección</th><th>Eventos</th><th></th></tr></thead><tbody>${cats.map(row).join('')}</tbody></table>
     ${ed?`<div id="cat-form"></div><button class="btn" style="margin-top:12px" onclick="catForm()">＋ Nueva categoría</button>`:''}`;
 }
@@ -1118,7 +1300,7 @@ async function delAccess(email){if(!await confirmBox(`¿Quitar el acceso a ${ema
 function renderDatos(){
   $('set-body').innerHTML=`<div class="cards">
     <div class="card"><h5>Exportar</h5><p>Una copia de todo: eventos, categorías, enlaces y notas. El JSON sirve para volver a importar; el CSV se abre en Excel.</p><div class="acts"><button class="btn" onclick="exportJSON()"><svg class="i"><use href="#i-bajar"/></svg> JSON</button><button class="btn" onclick="exportCSV(true)"><svg class="i"><use href="#i-bajar"/></svg> CSV</button></div></div>
-    ${canEdit()?`<div class="card"><h5>Importar</h5><p>Cargá un JSON exportado desde esta app. Los eventos con el mismo número se actualizan y los nuevos se agregan. No se borra nada.</p><div class="acts"><button class="btn" onclick="$('imp').click()"><svg class="i"><use href="#i-subir"/></svg> Elegir JSON</button><input type="file" id="imp" accept=".json" class="hidden" onchange="importJSON(this)"/></div></div>`:''}
+    ${canEditRed()?`<div class="card"><h5>Importar</h5><p>Cargá un JSON exportado desde esta app. Los eventos con el mismo número se actualizan y los nuevos se agregan. No se borra nada.</p><div class="acts"><button class="btn" onclick="$('imp').click()"><svg class="i"><use href="#i-subir"/></svg> Elegir JSON</button><input type="file" id="imp" accept=".json" class="hidden" onchange="importJSON(this)"/></div></div>`:''}
     ${isOwner()?`<div class="card"><h5>Resguardo en Google Sheets</h5><p>Cada cambio se copia solo a la planilla "Línea de Tiempo DB". Si algo no llegó, esto vuelve a mandar todo.</p><div class="acts"><button class="btn" id="btn-resync" onclick="resync()"><svg class="i"><use href="#i-reenviar"/></svg> Reenviar todo</button></div></div>`:''}
   </div>`;
 }
@@ -1139,7 +1321,7 @@ async function importJSON(input){
   const cr=Object.entries(nm).flatMap(([k,a])=>a.map(n=>({id:n.id,evento_id:+k,texto:n.texto,created_at:n.created_at})));
   if(!await confirmBox(`Se importan ${nc.length} categorías, ${ne.length} eventos y ${cr.length} notas. Los que tengan el mismo número se reemplazan. ¿Seguir?`)) return;
   try{if(nc.length)await sbDo(sb.from('categorias').upsert(nc));if(ne.length)await sbDo(sb.from('eventos').upsert(ne.map(evRow)));if(cr.length)await sbDo(sb.from('comentarios').upsert(cr));
-    await loadData();cacheSave();renderAll();toast('Importación terminada');}catch(err){toast(err.message,'err');}
+    await loadData();await verPendientes(true);cambios++;cacheSave();renderAll();toast('Importación terminada');}catch(err){toast(err.message,'err');}
 }
 async function resync(){
   if(!await confirmBox('Se vuelven a mandar todos los datos a la planilla de Google Sheets. ¿Seguir?'))return;
