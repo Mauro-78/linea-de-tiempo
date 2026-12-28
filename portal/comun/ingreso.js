@@ -88,6 +88,7 @@
     localStorage.removeItem('portal_hospedajes_numeros'); // la copia sin internet de los números de Hospedajes
     window.indexedDB?.deleteDatabase('portal-hospedajes'); // la presentación que se estaba armando en Hospedajes
     window.caches?.delete('cuba-presentaciones'); // las presentaciones de hospedajes vistas en el Mapa de Cuba
+    window.caches?.delete('condicion-sin-subir'); // las diapositivas de Condición de AH que esperaban internet
     window.indexedDB?.deleteDatabase('portal-condicion'); // el ppt sin guardar de Condición de AH
     cerrar();
   }

@@ -42,6 +42,7 @@ const Paquete = (() => {
       mudar(blob) { if (blob.size === fuente.size) fuente = blob; },
       get fuente() { return fuente; },
       nombres: () => [...new Set([...partes.keys(), ...cambios.keys()])].filter(n => cambios.get(n) !== null),
+      crc: n => partes.get(n)?.crc,
       tiene: n => cambios.has(n) ? cambios.get(n) !== null : partes.has(n),
       async blob(n) {
         if (cambios.has(n)) return new Blob([cambios.get(n)]);
