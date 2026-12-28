@@ -41,6 +41,12 @@
   // Los límites también salen de OpenStreetMap, por eso se nombra siempre.
   mapa.attributionControl.addAttribution('© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>');
 
+  const NOMBRES = 'portal_cuba_nombres'; // «no» si en este equipo se apagaron los nombres
+  const nombres = nombresConFlecha(mapa, {
+    tierra: () => [...zonas.values()].flatMap(z => z.capa.getLatLngs()),
+    alTocar: p => { mapa.closePopup(); marcas.get(p.id).openPopup(); elegirPunto(p); }
+  });
+
   const repDe = iso => {
     const p = datos.provincias.find(p => p.iso === iso);
     return datos.representantes.find(r => r.id === p?.representante_id);
@@ -102,6 +108,7 @@
       marcas.set(p.id, m);
       if (visible(p)) capaPuntos.addLayer(m);
     }
+    nombres.mostrar(enHospedajes() ? [] : puntos().filter(p => p.lat !== undefined && visible(p)));
   }
 
   // clave: identifica el botón, para no perder el lugar cuando la lista se vuelve a armar.
@@ -468,6 +475,16 @@
     e.currentTarget.setAttribute('aria-pressed', e.currentTarget.getAttribute('aria-pressed') !== 'true');
     pintar();
   };
+  function verNombres(si) {
+    $('v-nombres').setAttribute('aria-pressed', si);
+    nombres.prender(si);
+  }
+  $('v-nombres').onclick = () => {
+    const si = $('v-nombres').getAttribute('aria-pressed') !== 'true';
+    try { localStorage.setItem(NOMBRES, si ? 'sí' : 'no'); } catch (e) {}
+    verNombres(si);
+  };
+  try { if (localStorage.getItem(NOMBRES) === 'no') verNombres(false); } catch (e) {}
   $('v-calles').onclick = e => {
     const si = !mapa.hasLayer(calles);
     e.currentTarget.setAttribute('aria-pressed', si);
