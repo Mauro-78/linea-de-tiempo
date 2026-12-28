@@ -112,9 +112,36 @@
     return caja;
   }
 
+  // Todos los nombres con los que se conoce un punto: el del mapa, los de otros_nombres (separados por
+  // renglón) y los de su ficha: lugar, finca, reparto, dirección, edificios y congregaciones.
+  // Las notas quedan afuera, porque traen nombres de personas.
+  function nombresDe(p) {
+    const lineas = (p.detalle || '').split('\n'), fin = lineas.findIndex(l => l.startsWith('Uso principal:'));
+    const lugar = fin < 0 ? (p.tipo === AH ? [] : lineas) : lineas.slice(0, fin);
+    const demas = lineas.slice(Math.max(fin, 0)).filter(l => /^(Edificio|Auditorio): /.test(l));
+    const congregaciones = lineas.filter(l => /^\P{Ll}+ - .+ \([A-Z]+\)$/u.test(l)).map(l => 'Congregación ' + l.replace(/ \([A-Z]+\)$/, ''));
+    return [p.nombre, ...(p.otros_nombres || '').split('\n'), ...[...lugar, ...demas].map(l => l.replace(/^(Lugar|Edificio|Auditorio): /, '')), ...congregaciones].filter(Boolean);
+  }
+
+  const palabras = t => llano(t).split(/[^a-z0-9]+/).filter(Boolean);
+
+  // Busca todas las palabras, en cualquier orden y aunque estén en nombres distintos del mismo punto.
+  // Vale el comienzo de cada palabra; los números, en cualquier parte, para encontrar un código sin «CUB».
+  // Devuelve por dónde lo encontró si no fue por el nombre del mapa, y null si no coincide.
+  function coincide(p, buscadas) {
+    const nombres = nombresDe(p), tiene = (t, b) => palabras(t).some(w => /^\d+$/.test(b) ? w.includes(b) : w.startsWith(b));
+    if (!buscadas.every(b => tiene(nombres.join(' '), b))) return null;
+    if (buscadas.every(b => tiene(p.nombre, b))) return { por: '' };
+    return { por: nombres.slice(1).find(n => buscadas.every(b => tiene(n, b))) || nombres.slice(1).find(n => buscadas.some(b => !tiene(p.nombre, b) && tiene(n, b))) };
+  }
+
+  // Los otros nombres que agregan algo a lo que ya dice el del mapa.
+  const otrosNombres = p => (p.otros_nombres || '').split('\n').filter(n => palabras(n).some(b => !palabras(p.nombre).includes(b)));
+
   const ficha = p => crear('div', { className: 'ficha' },
     ...(p.tipo === AH && capa === 'lca' && estadoDe(p) ? [evaluacion(p)] : []),
-    ...(p.detalle || 'No tiene más datos.').split('\n').filter(Boolean).map(l => {
+    ...otrosNombres(p).map(n => crear('p', { className: 'dato' }, crear('b', { textContent: 'También figura como: ' }), n)),
+    ...(p.detalle || (otrosNombres(p).length ? '' : 'No tiene más datos.')).split('\n').filter(Boolean).map(l => {
       const [, rotulo, valor] = l.match(/^([^:]{3,40}): (.+)$/) || [];
       return crear('p', { className: 'dato' }, ...(rotulo ? [crear('b', { textContent: rotulo + ': ' }), valor] : [l]));
     }));
@@ -148,15 +175,17 @@
 
   // Arma la lista. Lo que se acaba de tocar queda en el mismo lugar de la pantalla.
   function mostrar() {
-    const texto = llano($('buscar').value.trim());
+    const buscadas = palabras($('buscar').value);
     const d = $('detalle'), tocado = d.contains(document.activeElement) ? document.activeElement : null;
     const clave = tocado?.dataset.clave, antes = tocado?.getBoundingClientRect().top;
-    if (texto) {
-      const isos = [...zonas.keys()].filter(iso => llano(zonas.get(iso).nombre).includes(texto));
-      const ps = datos.puntos.filter(p => llano(p.nombre).includes(texto));
+    $('panel').classList.toggle('buscando', !!buscadas.length);
+    if (buscadas.length) {
+      const isos = [...zonas.keys()].filter(iso => buscadas.every(b => llano(zonas.get(iso).nombre).includes(b)));
+      const ps = datos.puntos.map(p => ({ p, ...coincide(p, buscadas) })).filter(r => r.por !== undefined)
+        .sort((a, b) => (b.p.tipo === AH) - (a.p.tipo === AH) || !!a.por - !!b.por); // primero los AH, y los que coinciden por su nombre
       d.replaceChildren(crear('p', { textContent: isos.length + ps.length ? plural(isos.length + ps.length, 'resultado', 'resultados') : 'No hay nada con ese nombre.' }),
         crear('ul', {}, ...isos.map(iso => item('provincia/' + iso, muestra(repDe(iso)), zonas.get(iso).nombre, cuenta([iso]), () => elegir({ iso }, true))),
-          ...ps.map(p => item('punto/' + p.id, marca(p), p.nombre, queEs(p), () => irAPunto(p)))));
+          ...ps.map(({ p, por }) => item('punto/' + p.id, marca(p), p.nombre, (por ? `«${por}» · ` : '') + queEs(p), () => irAPunto(p)))));
       return;
     }
     const grupos = [...datos.representantes, ...(libres().length ? [SIN_REP] : [])];
