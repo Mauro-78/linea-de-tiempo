@@ -86,8 +86,14 @@ async function leerBorrador() {
   } catch (e) { console.warn('No se pudo leer el borrador', e); }
 }
 function agendarBorrador() { clearTimeout(relojBorrador); relojBorrador = setTimeout(guardarBorrador, 800); }
-function markDirty() { state.dirty = true; agendarBorrador(); }
-document.addEventListener('visibilitychange', () => { if (document.hidden && relojBorrador) guardarBorrador(); });
+let relojFicha = null;
+function markDirty() {
+  state.dirty = true; agendarBorrador();
+  clearTimeout(relojFicha); relojFicha = setTimeout(anotarActual, 1500);
+}
+// Lo que se cambia en la vivienda pasa también al Mapa de Cuba.
+function anotarActual() { clearTimeout(relojFicha); relojFicha = null; const v = cur(); if (v) Fichas.anotar(v); }
+document.addEventListener('visibilitychange', () => { if (document.hidden && relojBorrador) guardarBorrador(); if (document.hidden && relojFicha) anotarActual(); });
 
 // ---------- prolijidad de los textos ----------
 const SMALL = new Set(['de', 'del', 'la', 'las', 'el', 'los', 'y', 'e', 'en', 'a', 'con', 'por', 'o']);
@@ -254,6 +260,10 @@ function addViviendas(list) {
     } else { state.viviendas.push(nv); state.sel = state.viviendas.length - 1; added++; }
   }
   markDirty(); renderAll();
+  const cargadas = list.map(nv => state.viviendas.find(v => v.whq.toLowerCase() === nv.whq.toLowerCase()));
+  cargadas.forEach(v => Fichas.anotar(v));
+  const sinLugar = cargadas.filter(v => !Hospedaje.coordenadas(v.coordenadas) || !Hospedaje.provincias.some(p => Hospedaje.llano(p) === Hospedaje.llano(v.provincia)));
+  if (sinLugar.length) informar('Revisá la ubicación', `${sinLugar.map(v => v.whq).join(', ')}: ${sinLugar.length > 1 ? 'no se pueden' : 'no se puede'} ubicar bien en el Mapa de Cuba. La provincia tiene que estar bien escrita, y las coordenadas ser como estas: 21.5218, -77.7812. Corregilo en «Datos de la vivienda».`);
   const other = list.filter(v => state.provincia && v.provincia && v.provincia.toLowerCase() !== state.provincia.toLowerCase());
   let msg = `${added} vivienda(s) agregada(s)` + (updated ? `, ${updated} actualizada(s) (mismo WHQ)` : '');
   if (other.length) msg += `. Atención: ${other.map(v => v.whq).join(', ')} figura en otra provincia (${other[0].provincia}).`;
@@ -542,6 +552,7 @@ function pedirNumero(v, suyo, motivo) {
 }
 // Sin internet, dos equipos pueden dar el mismo número. Al conectarse, el segundo recibe otro.
 Numeros.alChocar = (f, otro, nuevo) => {
+  Fichas.renumerar(f.numero, nuevo);
   const v = state.viviendas.find(x => Numeros.normal(x.whq) === f.numero && Numeros.mismaCasa(x, f));
   if (v && nuevo) { v.whq = nuevo; markDirty(); renderAll(); }
   informar('Un número estaba repetido', `${f.numero} ya se había usado para ${casa(otro)}. ` + (nuevo
@@ -556,8 +567,8 @@ function pintarNumeros() {
     const b = Portal.crear('button', { type: 'button', textContent: '✕', title: 'Quitar este número' });
     b.setAttribute('aria-label', 'Quitar ' + f.numero);
     b.onclick = async () => {
-      if (!await preguntar('¿Quitar ' + f.numero + '?', `Era de ${casa(f)}. Quitalo solo si se anotó por error: podría volver a usarse para otra vivienda.`, 'Quitar')) return;
-      try { await Numeros.quitar(f.numero); } catch (e) { toast('No se pudo quitar. Hace falta internet.'); }
+      if (!await preguntar('¿Quitar ' + f.numero + '?', `Era de ${casa(f)}. Quitalo solo si se anotó por error: podría volver a usarse para otra vivienda. También se saca del Mapa de Cuba.`, 'Quitar')) return;
+      try { await Numeros.quitar(f.numero); await Fichas.quitar(f.numero); } catch (e) { toast('No se pudo quitar. Hace falta internet.'); }
       pintarNumeros();
     };
     return Portal.crear('li', {}, Portal.crear('div', {}, Portal.crear('b', { textContent: f.numero }), Portal.crear('span', { textContent: casa(f) + (faltan.has(f.numero) ? ' (falta subirlo)' : '') })), b);
@@ -587,9 +598,25 @@ async function onOpenPptx(file) {
     state.sel = state.viviendas.length ? 0 : -1; state.dirty = false;
     const repetidos = state.viviendas.map(v => [v, Numeros.anotar(v)]).filter(([, otro]) => otro);
     if (repetidos.length) informar('Hay números repetidos', repetidos.map(([v, otro]) => `${v.whq} de ${casa(v)} ya es de ${casa(otro)}.`).join(' ') + ' Cambiá el WHQ en «Datos de la vivienda».');
+    state.viviendas.forEach(v => Fichas.anotar(v, true));
+    presentarLasQueFaltan([...state.viviendas]);
     agendarBorrador(); renderAll(); toast(`Abierto: ${state.viviendas.length} vivienda(s) de ${state.provincia}.`);
   } catch (e) { toast(e.message, 7000); }
   finally { busy(false); }
+}
+// Las dos diapositivas de cada vivienda quedan como imágenes livianas, para verlas desde el Mapa de Cuba.
+async function presentar(viviendas) {
+  await iconos;
+  const imagenes = v => Promise.all([layoutSlide1(v), layoutSlide2(v)].map(dibujarDiapositiva));
+  for (const v of viviendas) await Fichas.presentar(v, () => imagenes(v));
+}
+const avisarPresentacion = e => { console.warn('Presentación para el mapa', e); toast('El PPT está bien, pero no se pudo guardar la presentación para el Mapa de Cuba. Probá descargarlo de nuevo.', 7000); };
+async function presentarLasQueFaltan(viviendas) {
+  try {
+    if (!await Fichas.actualizar()) return;
+    const hay = await Fichas.conPresentacion();
+    if (hay) await presentar(viviendas.filter(v => !hay.has(Numeros.normal(v.whq))));
+  } catch (e) { avisarPresentacion(e); }
 }
 async function onNew() {
   if (state.dirty && !await preguntar('¿Empezar de nuevo?', 'Hay cambios que no descargaste en un PPT. Si seguís, se pierden.', 'Empezar de nuevo')) return;
@@ -606,6 +633,8 @@ async function onDownload() {
   busy(true, 'Armando el PPT…');
   try {
     const blob = await buildPptx(state, await plantilla);
+    const viviendas = [...state.viviendas]; // por si se toca la lista mientras se dibujan
+    const alMapa = () => { viviendas.forEach(v => Fichas.anotar(v)); presentar(viviendas).catch(avisarPresentacion); };
     const fname = `Hospedajes - ${(state.provincia || 'Provincia').replace(/[\\/:*?"<>|]/g, '')}.pptx`;
     if (window.showSaveFilePicker) {
       // Chrome y Edge dejan elegir la carpeta y el nombre
@@ -613,13 +642,13 @@ async function onDownload() {
         busy(false);
         const h = await showSaveFilePicker({ suggestedName: fname, types: [{ description: 'Presentación de PowerPoint', accept: { 'application/vnd.openxmlformats-officedocument.presentationml.presentation': ['.pptx'] } }] });
         const w = await h.createWritable(); await w.write(blob); await w.close();
-        state.dirty = false; guardarBorrador(); toast('PPT guardado: ' + h.name, 5000); return;
+        alMapa(); state.dirty = false; guardarBorrador(); toast('PPT guardado: ' + h.name, 5000); return;
       } catch (e) { if (e.name === 'AbortError') return; console.warn(e); }
     }
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
     a.download = fname;
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-    state.dirty = false; guardarBorrador(); toast('PPT descargado. Guardalo en la carpeta de la provincia para poder volver a abrirlo y editarlo.', 6000);
+    alMapa(); state.dirty = false; guardarBorrador(); toast('PPT descargado. Guardalo en la carpeta de la provincia para poder volver a abrirlo y editarlo.', 6000);
   } catch (e) { console.error(e); toast('Error al armar el PPT: ' + e.message, 8000); }
   finally { busy(false); }
 }
@@ -639,14 +668,14 @@ $('#prov').oninput = e => { state.provincia = e.target.value; markDirty(); };
 $('#which').onclick = e => { const b = e.target.closest('button'); if (!b) return; $('#which').close(); if (b.dataset.s) pickFor(b.dataset.s); };
 $('#busy').oncancel = e => e.preventDefault();
 
+// Los dibujitos de la vista previa son los mismos que van en el PPT.
+const iconos = (async () => {
+  const zip = await JSZip.loadAsync(await plantilla);
+  for (const k in ICON_FILES) ICONS[k] = 'data:image/png;base64,' + await zip.file('ppt/media/' + ICON_FILES[k]).async('base64');
+})();
 (async () => {
   await leerBorrador();
   renderAll();
-  Numeros.actualizar();
-  try {
-    // Los dibujitos de la vista previa son los mismos que van en el PPT.
-    const zip = await JSZip.loadAsync(await plantilla);
-    for (const k in ICON_FILES) ICONS[k] = 'data:image/png;base64,' + await zip.file('ppt/media/' + ICON_FILES[k]).async('base64');
-    renderPreview();
-  } catch (e) { toast(e.message, 9000); }
+  Fichas.actualizar();
+  try { await iconos; renderPreview(); } catch (e) { toast(e.message, 9000); }
 })();

@@ -47,7 +47,7 @@
     "id": "cuba",
     "seccion": "Cuba",
     "nombre": "Mapa de Cuba",
-    "descripcion": "Las provincias con su representante, los Salones de Asambleas y los demás puntos.",
+    "descripcion": "Las provincias con su representante, los Salones de Asambleas, los hospedajes y los demás puntos.",
     "icono": "iconos/cuba.svg",
     "carpeta": "apps/cuba/",
     "sinConexion": "parcial",

@@ -9,18 +9,21 @@
   // para no perderlos; no tienen datos personales y suben cuando el dueño vuelve a entrar.
   const CAMBIOS = 'portal_cuba_cambios';
   const AH = 'ah';
-  const TIPOS = { ah: 'Salón de Asambleas', rep: 'Representante' };
+  const TIPOS = { ah: 'Salón de Asambleas', rep: 'Representante', hospedaje: 'Hospedaje' };
   const llano = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const plural = (n, uno, varios) => n + ' ' + (n === 1 ? uno : varios);
 
   const PESTANA = 'portal_cuba_pestana'; // la última que se usó en este equipo
 
-  // Cada pestaña muestra los mismos puntos con sus propios colores (tabla cuba_estados, columna «capa»).
-  // En «general» todos los salones van del mismo color.
+  // «general» y «lca» muestran los mismos puntos con sus propios colores (tabla cuba_estados, columna «capa»).
+  // En «general» todos los salones van del mismo color. «hospedajes» tiene sus propios puntos.
   let capa = 'lca';
-  try { capa = localStorage.getItem(PESTANA) === 'general' ? 'general' : 'lca'; } catch (e) {}
-  const VACIO = { representantes: [], provincias: [], puntos: [], estados: [] };
+  try { const p = localStorage.getItem(PESTANA); if (['general', 'hospedajes'].includes(p)) capa = p; } catch (e) {}
+  const VACIO = { representantes: [], provincias: [], puntos: [], estados: [], hospedajes: [] };
   let datos = VACIO;
+  let viviendas = []; // los hospedajes, con la misma forma que los demás puntos
+  const enHospedajes = () => capa === 'hospedajes';
+  const puntos = () => enHospedajes() ? viviendas : datos.puntos;
   const estadoDe = (p, c = capa) => datos.estados.find(e => e.capa === c && e.punto_id === p.id);
   const colorDe = (p, c = capa) => estadoDe(p, c)?.color;
   let elegido = null; // lo que se resalta en el mapa: { iso }, { rep } o { punto }
@@ -50,13 +53,26 @@
     const i = datos.representantes.indexOf(rep);
     return getComputedStyle(document.documentElement).getPropertyValue('--r' + (i < 0 ? 0 : i % 5 + 1)).trim();
   };
-  const puntosDe = iso => datos.puntos.filter(p => p.iso === iso);
-  const filtroDe = p => p.tipo !== AH ? 'v-otros' : capa === 'general' ? 'v-ah' : colorDe(p) === 'rojo' ? 'v-rojos' : 'v-verdes';
+  const puntosDe = iso => puntos().filter(p => p.iso === iso);
+  const filtroDe = p => p.tipo === 'hospedaje' ? 'v-hospedajes' : p.tipo !== AH ? 'v-otros' : capa === 'general' ? 'v-ah' : colorDe(p) === 'rojo' ? 'v-rojos' : 'v-verdes';
   const visible = p => $(filtroDe(p)).getAttribute('aria-pressed') === 'true';
-  const claseMarca = p => 'marca' + (p.tipo === AH ? ' ah' : '') + (colorDe(p) ? ' ' + colorDe(p) : '');
+  const claseMarca = p => 'marca' + (p.tipo === AH ? ' ah' : p.tipo === 'hospedaje' ? ' casa' : '') + (colorDe(p) ? ' ' + colorDe(p) : '');
   // Verde: ya enviaron la evaluación del AH. Rojo: falta.
   const EVALUACION = { verde: 'Evaluación enviada', rojo: 'Falta la evaluación' };
-  const queEs = p => [TIPOS[p.tipo], p.tipo === AH && EVALUACION[colorDe(p)], zonas.get(p.iso)?.nombre].filter(Boolean).join(' · ');
+  const queEs = p => [TIPOS[p.tipo], p.tipo === AH && EVALUACION[colorDe(p)], p.ocupacion, zonas.get(p.iso)?.nombre].filter(Boolean).join(' · ');
+
+  // Pasa un hospedaje de la tabla hospedajes_fichas (la llena la app Hospedajes) a la forma de los demás puntos.
+  function aPunto({ numero, datos: d, presentacion }) {
+    const [lat, lng] = Hospedaje.coordenadas(d.coordenadas) || [];
+    const iso = [...zonas].find(([, z]) => llano(z.nombre) === llano((d.provincia || '').trim()))?.[0];
+    const renglones = [['Estado', d.estadoOcup], ['Ocupantes', d.ocupantes], ['Asignación', d.asignacion], ['Capacitadores', d.capacitadores], ['Circuito', d.circuito],
+      ['Congregación', d.congregacion], ['Provincia y zona', [d.provincia, d.zona].filter(Boolean).join(' · ')], ['Dirección', d.direccion], ['Coordenadas', d.coordenadas],
+      ['Superficie', d.m2], ['Ambientes', d.ambientes], ['Estado general', d.estadoGeneral && d.estadoGeneral + ' de 4'], ['Distribución', d.distribucion],
+      ['Observaciones', d.observaciones], ['Equipos y muebles', (d.equipos || '').split('\n').filter(Boolean).join(', ')]];
+    return { id: 'hospedaje/' + numero, numero, tipo: 'hospedaje', nombre: [numero, d.circuito].filter(Boolean).join(' · '), lat, lng, iso, presentacion,
+      zona: d.zona, ocupacion: d.estadoOcup, nombres: [d.zona, d.direccion, d.congregacion].filter(Boolean),
+      detalle: renglones.filter(([, v]) => v).map(([r, v]) => r + ': ' + String(v).replace(/\s+/g, ' ')).join('\n') };
+  }
 
   // Con las zonas apagadas queda solo el borde de las provincias, que se siguen pudiendo tocar.
   function pintar() {
@@ -76,7 +92,8 @@
   function dibujarPuntos() {
     capaPuntos.clearLayers();
     marcas.clear();
-    for (const p of datos.puntos) {
+    for (const p of puntos()) {
+      if (p.lat === undefined) continue; // un hospedaje con las coordenadas mal escritas
       const ah = p.tipo === AH;
       const m = L.marker([p.lat, p.lng], { title: p.nombre, alt: p.nombre, zIndexOffset: ah ? 1000 : 0, icon: icono(p) });
       m.bindPopup(() => crear('div', {}, crear('b', { textContent: p.nombre }),
@@ -99,7 +116,12 @@
   const muestra = rep => { const c = crear('i', { className: 'color' }); c.style.background = color(rep); return c; };
   const marca = p => crear('i', { className: claseMarca(p) });
   const cuenta = isos => {
-    const ps = datos.puntos.filter(p => isos.includes(p.iso));
+    const ps = puntos().filter(p => isos.includes(p.iso));
+    if (enHospedajes()) {
+      const rep = repDe(isos[0]), hay = viviendas.some(p => p.iso && repDe(p.iso) === rep); // si ese representante ya pasó datos
+      const libres = ps.filter(p => /desocup/i.test(p.ocupacion)).length;
+      return ps.length ? plural(ps.length, 'hospedaje', 'hospedajes') + (libres ? ` (${plural(libres, 'desocupado', 'desocupados')})` : '') : hay ? 'Sin hospedajes' : 'Todavía sin datos';
+    }
     const ah = ps.filter(p => p.tipo === AH).length;
     const rojos = ps.filter(p => p.tipo === AH && colorDe(p) === 'rojo').length;
     return `${ah} AH${ah && capa === 'lca' ? ` (${plural(ah - rojos, 'enviada', 'enviadas')}, ${plural(rojos, 'falta', 'faltan')})` : ''} · ${plural(ps.length - ah, 'otro punto', 'otros puntos')}`;
@@ -119,6 +141,7 @@
   // renglón) y los de su ficha: lugar, finca, reparto, dirección, edificios y congregaciones.
   // Las notas quedan afuera, porque traen nombres de personas.
   function nombresDe(p) {
+    if (p.nombres) return [p.nombre, ...p.nombres];
     const lineas = (p.detalle || '').split('\n'), fin = lineas.findIndex(l => l.startsWith('Uso principal:'));
     const lugar = fin < 0 ? (p.tipo === AH ? [] : lineas) : lineas.slice(0, fin);
     const demas = lineas.slice(Math.max(fin, 0)).filter(l => /^(Edificio|Auditorio): /.test(l));
@@ -141,7 +164,54 @@
   // Los otros nombres que agregan algo a lo que ya dice el del mapa.
   const otrosNombres = p => (p.otros_nombres || '').split('\n').filter(n => palabras(n).some(b => !palabras(p.nombre).includes(b)));
 
+  // El botón que abre las diapositivas de un hospedaje.
+  function presentacion(p) {
+    if (!p.presentacion) return crear('p', { textContent: 'Todavía no tiene presentación. Se guarda al descargar o abrir su PPT en Hospedajes.' });
+    const b = crear('button', { type: 'button', className: 'p-btn', textContent: 'Ver la presentación', onclick: () => verPresentacion(p) });
+    b.dataset.clave = 'presentacion/' + p.id;
+    return crear('div', { className: 'evaluacion' }, b);
+  }
+
+  // Las que ya se vieron quedan en el equipo, para verlas sin internet. Se borran al cerrar sesión, en comun/ingreso.js.
+  async function imagenDe(ruta, version) {
+    const base = new URL('presentacion/' + ruta, location.href).href, clave = base + '?' + encodeURIComponent(version);
+    const guardadas = await window.caches?.open('cuba-presentaciones').catch(() => null);
+    const vista = await guardadas?.match(clave);
+    if (vista) return vista.blob();
+    const { data, error } = await sb.storage.from('hospedajes').download(ruta);
+    if (error) throw error;
+    try {
+      await guardadas?.delete(base, { ignoreSearch: true });
+      await guardadas?.put(clave, new Response(data, { headers: { 'content-type': data.type } }));
+    } catch (e) { console.warn('No quedó guardada para ver sin internet', e); }
+    return data;
+  }
+  let abierta = 0; // para no mezclar imágenes si se cierra una y se abre otra enseguida
+  async function verPresentacion(p) {
+    const d = $('presentacion'), lugar = $('diapositivas'), esta = ++abierta;
+    $('presentacion-titulo').textContent = p.nombre;
+    lugar.replaceChildren(crear('p', { textContent: 'Abriendo…' }));
+    d.showModal();
+    try {
+      const blobs = await Promise.all(Hospedaje.rutas(p.numero).map(r => imagenDe(r, p.presentacion)));
+      if (esta !== abierta || !d.open) return;
+      lugar.replaceChildren(...blobs.map((b, i) => {
+        const img = crear('img', { src: URL.createObjectURL(b), alt: `Diapositiva ${i + 1} de ${p.nombre}` });
+        const boton = crear('button', { type: 'button', title: 'Tocá para agrandar o achicar', onclick: () => boton.classList.toggle('grande') }, img);
+        return crear('div', {}, boton);
+      }));
+      lugar.scrollTop = 0;
+    } catch (e) {
+      console.warn('Presentación', e);
+      if (esta === abierta) lugar.replaceChildren(crear('p', { textContent: navigator.onLine ? 'No se pudo abrir la presentación. Probá de nuevo en un momento.' : 'Esta presentación todavía no se vio en este equipo. Conectate a internet para abrirla.' }));
+    }
+  }
+  $('presentacion').onclose = () => { for (const i of $('diapositivas').querySelectorAll('img')) URL.revokeObjectURL(i.src); $('diapositivas').replaceChildren(); };
+  $('presentacion-cerrar').onclick = () => $('presentacion').close();
+
   const ficha = p => crear('div', { className: 'ficha' },
+    ...(p.tipo === 'hospedaje' ? [presentacion(p)] : []),
+    ...(p.lat === undefined ? [crear('p', { textContent: 'No se puede marcar en el mapa: revisá sus coordenadas en Hospedajes.' })] : []),
     ...(p.tipo === AH && capa === 'lca' && estadoDe(p) ? [evaluacion(p)] : []),
     ...otrosNombres(p).map(n => crear('p', { className: 'dato' }, crear('b', { textContent: 'También figura como: ' }), n)),
     ...(p.detalle || (otrosNombres(p).length ? '' : 'No tiene más datos.')).split('\n').filter(Boolean).map(l => {
@@ -149,24 +219,25 @@
       return crear('p', { className: 'dato' }, ...(rotulo ? [crear('b', { textContent: rotulo + ': ' }), valor] : [l]));
     }));
 
-  const itemPunto = p => item('punto/' + p.id, marca(p), p.nombre, (p.tipo === AH && EVALUACION[colorDe(p)]) || TIPOS[p.tipo],
+  const itemPunto = p => item('punto/' + p.id, marca(p), p.nombre, p.tipo === 'hospedaje' ? [p.zona, p.ocupacion].filter(Boolean).join(' · ') : (p.tipo === AH && EVALUACION[colorDe(p)]) || TIPOS[p.tipo],
     () => tocarPunto(p), abierto.punto === p.id ? ficha(p) : null);
 
   function itemProvincia(iso) {
-    const ps = puntosDe(iso), ah = ps.filter(p => p.tipo === AH), otros = ps.filter(p => p.tipo !== AH);
+    const ps = puntosDe(iso), otros = ps.filter(p => p.tipo !== AH && p.tipo !== 'hospedaje'), ah = ps.filter(p => !otros.includes(p));
     return item('provincia/' + iso, muestra(repDe(iso)), zonas.get(iso).nombre, cuenta([iso]), () => tocarProvincia(iso),
       abierto.isos.has(iso) ? crear('ul', {}, ...ah.map(itemPunto),
         ...(otros.length ? [crear('li', { className: 'rotulo', textContent: 'Otros puntos' }), ...otros.map(itemPunto)] : []),
-        ...(ps.length ? [] : [crear('li', { className: 'rotulo', textContent: 'No tiene puntos.' })])) : null);
+        ...(ps.length ? [] : [crear('li', { className: 'rotulo', textContent: enHospedajes() ? cuenta([iso]) + '.' : 'No tiene puntos.' })])) : null);
   }
 
   function itemRepresentante(rep) {
     const isos = isosDe(rep), si = abierto.rep === rep.id;
     let contenido = null;
     if (si) {
-      const todas = isos.every(iso => abierto.isos.has(iso));
+      const todas = isos.every(iso => abierto.isos.has(iso)), suyos = puntos().filter(p => (p.tipo === AH || p.tipo === 'hospedaje') && isos.includes(p.iso)).length;
       const boton = crear('button', { type: 'button', className: 'volver', onclick: () => tocarTodos(rep, !todas),
-        textContent: todas ? 'Cerrar sus provincias' : `Ver todos sus AH (${datos.puntos.filter(p => p.tipo === AH && isos.includes(p.iso)).length})` });
+        textContent: todas ? 'Cerrar sus provincias' : `Ver todos sus ${enHospedajes() ? 'hospedajes' : 'AH'} (${suyos})` });
+      boton.hidden = !suyos && !todas;
       boton.dataset.clave = 'todos/' + rep.id;
       contenido = crear('ul', {}, crear('li', { className: 'todos' }, boton, crear('p', { textContent: cuenta(isos) })), ...isos.map(itemProvincia));
     }
@@ -184,7 +255,7 @@
     $('panel').classList.toggle('buscando', !!buscadas.length);
     if (buscadas.length) {
       const isos = [...zonas.keys()].filter(iso => buscadas.every(b => llano(zonas.get(iso).nombre).includes(b)));
-      const ps = datos.puntos.map(p => ({ p, ...coincide(p, buscadas) })).filter(r => r.por !== undefined)
+      const ps = puntos().map(p => ({ p, ...coincide(p, buscadas) })).filter(r => r.por !== undefined)
         .sort((a, b) => (b.p.tipo === AH) - (a.p.tipo === AH) || !!a.por - !!b.por); // primero los AH, y los que coinciden por su nombre
       d.replaceChildren(crear('p', { textContent: isos.length + ps.length ? plural(isos.length + ps.length, 'resultado', 'resultados') : 'No hay nada con ese nombre.' }),
         crear('ul', {}, ...isos.map(iso => item('provincia/' + iso, muestra(repDe(iso)), zonas.get(iso).nombre, cuenta([iso]), () => elegir({ iso }, true))),
@@ -192,10 +263,12 @@
       return;
     }
     const grupos = [...datos.representantes, ...(libres().length ? [SIN_REP] : [])];
+    const sueltos = puntos().filter(p => !p.iso);
     const inicio = crear('button', { type: 'button', className: 'volver', textContent: 'Ver toda Cuba', onclick: () => elegir(null) });
     inicio.hidden = !elegido && abierto.rep === undefined;
     d.replaceChildren(crear('div', { className: 'titulo' }, crear('h2', { textContent: 'Representantes' }), inicio),
-      crear('ul', { className: 'arbol' }, ...grupos.map(itemRepresentante)));
+      crear('ul', { className: 'arbol' }, ...grupos.map(itemRepresentante),
+        ...(sueltos.length ? [crear('li', { className: 'rotulo', textContent: 'Sin provincia: revisala en Hospedajes' }), ...sueltos.map(itemPunto)] : [])));
     const ahora = clave && botonDe(clave);
     if (ahora) {
       $('panel').scrollTop += ahora.getBoundingClientRect().top - antes;
@@ -249,7 +322,7 @@
   function tocarPunto(p) {
     if (abierto.punto !== p.id) return irAPunto(p, false);
     abierto.punto = null;
-    elegido = { iso: p.iso };
+    elegido = p.iso ? { iso: p.iso } : null;
     mapa.closePopup();
     pintar();
     mostrar();
@@ -267,8 +340,11 @@
   function irAPunto(p, desdeAfuera = true) {
     const boton = $(filtroDe(p));
     if (!visible(p)) { boton.setAttribute('aria-pressed', 'true'); dibujarPuntos(); }
-    mapa.setView([p.lat, p.lng], Math.max(mapa.getZoom(), 10));
-    marcas.get(p.id).openPopup();
+    mapa.closePopup();
+    if (p.lat !== undefined) {
+      mapa.setView([p.lat, p.lng], Math.max(mapa.getZoom(), 10));
+      marcas.get(p.id).openPopup();
+    } else if (p.iso) encuadrar([p.iso]);
     elegirPunto(p, desdeAfuera);
   }
 
@@ -332,9 +408,10 @@
 
   function usar(nuevos) {
     datos = nuevos;
+    viviendas = datos.hospedajes.map(aPunto).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { numeric: true }));
     const repElegido = elegido?.rep && datos.representantes.find(r => r.id === elegido.rep.id);
     if (elegido?.rep) elegido = repElegido || elegido.rep.id === null ? { rep: repElegido || SIN_REP } : null;
-    const puntoElegido = elegido?.punto && datos.puntos.find(p => p.id === elegido.punto.id);
+    const puntoElegido = elegido?.punto && puntos().find(p => p.id === elegido.punto.id);
     if (elegido?.punto) elegido = puntoElegido ? { punto: puntoElegido } : null;
     dibujarPuntos(); pintar(); mostrar();
   }
@@ -347,8 +424,8 @@
     try {
       await subir();
       const antes = ediciones;
-      const [representantes, provincias, puntos, estados] = await Promise.all([
-        tabla('cuba_representantes', 'orden'), tabla('cuba_provincias', 'iso'), tabla('cuba_puntos', 'nombre', 'id'), tabla('cuba_estados', 'capa', 'punto_id')]);
+      const [representantes, provincias, puntos, estados, hospedajes] = await Promise.all([
+        tabla('cuba_representantes', 'orden'), tabla('cuba_provincias', 'iso'), tabla('cuba_puntos', 'nombre', 'id'), tabla('cuba_estados', 'capa', 'punto_id'), tabla('hospedajes_fichas', 'numero')]);
       // Lo que se tocó en este equipo mientras tanto, o todavía no subió, vale más que lo que llegó.
       for (const e of estados) {
         if (ediciones !== antes) e.color = colorDe({ id: e.punto_id }, e.capa) ?? e.color;
@@ -357,7 +434,7 @@
       const claves = new Set(estados.map(e => e.capa + '/' + e.punto_id));
       for (const clave of Object.keys(cambios)) if (!claves.has(clave)) delete cambios[clave];
       guardarCambios();
-      usar({ representantes, provincias, puntos, estados });
+      usar({ representantes, provincias, puntos, estados, hospedajes });
       guardarCopia();
       avisarCambios();
       $('estado').textContent = '';
@@ -369,7 +446,7 @@
     if (otraVez) { otraVez = false; return cargar(); }
   }
 
-  for (const id of ['v-ah', 'v-verdes', 'v-rojos', 'v-otros']) $(id).onclick = e => {
+  for (const id of ['v-ah', 'v-verdes', 'v-rojos', 'v-otros', 'v-hospedajes']) $(id).onclick = e => {
     const b = e.currentTarget;
     b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true');
     dibujarPuntos();
@@ -385,13 +462,20 @@
     $('estado').textContent = si && !navigator.onLine ? 'Las calles necesitan internet.' : '';
   };
   function abrirPestana(cual) {
+    if (elegido?.punto && (cual === 'hospedajes') !== enHospedajes()) { // ese punto no está en la otra pestaña: queda su provincia
+      elegido = elegido.punto.iso ? { iso: elegido.punto.iso } : null;
+      abierto.punto = null;
+    }
     capa = cual;
+    $('buscar').placeholder = enHospedajes() ? 'Buscar un hospedaje o provincia' : 'Buscar un AH, lugar o provincia';
+    $('buscar').setAttribute('aria-label', $('buscar').placeholder);
     try { localStorage.setItem(PESTANA, cual); } catch (e) {}
     for (const b of document.querySelectorAll('[data-capa]')) b.setAttribute('aria-selected', b.dataset.capa === cual);
-    for (const e of document.querySelectorAll('[data-solo]')) e.hidden = e.dataset.solo !== cual;
+    for (const e of document.querySelectorAll('[data-solo]')) e.hidden = !e.dataset.solo.split(' ').includes(cual);
     ultimoCambio = null;
     mapa.closePopup();
     dibujarPuntos();
+    pintar();
     mostrar();
   }
   for (const b of document.querySelectorAll('[data-capa]')) b.onclick = () => abrirPestana(b.dataset.capa);

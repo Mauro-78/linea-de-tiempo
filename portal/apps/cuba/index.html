@@ -20,13 +20,15 @@
     <div class="pestanas" role="tablist" aria-label="Qué información se ve">
       <button type="button" role="tab" data-capa="general" aria-selected="false">General</button>
       <button type="button" role="tab" data-capa="lca" aria-selected="true">Evaluaciones (LCA)</button>
+      <button type="button" role="tab" data-capa="hospedajes" aria-selected="false">Hospedajes</button>
     </div>
     <input type="search" id="buscar" placeholder="Buscar un AH, lugar o provincia" aria-label="Buscar un AH, lugar o provincia" autocomplete="off">
     <div class="filtros" role="group" aria-label="Qué se ve en el mapa">
       <button type="button" id="v-ah" data-solo="general" aria-pressed="true"><i class="marca ah"></i>Salones de Asambleas</button>
       <button type="button" id="v-verdes" data-solo="lca" aria-pressed="true"><i class="marca ah verde"></i>AH: evaluación enviada</button>
       <button type="button" id="v-rojos" data-solo="lca" aria-pressed="true"><i class="marca ah rojo"></i>AH: falta la evaluación</button>
-      <button type="button" id="v-otros" aria-pressed="true"><i class="marca"></i>Otros puntos</button>
+      <button type="button" id="v-hospedajes" data-solo="hospedajes" aria-pressed="true"><i class="marca casa"></i>Hospedajes</button>
+      <button type="button" id="v-otros" data-solo="general lca" aria-pressed="true"><i class="marca"></i>Otros puntos</button>
       <button type="button" id="v-zonas" aria-pressed="true">Zonas de representantes</button>
       <button type="button" id="v-calles" aria-pressed="false">Calles y rutas</button>
     </div>
@@ -37,11 +39,16 @@
   </section>
 </main>
 
+<dialog id="presentacion" aria-labelledby="presentacion-titulo">
+  <header><h2 id="presentacion-titulo"></h2><button type="button" class="p-ico" id="presentacion-cerrar" aria-label="Cerrar la presentación">×</button></header>
+  <div id="diapositivas"></div>
+</dialog>
+
 <template id="ayuda">
   <h3>Qué es</h3>
   <p>Cuba con los límites reales de sus 15 provincias y la Isla de la Juventud. Cada color es un representante, y los puntos son los lugares de tu mapa de Google.</p>
   <h3>Las pestañas</h3>
-  <p>Muestran los mismos puntos con distinta información. <b>General</b> tiene los salones de un solo color. <b>Evaluaciones (LCA)</b> los pinta según hayan enviado o no la evaluación. El mapa se abre en la última que usaste.</p>
+  <p><b>General</b> tiene los salones de un solo color. <b>Evaluaciones (LCA)</b> los pinta según hayan enviado o no la evaluación. <b>Hospedajes</b> muestra las viviendas de la organización. El mapa se abre en la última que usaste.</p>
   <h3>Moverse por el mapa</h3>
   <ul>
     <li><b>En el celular:</b> arrastrá con un dedo y acercá con dos.</li>
@@ -61,16 +68,23 @@
   <p>En la pestaña <b>Evaluaciones (LCA)</b>, tocá el salón y después <b>Marcar evaluación enviada</b>: pasa de rojo a verde. Si te equivocaste, tocá <b>Volver a «falta la evaluación»</b>. Tu mapa de Google no cambia.</p>
   <h3>Excel de evaluaciones</h3>
   <p><b>Bajar Excel de evaluaciones</b> está en la pestaña <b>Evaluaciones (LCA)</b> y arma el archivo en el momento, con los que enviaron y los que faltan, divididos por representante (FR). Trae un resumen, una hoja con los que <b>Enviaron</b>, otra con los que <b>Faltan</b> (solo código WHQ y nombre) y el listado completo. Desde el resumen se salta a cada una. Si después cambia algo, bajalo de nuevo.</p>
+  <h3>Hospedajes</h3>
+  <p>Cada casita es un hospedaje. Tocala, en el mapa o en la lista, para ver sus datos. Los representantes están todos; los que dicen <b>Todavía sin datos</b> no tienen ninguno cargado.</p>
+  <ul>
+    <li><b>Ver la presentación</b> abre sus dos diapositivas, iguales a las del PPT. Tocá una para agrandarla y otra vez para achicarla.</li>
+    <li>Los datos y las presentaciones salen de la app <b>Hospedajes</b>: cuando cargás un Excel ahí, el hospedaje aparece acá solo. Para corregir algo, cambialo ahí.</li>
+  </ul>
   <h3>Buscar</h3>
+  <p>En <b>Hospedajes</b> busca por número, circuito, zona, dirección o congregación. En las otras pestañas busca salones y lugares.</p>
   <p>Encuentra cada salón por cualquiera de sus nombres: el código WHQ, el pueblo, la finca, el reparto, la calle, las congregaciones que se reúnen ahí o el nombre que tiene en tus carpetas. Podés escribir varias palabras en cualquier orden, enteras o solo el comienzo, con o sin acentos. Debajo de cada resultado se ve entre comillas el otro nombre por el que apareció. Tocalo y se abre en la lista y en el mapa.</p>
   <h3>Zonas de representantes</h3>
   <p>Prende y apaga los colores de las zonas y los nombres de las provincias, para ver mejor las calles y los detalles del mapa. Los puntos y el borde de cada provincia quedan siempre, y podés seguir tocándolos.</p>
   <h3>Calles y rutas</h3>
   <p>Muestra abajo el mapa de OpenStreetMap. Necesita internet.</p>
   <h3>Sin internet</h3>
-  <p>Parcial: las provincias, los representantes y los puntos se ven con lo último que se cargó en ese equipo. También podés marcar evaluaciones y bajar el Excel: los cambios quedan guardados y suben solos cuando vuelve internet. Si cambiaste el mismo salón en dos equipos, queda lo último que se subió. Las calles necesitan conexión.</p>
+  <p>Parcial: las provincias, los representantes y los puntos se ven con lo último que se cargó en ese equipo. También podés marcar evaluaciones y bajar el Excel: los cambios quedan guardados y suben solos cuando vuelve internet. Si cambiaste el mismo salón en dos equipos, queda lo último que se subió. Las calles necesitan conexión. Cada presentación se puede ver sin internet después de abrirla una vez en ese equipo.</p>
   <h3>Qué no hace todavía</h3>
-  <p>Desde acá no se agregan ni se mueven puntos, ni se cambian los representantes.</p>
+  <p>Desde acá no se agregan ni se mueven puntos, ni se cambian los representantes. Los hospedajes se cargan en la app Hospedajes.</p>
 </template>
 
 <script src="../../comun/comun.js"></script>
@@ -78,6 +92,7 @@
 <script src="../../comun/ingreso.js"></script>
 <script>Portal.encabezado({ titulo: 'Mapa de Cuba' }); Portal.sinInternet();</script>
 <script src="../../librerias/leaflet/leaflet.js"></script>
+<script src="../hospedajes/comunes.js"></script>
 <script src="excel.js"></script>
 <script src="cuba.js"></script>
 </body>

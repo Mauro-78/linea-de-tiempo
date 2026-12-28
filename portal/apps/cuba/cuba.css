@@ -8,8 +8,8 @@
   #mapa{grid-column:1;grid-row:1}
   #panel{grid-column:1;grid-row:2;padding:12px;border-right:0;border-top:1px solid var(--line)}
 }
-.pestanas{flex:none;display:grid;grid-template-columns:2fr 3fr;gap:1px;border:1.5px solid var(--ink2);border-radius:12px;overflow:hidden;background:var(--line)}
-.pestanas button{min-height:48px;padding:4px 8px;border:0;background:var(--bg2);line-height:1.2;font-weight:600;cursor:pointer}
+.pestanas{flex:none;display:grid;grid-template-columns:3fr 5fr 4.5fr;gap:1px;border:1.5px solid var(--ink2);border-radius:12px;overflow:hidden;background:var(--line)}
+.pestanas button{min-height:48px;padding:4px;font-size:15px;border:0;background:var(--bg2);line-height:1.2;font-weight:600;cursor:pointer}
 .pestanas button[aria-selected=true]{background:var(--ambar);color:var(--ambar-ink)}
 .pestanas button:focus-visible{outline-offset:-3px}
 #buscar{flex:none;min-height:48px;width:100%;padding:0 12px;border:1.5px solid var(--ink2);border-radius:10px;background:var(--bg);font-size:16px}
@@ -49,6 +49,7 @@
 
 .marca{flex:none;display:inline-block;width:13px;height:13px;border:2px solid #fff;border-radius:50%;background:#15292d;box-shadow:0 0 0 1px #15292d}
 .marca.ah{width:18px;height:18px;border-radius:4px;background:#0f5e6b}
+.marca.casa{width:24px;height:24px;border-radius:6px;background:#7a4b00 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath fill='%23fff' d='M10 3 2.5 9.5h2V17h4v-4.5h3V17h4V9.5h2z'/%3E%3C/svg%3E") center/100%}
 .marca.verde{background:#1c8a4c}
 .marca.rojo{background:radial-gradient(circle,#fff 0 22%,#c4274a 26%)}
 .punto{display:grid;place-items:center}
@@ -66,9 +67,21 @@
 /* De lejos los puntos se achican, y con Cuba entera en el celular los nombres se encimarían: se ven al acercar. */
 .medio .marca{width:10px;height:10px}
 .medio .marca.ah{width:13px;height:13px}
+.medio .marca.casa{width:20px;height:20px}
 .lejos .marca{width:7px;height:7px;border-width:1px}
 .lejos .marca.ah{width:10px;height:10px;border-width:1px;border-radius:2px}
+.lejos .marca.casa{width:16px;height:16px;border-radius:4px}
 .lejos .leaflet-tooltip.nombre,.sin-zonas .leaflet-tooltip.nombre{visibility:hidden}
 :root[data-theme=dark] .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.9) contrast(.85)}
 /* Mientras se busca, los resultados van pegados al buscador: en el celular quedaban debajo de los filtros. */
 #panel.buscando .filtros,#panel.buscando #excel{display:none}
+#presentacion{width:min(1240px,100vw);max-width:none;height:100dvh;max-height:none;margin:auto;padding:0;border:0;background:var(--bg);color:var(--ink)}
+#presentacion[open]{display:flex;flex-direction:column}
+#presentacion::backdrop{background:#000b}
+#presentacion header{flex:none;display:flex;align-items:center;gap:12px;padding:8px 12px;background:var(--bg2);border-bottom:1px solid var(--line)}
+#presentacion h2{flex:1;margin:0;font-size:18px}
+#diapositivas{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:12px}
+#diapositivas div{overflow:auto;flex:none}
+#diapositivas button{display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in}
+#diapositivas button.grande{width:max(250%,1000px);cursor:zoom-out}
+#diapositivas img{display:block;width:100%;border-radius:6px}

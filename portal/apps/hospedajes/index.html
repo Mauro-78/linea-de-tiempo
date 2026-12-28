@@ -107,6 +107,14 @@
     <li><b>Números asignados</b> muestra todos y cuál es el próximo. Con la ✕ se quita uno anotado por error.</li>
     <li>Es la misma lista en la PC y en el celular. Tus Excel no se modifican.</li>
   </ul>
+  <h3>En el Mapa de Cuba</h3>
+  <p>Cada vivienda que cargás aparece sola en el <b>Mapa de Cuba</b>, pestaña <b>Hospedajes</b>, con los datos que ves acá. Si cambiás un dato, también cambia en el mapa.</p>
+  <ul>
+    <li><b>La presentación:</b> cuando descargás el PPT, sus diapositivas se guardan además como imágenes livianas, para verlas desde el mapa. Si después cambiás algo, descargalo de nuevo para que se actualicen.</li>
+    <li><b>PPT que ya tenías:</b> abrilo acá una vez y se guarda la presentación de las viviendas que todavía no la tienen.</li>
+    <li><b>Ubicación:</b> sale de las coordenadas y de la provincia. Si algo no se entiende, te avisa al cargar el Excel.</li>
+    <li>Sacar una vivienda de un PPT no la saca del mapa. Para eso, quitá su número en <b>Números asignados</b>.</li>
+  </ul>
   <h3>Acomodar las fotos</h3>
   <ul>
     <li><b>Mover o acercar:</b> tocá la foto en la vista previa, o el botón ✥ de su miniatura. El tamaño del recuadro no cambia.</li>
@@ -121,8 +129,8 @@
   <h3>Lo que estás armando</h3>
   <p>Queda guardado solo en este equipo, aunque cierres la app, y aparece cuando volvés a entrar. No pasa de un equipo a otro: para eso llevá el PPT. <b>Empezar de nuevo</b> deja todo vacío. Si cerrás sesión en el portal, se borra; los PPT que descargaste, no.</p>
   <h3>Sin internet</h3>
-  <p>Sí, funciona entera. Los Excel, las fotos y los PPT se trabajan en tu equipo y no se suben a ningún lado. Lo único que se guarda en tu base es la lista de números, con el circuito, la provincia, la zona y la dirección de cada vivienda.</p>
-  <p>Los números que des sin conexión suben solos cuando vuelve internet. Si en otro equipo ya se había usado el mismo, te avisa y le da el siguiente.</p>
+  <p>Sí, funciona entera. Los Excel y los PPT se trabajan en tu equipo y no se suben. En tu Supabase, donde solo entra tu cuenta, se guardan la lista de números, los datos de cada vivienda y las imágenes de sus dos diapositivas, que incluyen las fotos achicadas.</p>
+  <p>Lo que hagas sin conexión sube solo cuando vuelve internet y tenés Hospedajes abierto, o la próxima vez que lo abras. Si en otro equipo ya se había usado el mismo, te avisa y le da el siguiente.</p>
   <h3>En el celular</h3>
   <p>Funciona igual. Con muchas viviendas y fotos conviene la PC, porque el celular tiene menos memoria.</p>
   <h3>Qué no puede</h3>
@@ -137,7 +145,10 @@
 <script src="../../librerias/pdfjs/pdf.min.js"></script>
 <script src="diapositivas.js"></script>
 <script src="pptx.js"></script>
+<script src="comunes.js"></script>
 <script src="numeros.js"></script>
+<script src="fichas.js"></script>
+<script src="imagen.js"></script>
 <script src="hospedajes.js"></script>
 </body>
 </html>
