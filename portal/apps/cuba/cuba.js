@@ -58,13 +58,16 @@
   const EVALUACION = { verde: 'Evaluación enviada', rojo: 'Falta la evaluación' };
   const queEs = p => [TIPOS[p.tipo], p.tipo === AH && EVALUACION[colorDe(p)], zonas.get(p.iso)?.nombre].filter(Boolean).join(' · ');
 
+  // Con las zonas apagadas queda solo el borde de las provincias, que se siguen pudiendo tocar.
   function pintar() {
+    const conZonas = $('v-zonas').getAttribute('aria-pressed') === 'true';
+    $('mapa').classList.toggle('sin-zonas', !conZonas);
     const tinta = getComputedStyle(document.documentElement).getPropertyValue('--ink').trim();
     const activas = !elegido ? null : elegido.punto ? [elegido.punto.iso] : elegido.iso ? [elegido.iso] : isosDe(elegido.rep);
     for (const [iso, z] of zonas) {
       const si = !activas || activas.includes(iso);
       z.capa.setStyle({ color: tinta, weight: activas && si ? 2.5 : 1, opacity: si ? .9 : .4,
-        fillColor: color(repDe(iso)), fillOpacity: si ? .5 : .15 });
+        fillColor: color(repDe(iso)), fillOpacity: !conZonas ? 0 : si ? .5 : .15 });
     }
   }
 
@@ -370,6 +373,10 @@
     const b = e.currentTarget;
     b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true');
     dibujarPuntos();
+  };
+  $('v-zonas').onclick = e => {
+    e.currentTarget.setAttribute('aria-pressed', e.currentTarget.getAttribute('aria-pressed') !== 'true');
+    pintar();
   };
   $('v-calles').onclick = e => {
     const si = !mapa.hasLayer(calles);
