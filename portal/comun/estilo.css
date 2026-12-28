@@ -19,6 +19,8 @@ button,select,input{font:inherit;color:inherit}
 @media(max-width:480px){.p-cab{gap:6px;padding:0 8px}.p-cab b{font-size:16px}.p-sin{padding:3px 7px;font-size:12px}}
 
 .p-btn{min-height:44px;padding:0 18px;border:0;border-radius:10px;background:var(--acc);color:var(--acc-ink);font-weight:600;cursor:pointer}
+.p-banda a{padding:10px 0;color:var(--acc);font-weight:600}
+#abriendo{margin:12px 0 0}
 .p-banda{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;padding:12px 16px;margin-bottom:16px;border:1px solid var(--acc);border-radius:12px;background:var(--bg2)}
 
 .p-ayuda{width:min(640px,calc(100vw - 24px));max-height:calc(100dvh - 32px);padding:0;border:1px solid var(--line);border-radius:14px;background:var(--bg2);color:var(--ink)}

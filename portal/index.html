@@ -17,8 +17,8 @@
 <main class="p-inicio">
   <div class="p-banda" id="instalar" hidden><span>Podés tener el portal como una app en este equipo.</span><button class="p-btn" type="button">Instalar</button></div>
   <div id="listas"></div>
-  <h2>Próximamente</h2>
-  <div class="p-apps" id="faltan"></div>
+  <section id="proximas" hidden><h2>Próximamente</h2><div class="p-apps" id="faltan"></div></section>
+  <div class="p-banda" id="abriendo" role="status" hidden><span>El Explorador se abre en una ventana aparte. Si el navegador pregunta, tocá «Abrir». ¿No se abrió?</span><a href="apps/explorador/">Ver cómo instalarlo</a></div>
   <p class="p-cuenta"><span>Entraste como <b data-cuenta></b></span><button type="button" id="salir">Cerrar sesión</button></p>
 </main>
 
@@ -28,6 +28,8 @@
   <h3>Entrar y cerrar sesión</h3>
   <p>Se entra con el mismo email y la misma contraseña que en la Línea de Tiempo, una sola vez por equipo. La primera vez hace falta internet; después abre también sin conexión.</p>
   <p>«Cerrar sesión», abajo de todo, cierra las dos en ese equipo. Si olvidaste la contraseña, cambiala desde la Línea de Tiempo.</p>
+  <h3>El Explorador</h3>
+  <p>Es la única herramienta que se abre en una ventana aparte, para tenerla al lado de otra app. Funciona solo en la PC, y en cada PC hay que instalarla una vez. Los pasos están en su página: si no se abre, tocá «Ver cómo instalarlo».</p>
   <h3>Instalarlo como app</h3>
   <ul>
     <li><b>En la PC:</b> tocá «Instalar» si aparece arriba, o el ícono de instalar en la barra de direcciones de Chrome o Edge.</li>
@@ -64,6 +66,8 @@ addEventListener('beforeinstallprompt', e => {
 
 const { crear } = Portal;
 const secciones = {};
+const faltan = document.getElementById('faltan');
+const abriendo = document.getElementById('abriendo');
 // Cada sección del catálogo tiene su título; aparecen en el orden en que están ahí.
 function seccion(nombre) {
   if (!secciones[nombre]) {
@@ -75,12 +79,21 @@ function seccion(nombre) {
 fetch('apps/catalogo.json').then(r => r.json()).then(apps => {
   for (const a of apps) {
     const datos = crear('div', {}, crear('strong', { textContent: a.nombre }), crear('span', { textContent: a.descripcion }),
-      crear('small', { textContent: 'Sin conexión: ' + a.sinConexion + (a.ayudantePC ? ' · Una parte necesita la PC' : '') }));
+      crear('small', { textContent: 'Sin conexión: ' + a.sinConexion + (a.programaPC ? ' · Solo en la PC' : a.ayudantePC ? ' · Una parte necesita la PC' : '') }));
     const img = crear('img', { src: a.icono, alt: '' });
-    (a.lista ? seccion(a.seccion) : document.getElementById('faltan')).append(a.lista
-      ? crear('a', { className: 'p-app', href: a.carpeta }, img, datos)
-      : crear('div', { className: 'p-app falta' }, img, datos));
+    if (!a.lista) { faltan.append(crear('div', { className: 'p-app falta' }, img, datos)); continue; }
+    const tarjeta = crear('a', { className: 'p-app', href: a.carpeta }, img, datos);
+    // En Windows abre el programa sin salir del portal. En lo demás va a su página, que explica que es para la PC.
+    if (a.programaPC && Portal.EN_WINDOWS) tarjeta.onclick = e => {
+      if (e.ctrlKey || e.shiftKey || e.metaKey) return;
+      e.preventDefault();
+      secciones[a.seccion].after(abriendo);
+      abriendo.hidden = false;
+      Portal.abrirExplorador();
+    };
+    seccion(a.seccion).append(tarjeta);
   }
+  document.getElementById('proximas').hidden = !faltan.children.length;
 }).catch(() => {
   document.getElementById('listas').textContent = 'No se pudo cargar la lista de herramientas. Conectate a internet y volvé a abrir el portal.';
 });
