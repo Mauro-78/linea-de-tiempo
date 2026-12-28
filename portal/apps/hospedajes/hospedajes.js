@@ -340,7 +340,8 @@ function framePhotoById(id) {
   if (el) openFramer(el.photo, el.cell, el.mode);
 }
 function openFramer(photo, cell, mode) {
-  const M = $('#framer'), stage = $('#fStage'), frame = $('#fFrame'), img = $('#fImg'), zr = $('#fZoom');
+  const M = $('#framer'), stage = $('#fStage'), frame = $('#fFrame'), img = $('#fImg'), zr = $('#fZoom'), num = $('#fNum');
+  let escribiendo = false; // mientras se escribe el número, no se lo pisa
   const orig = photo.fit ? { ...photo.fit } : null;
   const f = photo.fit = { z: 1, ox: 0, oy: 0, ...(photo.fit || {}) };
   img.src = photo.dataUrl; $('#fName').textContent = photo.name;
@@ -357,7 +358,7 @@ function openFramer(photo, cell, mode) {
   const draw = () => {
     const s = base * f.z * k, iw = photo.w * s, ih = photo.h * s;
     Object.assign(img.style, { width: iw + 'px', height: ih + 'px', left: (FX + FW / 2 + f.ox * FW - iw / 2) + 'px', top: (FY + FH / 2 + f.oy * FH - ih / 2) + 'px' });
-    zr.value = toSlider(f.z); $('#fPct').textContent = Math.round(f.z / zFill * 100) + '%';
+    zr.value = toSlider(f.z); if (!escribiendo) num.value = Math.round(f.z / zFill * 100);
   };
   const setZ = (z, cx, cy) => { // acerca sin mover el punto (cx, cy)
     z = Math.max(ZMIN, Math.min(ZMAX, z));
@@ -386,6 +387,20 @@ function openFramer(photo, cell, mode) {
   stage.onpointerup = stage.onpointercancel = e => { dedos.delete(e.pointerId); if (dedos.size) antes = medir(); else stage.classList.remove('grab'); };
   stage.onwheel = e => { e.preventDefault(); const r = stage.getBoundingClientRect(); setZ(f.z * Math.pow(1.0015, -e.deltaY), e.clientX - r.left, e.clientY - r.top); };
   zr.oninput = () => setZ(fromSlider(+zr.value), SW / 2, SH / 2);
+  num.min = Math.ceil(ZMIN / zFill * 100); num.max = Math.floor(ZMAX / zFill * 100);
+  num.oninput = () => { // se ve mientras se escribe, salvo que el número todavía no sirva
+    const n = num.valueAsNumber;
+    if (!(n >= +num.min && n <= +num.max)) return;
+    escribiendo = true; setZ(n / 100 * zFill, SW / 2, SH / 2); escribiendo = false;
+  };
+  num.onchange = () => { // al terminar: si se pasó, queda en el límite; si está vacío, vuelve el anterior
+    const n = num.valueAsNumber;
+    if (n < +num.min || n > +num.max) setZ(n / 100 * zFill, SW / 2, SH / 2); else draw();
+  };
+  num.onkeydown = e => { if (e.key === 'Enter') num.blur(); };
+  const cuadricula = si => { frame.classList.toggle('lisa', !si); $('#fGrid').setAttribute('aria-pressed', si); };
+  cuadricula(localStorage.getItem('portal_hospedajes_cuadricula') !== 'no');
+  $('#fGrid').onclick = () => { const si = frame.classList.contains('lisa'); cuadricula(si); localStorage.setItem('portal_hospedajes_cuadricula', si ? 'si' : 'no'); };
   $('#fFill').onclick = () => { f.z = zFill; f.ox = 0; f.oy = 0; draw(); };
   $('#fWhole').onclick = () => { f.z = zFull; f.ox = 0; f.oy = 0; draw(); };
   $('#fMinus').onclick = () => setZ(f.z / 1.15, SW / 2, SH / 2);
