@@ -50,11 +50,38 @@ window.excelDeEvaluaciones = async ({ representantes, provincias, puntos }, colo
   libro.created = fecha;
   const pagina = { paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 1, horizontalCentered: true, margins: { left: .5, right: .5, top: .4, bottom: .4, header: .2, footer: .2 } };
   const resumen = libro.addWorksheet('Resumen', { views: [{ showGridLines: false }], pageSetup: pagina });
+  const simples = [
+    { estado: SI, hoja: 'Enviaron', titulo: 'AH que ya enviaron la evaluación', color: 'FF14633A', fondo: 'FFCDEBD8' },
+    { estado: NO, hoja: 'Faltan', titulo: 'AH que todavía no enviaron la evaluación', color: 'FF9A1B38', fondo: 'FFF8D3DB' }
+  ];
+  // Dos hojas cortas, solo con el código y el nombre, para leer enseguida en el celular.
+  for (const s of simples) {
+    const hoja = libro.addWorksheet(s.hoja, { views: [{ showGridLines: false, state: 'frozen', ySplit: 4 }], pageSetup: pagina, properties: { tabColor: { argb: s.color } } });
+    s.total = grupos.reduce((t, g) => t + g.filas.filter(f => f.estado === s.estado).length, 0);
+    poner(hoja, 'A1', `${s.titulo}: ${s.total}`, { ...titulo, font: { ...titulo.font, color: { argb: s.color } } });
+    poner(hoja, 'A2', `Datos del mapa al ${cuando}`, chico);
+    cabecera(hoja, ['Código WHQ', 'Salón de Asambleas'], []);
+    let q = 5;
+    for (const g of grupos) {
+      const filas = g.filas.filter(f => f.estado === s.estado);
+      if (!filas.length) continue;
+      for (const c of 'AB') poner(hoja, c + q, null, { fill: s.fondo });
+      poner(hoja, 'A' + q, `${g.zona} · ${g.nombre} (${filas.length})`, { font: { bold: true, color: { argb: s.color } }, alignment: { vertical: 'middle' }, fill: s.fondo });
+      hoja.getRow(q++).height = 22;
+      for (const f of filas) {
+        poner(hoja, 'A' + q, f.codigo, { border: linea });
+        poner(hoja, 'B' + q, f.nombre, { border: linea });
+        hoja.getRow(q++).height = 18;
+      }
+    }
+    hoja.getColumn(1).width = 14;
+    hoja.getColumn(2).width = 42;
+  }
   const lista = libro.addWorksheet('Listado', { views: [{ showGridLines: false, state: 'frozen', ySplit: 4 }], pageSetup: pagina });
 
   poner(lista, 'A1', 'Evaluaciones de los Salones de Asambleas (AH), por zona', titulo);
   poner(lista, 'A2', `Datos del mapa al ${cuando}. Para cambiar un estado, hacelo en el Mapa de Cuba, pestaña Evaluaciones (LCA), y volvé a bajar el Excel.`, chico);
-  cabecera(lista, ['FR', 'Código', 'Salón de Asambleas', 'Provincia', 'Evaluación'], [0, 4]);
+  cabecera(lista, ['FR', 'Código WHQ', 'Salón de Asambleas', 'Provincia', 'Evaluación'], [0, 4]);
   let n = 5;
   for (const g of grupos) {
     for (const c of 'ABCDE') poner(lista, c + n, null, { fill: CLARO });
@@ -68,7 +95,7 @@ window.excelDeEvaluaciones = async ({ representantes, provincias, puntos }, colo
       lista.getRow(n++).height = 18;
     }
   }
-  [9, 13, 42, 22, 14].forEach((w, i) => { lista.getColumn(i + 1).width = w; });
+  [9, 14, 42, 22, 14].forEach((w, i) => { lista.getColumn(i + 1).width = w; });
 
   poner(resumen, 'A1', 'Resumen por zona', titulo);
   poner(resumen, 'A2', `Evaluaciones de los Salones de Asambleas (AH), datos del mapa al ${cuando}`, chico);
@@ -87,6 +114,13 @@ window.excelDeEvaluaciones = async ({ representantes, provincias, puntos }, colo
   fila(ultima + 1, { zona: 'Total', nombre: null, si: grupos.reduce((s, g) => s + g.si, 0), no: grupos.reduce((s, g) => s + g.no, 0) },
     [`SUM(C5:C${ultima})`, `SUM(D5:D${ultima})`], { font: { bold: true }, fill: CLARO });
   [9, 28, 12, 12, 12, 13].forEach((w, i) => { resumen.getColumn(i + 1).width = w; });
+
+  // Accesos a las hojas, porque en el celular las pestañas de abajo no se ven enseguida.
+  [...simples.map(s => [s.hoja, `Ver los que ${s.estado === SI ? 'enviaron' : 'faltan'} (${s.total})`, s.color]), ['Listado', 'Ver el listado completo', PETROLEO]].forEach(([hoja, text, color], i) => {
+    const q = ultima + 3 + i;
+    poner(resumen, 'B' + q, { text, hyperlink: `#'${hoja}'!A1` }, { font: { size: 11, bold: true, underline: true, color: { argb: color } }, alignment: { vertical: 'middle' } });
+    resumen.getRow(q).height = 26;
+  });
 
   return new Blob([await libro.xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
 };
