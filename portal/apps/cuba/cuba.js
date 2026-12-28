@@ -15,10 +15,10 @@
 
   const PESTANA = 'portal_cuba_pestana'; // la última que se usó en este equipo
 
-  // «general» y «lca» muestran los mismos puntos con sus propios colores (tabla cuba_estados, columna «capa»).
+  // «general», «lca» y «planos» muestran los mismos puntos con sus propios colores (tabla cuba_estados, columna «capa»).
   // En «general» todos los salones van del mismo color. «hospedajes» tiene sus propios puntos.
   let capa = 'lca';
-  try { const p = localStorage.getItem(PESTANA); if (['general', 'hospedajes'].includes(p)) capa = p; } catch (e) {}
+  try { const p = localStorage.getItem(PESTANA); if (['general', 'planos', 'hospedajes'].includes(p)) capa = p; } catch (e) {}
   const VACIO = { representantes: [], provincias: [], puntos: [], estados: [], hospedajes: [], diapositivas: [] };
   let datos = VACIO;
   let viviendas = []; // los hospedajes, con la misma forma que los demás puntos
@@ -62,9 +62,15 @@
   const filtroDe = p => p.tipo === 'hospedaje' ? 'v-hospedajes' : p.tipo !== AH ? 'v-otros' : capa === 'general' ? 'v-ah' : colorDe(p) === 'rojo' ? 'v-rojos' : 'v-verdes';
   const visible = p => $(filtroDe(p)).getAttribute('aria-pressed') === 'true';
   const claseMarca = p => 'marca' + (p.tipo === AH ? ' ah' : p.tipo === 'hospedaje' ? ' casa' : '') + (colorDe(p) ? ' ' + colorDe(p) : '');
-  // Verde: ya enviaron la evaluación del AH. Rojo: falta.
-  const EVALUACION = { verde: 'Evaluación enviada', rojo: 'Falta la evaluación' };
-  const queEs = p => [TIPOS[p.tipo], p.tipo === AH && EVALUACION[colorDe(p)], p.ocupacion, zonas.get(p.iso)?.nombre].filter(Boolean).join(' · ');
+  // Lo que quiere decir cada color de un AH en las pestañas que los usan, y cómo se cambia.
+  const COLORES = {
+    lca: { verde: 'Evaluación enviada', rojo: 'Falta la evaluación', filtros: ['AH: evaluación enviada', 'AH: falta la evaluación'],
+      cuenta: n => plural(n, 'enviada', 'enviadas'), marcar: 'Marcar evaluación enviada', volver: 'Volver a «falta la evaluación»' },
+    planos: { verde: 'Tiene plano', rojo: 'Falta el plano', filtros: ['AH: tiene plano', 'AH: falta el plano'],
+      cuenta: n => n + ' con plano', marcar: 'Marcar que ya tiene plano', volver: 'Volver a «falta el plano»' }
+  };
+  const dice = p => p.tipo === AH && COLORES[capa]?.[colorDe(p)];
+  const queEs = p => [TIPOS[p.tipo], dice(p), p.ocupacion, zonas.get(p.iso)?.nombre].filter(Boolean).join(' · ');
 
   // Pasa un hospedaje de la tabla hospedajes_fichas (la llena la app Hospedajes) a la forma de los demás puntos.
   function aPunto({ numero, datos: d, presentacion }) {
@@ -129,17 +135,17 @@
       return ps.length ? plural(ps.length, 'hospedaje', 'hospedajes') + (libres ? ` (${plural(libres, 'desocupado', 'desocupados')})` : '') : hay ? 'Sin hospedajes' : 'Todavía sin datos';
     }
     const ah = ps.filter(p => p.tipo === AH).length;
-    const rojos = ps.filter(p => p.tipo === AH && colorDe(p) === 'rojo').length;
-    return `${ah} AH${ah && capa === 'lca' ? ` (${plural(ah - rojos, 'enviada', 'enviadas')}, ${plural(rojos, 'falta', 'faltan')})` : ''} · ${plural(ps.length - ah, 'otro punto', 'otros puntos')}`;
+    const deColor = c => ps.filter(p => p.tipo === AH && colorDe(p) === c).length, rojos = deColor('rojo');
+    return `${ah} AH${ah && COLORES[capa] ? ` (${COLORES[capa].cuenta(deColor('verde'))}, ${plural(rojos, 'falta', 'faltan')})` : ''} · ${plural(ps.length - ah, 'otro punto', 'otros puntos')}`;
   };
-  // El botón que cambia la evaluación de un salón, y cómo quedó guardado el cambio.
+  // El botón que cambia el color de un salón (si envió la evaluación o si tiene plano), y cómo quedó guardado el cambio.
   function evaluacion(p) {
-    const enviada = colorDe(p) === 'verde';
+    const verde = colorDe(p) === 'verde', { marcar, volver } = COLORES[capa];
     const caja = crear('div', { className: 'evaluacion' },
-      crear('button', { type: 'button', className: enviada ? 'volver' : 'p-btn', textContent: enviada ? 'Volver a «falta la evaluación»' : 'Marcar evaluación enviada',
-        onclick: () => cambiarColor(p, enviada ? 'rojo' : 'verde') }));
+      crear('button', { type: 'button', className: verde ? 'volver' : 'p-btn', textContent: verde ? volver : marcar,
+        onclick: () => cambiarColor(p, verde ? 'rojo' : 'verde') }));
     caja.firstChild.dataset.clave = 'evaluacion/' + p.id;
-    if (p.id === ultimoCambio) caja.append(crear('p', { textContent: 'lca/' + p.id in cambios ? 'Guardado en este equipo. Falta subirlo.' : 'Guardado.' }));
+    if (p.id === ultimoCambio) caja.append(crear('p', { textContent: capa + '/' + p.id in cambios ? 'Guardado en este equipo. Falta subirlo.' : 'Guardado.' }));
     return caja;
   }
 
@@ -239,16 +245,17 @@
   const ficha = p => crear('div', { className: 'ficha' },
     ...(p.tipo === 'hospedaje' ? [presentacion(p)] : []),
     ...(p.lat === undefined ? [crear('p', { textContent: 'No se puede marcar en el mapa: revisá sus coordenadas en Hospedajes.' })] : []),
-    ...(p.tipo === AH && capa === 'lca' && estadoDe(p) ? [evaluacion(p)] : []),
-    ...(capa === 'lca' ? [diapositiva(p)] : []),
+    ...(p.tipo === AH && COLORES[capa] && estadoDe(p) ? [evaluacion(p)] : []),
+    ...(COLORES[capa] ? [diapositiva(p)] : []),
     ...(p.tipo !== 'hospedaje' && esSalon(p) ? [editar(p)] : []),
+    ...(p.tipo === AH && capa !== 'planos' && estadoDe(p, 'planos') ? [crear('p', { className: 'dato' }, crear('b', { textContent: 'Plano: ' }), COLORES.planos[colorDe(p, 'planos')])] : []),
     ...otrosNombres(p).map(n => crear('p', { className: 'dato' }, crear('b', { textContent: 'También figura como: ' }), n)),
     ...(p.detalle || (otrosNombres(p).length ? '' : 'No tiene más datos.')).split('\n').filter(Boolean).map(l => {
       const [, rotulo, valor] = l.match(/^([^:]{3,40}): (.+)$/) || [];
       return crear('p', { className: 'dato' }, ...(rotulo ? [crear('b', { textContent: rotulo + ': ' }), valor] : [l]));
     }));
 
-  const itemPunto = p => item('punto/' + p.id, marca(p), p.nombre, p.tipo === 'hospedaje' ? [p.zona, p.ocupacion].filter(Boolean).join(' · ') : (p.tipo === AH && EVALUACION[colorDe(p)]) || TIPOS[p.tipo],
+  const itemPunto = p => item('punto/' + p.id, marca(p), p.nombre, p.tipo === 'hospedaje' ? [p.zona, p.ocupacion].filter(Boolean).join(' · ') : dice(p) || TIPOS[p.tipo],
     () => tocarPunto(p), abierto.punto === p.id ? ficha(p) : null);
 
   function itemProvincia(iso) {
@@ -400,7 +407,7 @@
 
   function cambiarColor(p, color) {
     const antes = { ...cambios };
-    cambios['lca/' + p.id] = color;
+    cambios[capa + '/' + p.id] = color;
     try { guardarCambios(); } catch (e) {
       cambios = antes;
       $('estado').textContent = 'No se pudo guardar el cambio en este equipo. Liberá espacio y probá de nuevo.';
@@ -591,6 +598,7 @@
     try { localStorage.setItem(PESTANA, cual); } catch (e) {}
     for (const b of document.querySelectorAll('[data-capa]')) b.setAttribute('aria-selected', b.dataset.capa === cual);
     for (const e of document.querySelectorAll('[data-solo]')) e.hidden = !e.dataset.solo.split(' ').includes(cual);
+    COLORES[cual]?.filtros.forEach((t, i) => { $(['v-verdes', 'v-rojos'][i]).lastChild.data = t; });
     ultimoCambio = ultimaFicha = null;
     mapa.closePopup();
     dibujarPuntos();

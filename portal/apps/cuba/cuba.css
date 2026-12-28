@@ -8,8 +8,8 @@
   #mapa{grid-column:1;grid-row:1}
   #panel{grid-column:1;grid-row:2;padding:12px;border-right:0;border-top:1px solid var(--line)}
 }
-.pestanas{flex:none;display:grid;grid-template-columns:3fr 5fr 4.5fr;gap:1px;border:1.5px solid var(--ink2);border-radius:12px;overflow:hidden;background:var(--line)}
-.pestanas button{min-height:48px;padding:4px;font-size:15px;border:0;background:var(--bg2);line-height:1.2;font-weight:600;cursor:pointer}
+.pestanas{flex:none;display:grid;grid-template-columns:3fr 4.7fr 2.8fr 4.3fr;gap:1px;border:1.5px solid var(--ink2);border-radius:12px;overflow:hidden;background:var(--line)}
+.pestanas button{min-height:48px;padding:4px 2px;font-size:13px;border:0;background:var(--bg2);line-height:1.2;font-weight:600;cursor:pointer}
 .pestanas button[aria-selected=true]{background:var(--ambar);color:var(--ambar-ink)}
 .pestanas button:focus-visible{outline-offset:-3px}
 #buscar{flex:none;min-height:48px;width:100%;padding:0 12px;border:1.5px solid var(--ink2);border-radius:10px;background:var(--bg);font-size:16px}
