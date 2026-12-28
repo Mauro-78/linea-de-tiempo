@@ -23,6 +23,17 @@
 #detalle h3{margin:16px 0 4px;font-size:15px}
 #detalle p{margin:4px 0;color:var(--ink2)}
 #detalle ul{list-style:none;margin:0;padding:0}
+#detalle .titulo{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px}
+#detalle .titulo .volver{margin:0}
+#detalle li>ul,.ficha{margin:0 0 8px 10px;padding-left:12px;border-left:3px solid var(--line)}
+.rotulo{padding:12px 4px 4px;color:var(--ink2);font-size:13px;font-weight:600}
+.todos{padding:10px 0 4px}
+.todos .volver{margin:0;border-color:var(--acc);font-weight:600}
+#detalle .todos p{font-size:13px}
+.item[aria-expanded]::after{content:"";flex:none;width:9px;height:9px;margin:0 6px;border:solid var(--ink2);border-width:0 2.5px 2.5px 0;transform:rotate(45deg) translate(-2px,-2px)}
+.item[aria-expanded=true]::after{transform:rotate(225deg) translate(-2px,-2px)}
+.item[aria-expanded=true]{font-weight:600}
+.item small{font-weight:400}
 #detalle .dato{color:var(--ink);font-size:15px;overflow-wrap:anywhere}
 .item{width:100%;min-height:48px;display:flex;align-items:center;gap:10px;padding:8px 4px;border:0;border-bottom:1px solid var(--line);background:transparent;text-align:left;cursor:pointer}
 .item:hover{color:var(--acc)}

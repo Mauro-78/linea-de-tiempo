@@ -23,7 +23,9 @@
   let datos = VACIO;
   const estadoDe = (p, c = capa) => datos.estados.find(e => e.capa === c && e.punto_id === p.id);
   const colorDe = (p, c = capa) => estadoDe(p, c)?.color;
-  let elegido = null; // { iso }, { rep } o { punto }
+  let elegido = null; // lo que se resalta en el mapa: { iso }, { rep } o { punto }
+  // Lo que está desplegado en la lista: un representante, sus provincias y un punto.
+  const abierto = { rep: undefined, isos: new Set(), punto: null };
   const zonas = new Map();  // iso → { capa, nombre }
   const marcas = new Map(); // id del punto → marcador
 
@@ -40,7 +42,10 @@
     const p = datos.provincias.find(p => p.iso === iso);
     return datos.representantes.find(r => r.id === p?.representante_id);
   };
-  const isosDe = rep => datos.provincias.filter(p => p.representante_id === rep.id && zonas.has(p.iso)).map(p => p.iso);
+  // Las provincias sin asignar van juntas, como si fueran de un representante más (id null).
+  const libres = () => [...zonas.keys()].filter(iso => !repDe(iso));
+  const SIN_REP = { id: null, nombre: 'Sin representante' };
+  const isosDe = rep => rep.id === null ? libres() : datos.provincias.filter(p => p.representante_id === rep.id && zonas.has(p.iso)).map(p => p.iso);
   const color = rep => {
     const i = datos.representantes.indexOf(rep);
     return getComputedStyle(document.documentElement).getPropertyValue('--r' + (i < 0 ? 0 : i % 5 + 1)).trim();
@@ -79,8 +84,15 @@
     }
   }
 
-  const item = (icono, texto, chico, alTocar) => crear('li', {}, crear('button', { type: 'button', className: 'item', onclick: alTocar },
-    icono, crear('span', {}, texto, crear('small', { textContent: chico }))));
+  // clave: identifica el botón, para no perder el lugar cuando la lista se vuelve a armar.
+  // Si se despliega, contenido es lo que va debajo cuando está abierto, y si no, null.
+  function item(clave, icono, texto, chico, alTocar, contenido) {
+    const b = crear('button', { type: 'button', className: 'item', onclick: alTocar },
+      icono, crear('span', {}, texto, chico ? crear('small', { textContent: chico }) : ''));
+    b.dataset.clave = clave;
+    if (contenido !== undefined) b.setAttribute('aria-expanded', !!contenido);
+    return crear('li', {}, b, contenido || '');
+  }
   const muestra = rep => { const c = crear('i', { className: 'color' }); c.style.background = color(rep); return c; };
   const marca = p => crear('i', { className: claseMarca(p) });
   const cuenta = isos => {
@@ -89,85 +101,143 @@
     const rojos = ps.filter(p => p.tipo === AH && colorDe(p) === 'rojo').length;
     return `${ah} AH${ah && capa === 'lca' ? ` (${plural(ah - rojos, 'enviada', 'enviadas')}, ${plural(rojos, 'falta', 'faltan')})` : ''} · ${plural(ps.length - ah, 'otro punto', 'otros puntos')}`;
   };
-  const listaProvincias = isos => crear('ul', {}, ...isos.map(iso =>
-    item(muestra(repDe(iso)), zonas.get(iso).nombre, cuenta([iso]), () => elegir({ iso }))));
-  const listaPuntos = ps => crear('ul', {}, ...ps.map(p =>
-    item(marca(p), p.nombre, queEs(p), () => irAPunto(p))));
-
   // El botón que cambia la evaluación de un salón, y cómo quedó guardado el cambio.
   function evaluacion(p) {
     const enviada = colorDe(p) === 'verde';
     const caja = crear('div', { className: 'evaluacion' },
       crear('button', { type: 'button', className: enviada ? 'volver' : 'p-btn', textContent: enviada ? 'Volver a «falta la evaluación»' : 'Marcar evaluación enviada',
         onclick: () => cambiarColor(p, enviada ? 'rojo' : 'verde') }));
+    caja.firstChild.dataset.clave = 'evaluacion/' + p.id;
     if (p.id === ultimoCambio) caja.append(crear('p', { textContent: 'lca/' + p.id in cambios ? 'Guardado en este equipo. Falta subirlo.' : 'Guardado.' }));
     return caja;
   }
 
+  const ficha = p => crear('div', { className: 'ficha' },
+    ...(p.tipo === AH && capa === 'lca' && estadoDe(p) ? [evaluacion(p)] : []),
+    ...(p.detalle || 'No tiene más datos.').split('\n').filter(Boolean).map(l => {
+      const [, rotulo, valor] = l.match(/^([^:]{3,40}): (.+)$/) || [];
+      return crear('p', { className: 'dato' }, ...(rotulo ? [crear('b', { textContent: rotulo + ': ' }), valor] : [l]));
+    }));
+
+  const itemPunto = p => item('punto/' + p.id, marca(p), p.nombre, (p.tipo === AH && EVALUACION[colorDe(p)]) || TIPOS[p.tipo],
+    () => tocarPunto(p), abierto.punto === p.id ? ficha(p) : null);
+
+  function itemProvincia(iso) {
+    const ps = puntosDe(iso), ah = ps.filter(p => p.tipo === AH), otros = ps.filter(p => p.tipo !== AH);
+    return item('provincia/' + iso, muestra(repDe(iso)), zonas.get(iso).nombre, cuenta([iso]), () => tocarProvincia(iso),
+      abierto.isos.has(iso) ? crear('ul', {}, ...ah.map(itemPunto),
+        ...(otros.length ? [crear('li', { className: 'rotulo', textContent: 'Otros puntos' }), ...otros.map(itemPunto)] : []),
+        ...(ps.length ? [] : [crear('li', { className: 'rotulo', textContent: 'No tiene puntos.' })])) : null);
+  }
+
+  function itemRepresentante(rep) {
+    const isos = isosDe(rep), si = abierto.rep === rep.id;
+    let contenido = null;
+    if (si) {
+      const todas = isos.every(iso => abierto.isos.has(iso));
+      const boton = crear('button', { type: 'button', className: 'volver', onclick: () => tocarTodos(rep, !todas),
+        textContent: todas ? 'Cerrar sus provincias' : `Ver todos sus AH (${datos.puntos.filter(p => p.tipo === AH && isos.includes(p.iso)).length})` });
+      boton.dataset.clave = 'todos/' + rep.id;
+      contenido = crear('ul', {}, crear('li', { className: 'todos' }, boton, crear('p', { textContent: cuenta(isos) })), ...isos.map(itemProvincia));
+    }
+    return item('rep/' + rep.id, muestra(rep), rep.nombre, si ? '' : isos.map(i => zonas.get(i).nombre).join(', '),
+      () => elegir(si ? null : { rep }), contenido);
+  }
+
+  const botonDe = clave => [...$('detalle').querySelectorAll('[data-clave]')].find(b => b.dataset.clave === clave);
+
+  // Arma la lista. Lo que se acaba de tocar queda en el mismo lugar de la pantalla.
   function mostrar() {
     const texto = llano($('buscar').value.trim());
-    const d = $('detalle');
+    const d = $('detalle'), tocado = d.contains(document.activeElement) ? document.activeElement : null;
+    const clave = tocado?.dataset.clave, antes = tocado?.getBoundingClientRect().top;
     if (texto) {
       const isos = [...zonas.keys()].filter(iso => llano(zonas.get(iso).nombre).includes(texto));
       const ps = datos.puntos.filter(p => llano(p.nombre).includes(texto));
       d.replaceChildren(crear('p', { textContent: isos.length + ps.length ? plural(isos.length + ps.length, 'resultado', 'resultados') : 'No hay nada con ese nombre.' }),
-        listaProvincias(isos), listaPuntos(ps));
+        crear('ul', {}, ...isos.map(iso => item('provincia/' + iso, muestra(repDe(iso)), zonas.get(iso).nombre, cuenta([iso]), () => elegir({ iso }, true))),
+          ...ps.map(p => item('punto/' + p.id, marca(p), p.nombre, queEs(p), () => irAPunto(p)))));
       return;
     }
-    const volver = crear('button', { type: 'button', className: 'volver', textContent: 'Ver todo', onclick: () => elegir(null) });
-    if (elegido?.punto) {
-      const p = elegido.punto, rep = repDe(p.iso);
-      d.replaceChildren(volver, crear('h2', { textContent: p.nombre }),
-        crear('p', { textContent: queEs(p) }),
-        ...(rep ? [crear('p', { textContent: 'Representante: ' + rep.nombre })] : []),
-        ...(p.tipo === AH && capa === 'lca' && estadoDe(p) ? [evaluacion(p)] : []),
-        crear('button', { type: 'button', className: 'volver', textContent: 'Ver la provincia', onclick: () => elegir({ iso: p.iso }) }),
-        ...(p.detalle || '').split('\n').filter(Boolean).map(l => {
-          const [, rotulo, valor] = l.match(/^([^:]{3,40}): (.+)$/) || [];
-          return crear('p', { className: 'dato' }, ...(rotulo ? [crear('b', { textContent: rotulo + ': ' }), valor] : [l]));
-        }));
-    } else if (elegido?.iso) {
-      const rep = repDe(elegido.iso), ps = puntosDe(elegido.iso);
-      d.replaceChildren(volver, crear('h2', { textContent: zonas.get(elegido.iso).nombre }),
-        crear('p', { textContent: rep ? 'Representante: ' + rep.nombre : 'Sin representante asignado' }),
-        crear('h3', { textContent: cuenta([elegido.iso]) }), listaPuntos(ps));
-    } else if (elegido?.rep) {
-      const isos = isosDe(elegido.rep);
-      d.replaceChildren(volver, crear('h2', { textContent: elegido.rep.nombre }),
-        crear('p', { textContent: cuenta(isos) }), crear('h3', { textContent: 'Provincias' }), listaProvincias(isos));
-    } else {
-      const libres = [...zonas.keys()].filter(iso => !repDe(iso));
-      d.replaceChildren(...(datos.representantes.length ? [crear('h2', { textContent: 'Representantes' }),
-        crear('ul', {}, ...datos.representantes.map(r => item(muestra(r), r.nombre, isosDe(r).map(i => zonas.get(i).nombre).join(', '), () => elegir({ rep: r }))))] : []),
-        ...(libres.length ? [crear('h3', { textContent: datos.representantes.length ? 'Sin representante' : 'Provincias' }), listaProvincias(libres)] : []));
+    const grupos = [...datos.representantes, ...(libres().length ? [SIN_REP] : [])];
+    const inicio = crear('button', { type: 'button', className: 'volver', textContent: 'Ver toda Cuba', onclick: () => elegir(null) });
+    inicio.hidden = !elegido && abierto.rep === undefined;
+    d.replaceChildren(crear('div', { className: 'titulo' }, crear('h2', { textContent: 'Representantes' }), inicio),
+      crear('ul', { className: 'arbol' }, ...grupos.map(itemRepresentante)));
+    const ahora = clave && botonDe(clave);
+    if (ahora) {
+      $('panel').scrollTop += ahora.getBoundingClientRect().top - antes;
+      ahora.focus({ preventScroll: true });
     }
   }
 
-  function elegir(que) {
+  // Lleva la lista hasta lo que se tocó en el mapa o en la búsqueda.
+  function llevarA(clave) {
+    const b = botonDe(clave), panel = $('panel');
+    if (b) panel.scrollTop += b.getBoundingClientRect().top - panel.getBoundingClientRect().top - 8;
+  }
+
+  function desplegar(rep, iso, punto = null) {
+    if (abierto.rep !== rep) abierto.isos.clear();
+    abierto.rep = rep;
+    if (iso) abierto.isos.add(iso);
+    abierto.punto = punto;
+  }
+
+  function encuadrar(isos) {
+    if (isos.length) mapa.fitBounds(isos.map(i => zonas.get(i).capa.getBounds()).reduce((a, b) => a.extend(b), L.latLngBounds([])), { padding: [16, 16] });
+  }
+
+  // desdeAfuera: se tocó en el mapa o en la búsqueda, y la lista tiene que ir hasta ahí.
+  function elegir(que, desdeAfuera = false) {
     elegido = que;
+    if (!que) desplegar(undefined);
+    else if (que.rep) desplegar(que.rep.id);
+    else desplegar(repDe(que.iso)?.id ?? null, que.iso);
     $('buscar').value = '';
     mapa.closePopup();
     pintar();
     mostrar();
-    $('panel').scrollTop = 0;
-    const isos = !que ? [...zonas.keys()] : que.iso ? [que.iso] : isosDe(que.rep);
-    if (isos.length) mapa.fitBounds(isos.map(i => zonas.get(i).capa.getBounds()).reduce((a, b) => a.extend(b), L.latLngBounds([])), { padding: [16, 16] });
+    if (desdeAfuera) llevarA('provincia/' + que.iso);
+    encuadrar(!que ? [...zonas.keys()] : que.iso ? [que.iso] : isosDe(que.rep));
   }
 
-  function elegirPunto(p) {
+  function tocarProvincia(iso) {
+    if (!abierto.isos.has(iso)) return elegir({ iso });
+    abierto.isos.delete(iso);
+    elegir({ rep: repDe(iso) || SIN_REP });
+  }
+
+  function tocarTodos(rep, abrir) {
+    abierto.isos.clear();
+    if (abrir) for (const iso of isosDe(rep)) abierto.isos.add(iso);
+    elegir({ rep });
+  }
+
+  function tocarPunto(p) {
+    if (abierto.punto !== p.id) return irAPunto(p, false);
+    abierto.punto = null;
+    elegido = { iso: p.iso };
+    mapa.closePopup();
+    pintar();
+    mostrar();
+  }
+
+  function elegirPunto(p, desdeAfuera = true) {
     elegido = { punto: p };
+    desplegar(repDe(p.iso)?.id ?? null, p.iso, p.id);
     $('buscar').value = '';
     pintar();
     mostrar();
-    $('panel').scrollTop = 0;
+    if (desdeAfuera) llevarA('punto/' + p.id);
   }
 
-  function irAPunto(p) {
+  function irAPunto(p, desdeAfuera = true) {
     const boton = $(filtroDe(p));
     if (!visible(p)) { boton.setAttribute('aria-pressed', 'true'); dibujarPuntos(); }
     mapa.setView([p.lat, p.lng], Math.max(mapa.getZoom(), 10));
     marcas.get(p.id).openPopup();
-    elegirPunto(p);
+    elegirPunto(p, desdeAfuera);
   }
 
   let cambios = {}, ultimoCambio = null, ediciones = 0;
@@ -231,7 +301,7 @@
   function usar(nuevos) {
     datos = nuevos;
     const repElegido = elegido?.rep && datos.representantes.find(r => r.id === elegido.rep.id);
-    if (elegido?.rep) elegido = repElegido ? { rep: repElegido } : null;
+    if (elegido?.rep) elegido = repElegido || elegido.rep.id === null ? { rep: repElegido || SIN_REP } : null;
     const puntoElegido = elegido?.punto && datos.puntos.find(p => p.id === elegido.punto.id);
     if (elegido?.punto) elegido = puntoElegido ? { punto: puntoElegido } : null;
     dibujarPuntos(); pintar(); mostrar();
@@ -344,7 +414,7 @@
     L.geoJSON(geo, { onEachFeature: (f, capa) => {
       const { iso, nombre, centro } = f.properties;
       zonas.set(iso, { capa, nombre });
-      capa.on('click', () => elegir({ iso }));
+      capa.on('click', () => elegir({ iso }, true));
       L.tooltip(centro, { permanent: true, direction: 'center', className: 'nombre', pane: 'nombres', content: nombre }).addTo(mapa);
     } }).addTo(mapa);
     adentro = false;
