@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#19272a">
+<title>Explorador Tobares · Portal personal</title>
+<script>(function(){var t;try{t=localStorage.getItem('portal_tema')}catch(e){}if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.dataset.theme=t})()</script>
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="icon" href="../../iconos/explorador.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../comun/estilo.css">
+<style>
+main{max-width:680px;margin:0 auto;padding:32px 16px 48px}
+main h2{margin:0 0 8px;font-size:22px}
+main h3{margin:32px 0 8px;font-size:18px}
+main p,main ol{margin:8px 0}
+main ol{padding-left:24px}
+main li{margin:8px 0}
+.p-btn{min-height:52px;margin:12px 0;padding:0 24px;font-size:17px}
+.nota{color:var(--ink2)}
+code{padding:1px 6px;border-radius:6px;background:var(--ambar);color:var(--ambar-ink);font-size:.92em;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<main>
+  <section id="pc" hidden>
+    <h2>El Explorador se abre en su propia ventana</h2>
+    <p>Podés dejarlo al lado de otra app del portal. Con la tecla Windows y las flechas izquierda o derecha, cada ventana ocupa media pantalla.</p>
+    <button class="p-btn" id="abrir" type="button">Abrir el Explorador</button>
+    <p class="nota" id="aviso" role="status"></p>
+    <h3>Si no se abre: instalarlo en esta PC</h3>
+    <p>Se hace una sola vez en cada PC.</p>
+    <ol>
+      <li>Abrí en OneDrive la carpeta <code>App_explorador</code>, después <code>ExploradorTobares_LogoTigre</code> y <code>ExploradorTobares</code>.</li>
+      <li>Hacé doble clic en <code>INSTALAR.bat</code> y esperá a que diga «Listo».</li>
+      <li>Volvé acá y tocá «Abrir el Explorador». La primera vez el navegador pregunta si querés abrirlo: marcá que lo permita siempre y tocá «Abrir».</li>
+    </ol>
+    <p class="nota">Si después movés la carpeta de lugar, hacé doble clic otra vez en <code>INSTALAR.bat</code>.</p>
+  </section>
+  <section id="otro" hidden>
+    <h2>El Explorador funciona solo en la PC</h2>
+    <p>Entra a los discos y a la red de la PC, y eso no se puede hacer desde este equipo. Abrí el portal en tu PC con Windows y tocá «Explorador Tobares».</p>
+    <p>Para ver tus archivos de OneDrive en el celular o la tablet, usá la app de OneDrive.</p>
+  </section>
+</main>
+
+<template id="ayuda">
+  <h3>Qué hace</h3>
+  <p>Abre el Explorador Tobares, el programa de tu PC para manejar los discos, OneDrive y los servidores de red. Tus archivos no pasan por el portal ni por internet.</p>
+  <h3>Abrirlo</h3>
+  <p>Desde la portada del portal, tocá «Explorador Tobares». Se abre en una ventana aparte y en el mismo modo, día o noche, que tenga el portal. También se abre con el ícono del escritorio.</p>
+  <h3>Tenerlo al lado de otra app</h3>
+  <p>Abrí el Explorador, volvé al portal y abrí la otra app. Con la tecla Windows y las flechas izquierda o derecha, cada ventana ocupa media pantalla.</p>
+  <h3>Cómo se usa</h3>
+  <p>El manual completo está adentro del Explorador, en su botón «?».</p>
+  <h3>Celular y tablet</h3>
+  <p>Por ahora funciona solo en la PC con Windows.</p>
+  <h3>Sin internet</h3>
+  <p>Sí. Hace falta la red para los servidores, e internet para los archivos que están solo en OneDrive.</p>
+</template>
+
+<script src="../../comun/comun.js"></script>
+<script src="../../librerias/supabase/supabase.js"></script>
+<script src="../../comun/ingreso.js"></script>
+<script>
+Portal.encabezado({ titulo: 'Explorador Tobares' });
+Portal.sinInternet();
+document.getElementById(Portal.EN_WINDOWS ? 'pc' : 'otro').hidden = false;
+document.getElementById('abrir').onclick = () => {
+  document.getElementById('aviso').textContent = 'Abriendo el Explorador. Si el navegador pregunta, tocá «Abrir».';
+  Portal.abrirExplorador();
+};
+</script>
+</body>
+</html>

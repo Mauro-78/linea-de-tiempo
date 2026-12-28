@@ -80,11 +80,12 @@
     "id": "explorador",
     "seccion": "Mis herramientas",
     "nombre": "Explorador Tobares",
-    "descripcion": "Los discos, OneDrive y la red de la PC.",
+    "descripcion": "Los discos, OneDrive y la red de la PC, en una ventana aparte.",
     "icono": "iconos/explorador.svg",
     "carpeta": "apps/explorador/",
     "sinConexion": "sí",
     "ayudantePC": true,
-    "lista": false
+    "programaPC": true,
+    "lista": true
   }
 ]

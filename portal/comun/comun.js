@@ -83,5 +83,12 @@
     } catch (e) { console.warn('No se pudo preparar el uso sin internet', e); }
   }
 
-  window.Portal = { RAIZ, crear, encabezado, sinInternet };
+  // El Explorador es un programa de la PC. INSTALAR.bat le enseña a Windows a abrirlo con este enlace,
+  // que solo lleva el modo día o noche. La página no puede saber si se abrió ni ver los archivos.
+  const EN_WINDOWS = /Windows/.test(navigator.userAgent);
+  function abrirExplorador() {
+    location.href = 'explorador-tobares:' + (document.documentElement.dataset.theme === 'dark' ? 'noche' : 'dia');
+  }
+
+  window.Portal = { RAIZ, EN_WINDOWS, abrirExplorador, crear, encabezado, sinInternet };
 })();
