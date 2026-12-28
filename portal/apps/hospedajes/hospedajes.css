@@ -68,6 +68,13 @@ textarea{resize:vertical}
 .fila{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .fila.fin{justify-content:flex-end}
 .pila{display:grid;gap:8px}
+#nError{min-height:24px;margin:6px 0;font-weight:600}
+#nSinRed{margin:8px 0 0}
+#nLista{margin:0 0 14px;padding:0;list-style:none}
+#nLista li{display:flex;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+#nLista div{flex:1}
+#nLista span{display:block;font-size:14px;color:var(--ink2);overflow-wrap:anywhere}
+#nLista button{flex:none;width:44px;height:44px;border:0;border-radius:8px;background:transparent;cursor:pointer}
 #busy[open]{display:flex;align-items:center;gap:14px}
 .spin{flex:none;width:26px;height:26px;border:3px solid var(--line);border-top-color:var(--acc);border-radius:50%;animation:girar 1s linear infinite}
 @keyframes girar{to{transform:rotate(360deg)}}
@@ -90,7 +97,7 @@ textarea{resize:vertical}
 @media(max-width:640px){
   #app{padding:10px 10px 24px}
   .barra{display:grid;grid-template-columns:1fr 1fr;align-items:stretch}
-  .barra label{grid-column:1/-1;max-width:none}
+  .barra label,#btnDownload{grid-column:1/-1;max-width:none}
   .panel{padding:12px 10px}
   #form{grid-template-columns:1fr}
   .thumb{width:calc(50% - 4px)}

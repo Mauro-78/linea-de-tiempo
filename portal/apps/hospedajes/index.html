@@ -19,6 +19,7 @@
     <button class="btn" type="button" id="btnExcel">Agregar vivienda (Excel)</button>
     <button class="btn" type="button" id="btnOpen">Abrir PPT existente</button>
     <button class="btn" type="button" id="btnNew" disabled>Empezar de nuevo</button>
+    <button class="btn" type="button" id="btnNumeros">Números asignados</button>
     <button class="btn main" type="button" id="btnDownload" disabled>Descargar PPT</button>
   </div>
   <div id="empty">
@@ -62,6 +63,17 @@
   <h2></h2><p></p>
   <div class="fila fin"><button class="btn" value="no">Cancelar</button><button class="btn main" value="si"></button></div>
 </form></dialog>
+<dialog class="cuadro" id="numero"><form>
+  <h2>Número de la vivienda</h2><p><b id="nCasa"></b></p><p id="nTexto"></p>
+  <label class="fld">WHQ / N° Local <input id="nNumero" autocomplete="off"></label>
+  <p class="hint" id="nSinRed">Estás sin conexión. Si en otro equipo ya se usó ese número, te aviso cuando vuelva internet.</p>
+  <p id="nError" role="alert"></p>
+  <div class="fila fin"><button class="btn" type="button" id="nOtra"></button><button class="btn" type="button" id="nCancelar">No cargarla</button><button class="btn main">Usar este número</button></div>
+</form></dialog>
+<dialog class="cuadro" id="numeros">
+  <h2>Números asignados</h2><p id="nProximo"></p><ul id="nLista"></ul>
+  <div class="fila fin"><button class="btn main" type="button" id="nCerrar">Cerrar</button></div>
+</dialog>
 <dialog class="cuadro" id="which"><h2>¿Qué fotos querés elegir?</h2><div class="pila">
   <button class="btn" type="button" data-s="ext">Fotos de la vivienda exteriormente</button>
   <button class="btn" type="button" data-s="amb">Fotos de los ambientes</button>
@@ -87,6 +99,14 @@
     <li>Revisá los textos en <b>Datos de la vivienda</b>.</li>
     <li>Tocá <b>Descargar PPT</b> y guardalo en la carpeta de la provincia.</li>
   </ol>
+  <h3>El número de cada vivienda</h3>
+  <p>Si el Excel no trae el WHQ, la app te propone el próximo número libre (S/N0001, S/N0002…) y vos lo confirmás. Si la vivienda tiene su WHQ verdadero, escribilo en su lugar.</p>
+  <ul>
+    <li>Cada vivienda conserva su número: si volvés a cargar su Excel, no hace falta elegirlo otra vez. Se la reconoce por el circuito y la dirección.</li>
+    <li>Si un número ya es de otra vivienda, te avisa.</li>
+    <li><b>Números asignados</b> muestra todos y cuál es el próximo. Con la ✕ se quita uno anotado por error.</li>
+    <li>Es la misma lista en la PC y en el celular. Tus Excel no se modifican.</li>
+  </ul>
   <h3>Acomodar las fotos</h3>
   <ul>
     <li><b>Mover o acercar:</b> tocá la foto en la vista previa, o el botón ✥ de su miniatura. El tamaño del recuadro no cambia.</li>
@@ -101,7 +121,8 @@
   <h3>Lo que estás armando</h3>
   <p>Queda guardado solo en este equipo, aunque cierres la app, y aparece cuando volvés a entrar. No pasa de un equipo a otro: para eso llevá el PPT. <b>Empezar de nuevo</b> deja todo vacío. Si cerrás sesión en el portal, se borra; los PPT que descargaste, no.</p>
   <h3>Sin internet</h3>
-  <p>Sí, funciona entera. Los Excel, las fotos y los PPT se trabajan en tu equipo y no se suben a ningún lado.</p>
+  <p>Sí, funciona entera. Los Excel, las fotos y los PPT se trabajan en tu equipo y no se suben a ningún lado. Lo único que se guarda en tu base es la lista de números, con el circuito, la provincia, la zona y la dirección de cada vivienda.</p>
+  <p>Los números que des sin conexión suben solos cuando vuelve internet. Si en otro equipo ya se había usado el mismo, te avisa y le da el siguiente.</p>
   <h3>En el celular</h3>
   <p>Funciona igual. Con muchas viviendas y fotos conviene la PC, porque el celular tiene menos memoria.</p>
   <h3>Qué no puede</h3>
@@ -116,6 +137,7 @@
 <script src="../../librerias/pdfjs/pdf.min.js"></script>
 <script src="diapositivas.js"></script>
 <script src="pptx.js"></script>
+<script src="numeros.js"></script>
 <script src="hospedajes.js"></script>
 </body>
 </html>
