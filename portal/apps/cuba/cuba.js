@@ -37,7 +37,9 @@
   const filtroDe = p => p.tipo !== AH ? 'v-otros' : p.color === 'rojo' ? 'v-rojos' : 'v-verdes';
   const visible = p => $(filtroDe(p)).getAttribute('aria-pressed') === 'true';
   const claseMarca = p => 'marca' + (p.tipo === AH ? ' ah' : '') + (p.color ? ' ' + p.color : '');
-  const queEs = p => [p.tipo === AH && p.color ? `${TIPOS.ah} (${p.color})` : TIPOS[p.tipo], zonas.get(p.iso)?.nombre].filter(Boolean).join(' · ');
+  // Verde: ya enviaron la evaluación del AH. Rojo: falta.
+  const EVALUACION = { verde: 'Evaluación enviada', rojo: 'Falta la evaluación' };
+  const queEs = p => [TIPOS[p.tipo], p.tipo === AH && EVALUACION[p.color], zonas.get(p.iso)?.nombre].filter(Boolean).join(' · ');
 
   function pintar() {
     const tinta = getComputedStyle(document.documentElement).getPropertyValue('--ink').trim();
@@ -72,7 +74,7 @@
     const ps = datos.puntos.filter(p => isos.includes(p.iso));
     const ah = ps.filter(p => p.tipo === AH).length;
     const rojos = ps.filter(p => p.tipo === AH && p.color === 'rojo').length;
-    return `${ah} AH${ah ? ` (${plural(ah - rojos, 'verde', 'verdes')}, ${plural(rojos, 'rojo', 'rojos')})` : ''} · ${plural(ps.length - ah, 'otro punto', 'otros puntos')}`;
+    return `${ah} AH${ah ? ` (${plural(ah - rojos, 'enviada', 'enviadas')}, ${plural(rojos, 'falta', 'faltan')})` : ''} · ${plural(ps.length - ah, 'otro punto', 'otros puntos')}`;
   };
   const listaProvincias = isos => crear('ul', {}, ...isos.map(iso =>
     item(muestra(repDe(iso)), zonas.get(iso).nombre, cuenta([iso]), () => elegir({ iso }))));
