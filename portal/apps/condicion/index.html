@@ -20,11 +20,11 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v3M8.500 20h7M7.500 13.500V10L12 7.500l4.500 2.500v3.500z"/></svg>
     <h2>Abrí el ppt de Condición de AH</h2>
     <button class="btn main" id="abrir" type="button">Elegir el ppt</button>
-    <p class="hint">En la PC también podés arrastrarlo hasta acá. El archivo no sale de este equipo, y el original no se toca: al guardar se arma uno nuevo.</p>
+    <p class="hint">En la PC también podés arrastrarlo hasta acá. El ppt no sale de este equipo, y el original no se toca: al guardar se arma uno nuevo. Al Mapa de Cuba pasa solo una imagen de cada diapositiva.</p>
   </div>
   <div class="trabajo">
     <div class="barra">
-      <div><span id="nombre"></span><span id="estado" role="status"></span></div>
+      <div><span id="nombre"></span><span id="estado" role="status"></span><span id="al-mapa"></span></div>
       <div class="fila">
         <button class="btn" id="cerrar" type="button">Cerrar</button>
         <button class="btn main" id="guardar" type="button" disabled>Guardar ppt nuevo</button>
@@ -73,7 +73,7 @@
 
 <template id="ayuda">
   <h3>Qué hace</h3>
-  <p>Abre el ppt «Condición de AH», te deja cambiar los datos y las fotos de cada Salón de Asambleas, y guarda un ppt nuevo. El archivo no sale de este equipo.</p>
+  <p>Abre el ppt «Condición de AH», te deja cambiar los datos y las fotos de cada Salón de Asambleas, y guarda un ppt nuevo. El ppt no sale de este equipo.</p>
   <h3>Abrir el ppt</h3>
   <p>Tocá <b>Elegir el ppt</b> y buscá la última versión. En la PC también podés arrastrarlo. Tiene que ser .pptx y sin contraseña.</p>
   <h3>Ir de una diapositiva a otra</h3>
@@ -93,16 +93,24 @@
   </ul>
   <h3>Guardar</h3>
   <p><b>Guardar ppt nuevo</b> arma otro archivo con la fecha de hoy en el nombre. En la PC elegís dónde; en el celular puede quedar en Descargas. El original solo cambia si elegís guardar encima de él.</p>
+  <h3>Las diapositivas en el Mapa de Cuba</h3>
+  <ul>
+    <li>De cada AH se guarda una imagen liviana de su diapositiva, para verla en el Mapa de Cuba, en «Evaluaciones (LCA)». Las imágenes quedan en tu espacio privado del portal: solo las ves vos.</li>
+    <li><b>Al abrir un ppt</b> se suman solas las que falten. Si hay distintas, te pregunta: actualizá solo si es tu ppt más nuevo.</li>
+    <li><b>Al guardar</b> se actualizan solas las que cambiaste. Si cambiaste el ppt en PowerPoint, abrilo acá una vez.</li>
+    <li>Cada diapositiva se reconoce por su código WHQ. Si no lo tiene, o hay dos con el mismo, te avisa cuáles no se pasaron.</li>
+    <li>Mientras se pasan podés seguir trabajando. Si salís antes, se completan la próxima vez que abras el ppt.</li>
+  </ul>
   <h3>Si se cierra sin guardar</h3>
   <p>Los cambios quedan en este equipo y al volver a entrar seguís donde estabas. Esa copia se borra al guardar, al tocar <b>Cerrar</b> o al cerrar sesión en el portal. Si abrís la app en dos pestañas, solo la primera guarda copia.</p>
   <h3>Qué no hace</h3>
   <ul>
     <li>No agrega, borra ni reordena diapositivas, y no cambia tamaños ni colores. Eso se hace en PowerPoint.</li>
     <li>La vista es parecida a PowerPoint, no idéntica: puede variar un poco la letra.</li>
-    <li>No actualiza el Mapa de Cuba ni sus evaluaciones: son cosas separadas.</li>
+    <li>En el Mapa de Cuba solo cambia las diapositivas: los datos de cada AH y sus evaluaciones se manejan ahí.</li>
   </ul>
   <h3>Sin internet</h3>
-  <p>Sí. Hace falta que el ppt esté guardado en el equipo, no solo en OneDrive.</p>
+  <p>Sí. Hace falta que el ppt esté guardado en el equipo, no solo en OneDrive. Las diapositivas para el Mapa de Cuba esperan y se suben solas cuando vuelve internet, con esta app abierta. Si antes cerrás sesión, abrí de nuevo el ppt.</p>
 </template>
 
 <script src="../../comun/comun.js"></script>
@@ -112,6 +120,7 @@
 <script src="paquete.js"></script>
 <script src="diapositiva.js"></script>
 <script src="ajuste.js"></script>
+<script src="almapa.js"></script>
 <script src="pantalla.js"></script>
 </body>
 </html>

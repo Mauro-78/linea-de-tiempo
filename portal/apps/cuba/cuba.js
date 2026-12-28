@@ -19,7 +19,7 @@
   // En «general» todos los salones van del mismo color. «hospedajes» tiene sus propios puntos.
   let capa = 'lca';
   try { const p = localStorage.getItem(PESTANA); if (['general', 'hospedajes'].includes(p)) capa = p; } catch (e) {}
-  const VACIO = { representantes: [], provincias: [], puntos: [], estados: [], hospedajes: [] };
+  const VACIO = { representantes: [], provincias: [], puntos: [], estados: [], hospedajes: [], diapositivas: [] };
   let datos = VACIO;
   let viviendas = []; // los hospedajes, con la misma forma que los demás puntos
   const enHospedajes = () => capa === 'hospedajes';
@@ -167,18 +167,30 @@
   // El botón que abre las diapositivas de un hospedaje.
   function presentacion(p) {
     if (!p.presentacion) return crear('p', { textContent: 'Todavía no tiene presentación. Se guarda al descargar o abrir su PPT en Hospedajes.' });
-    const b = crear('button', { type: 'button', className: 'p-btn', textContent: 'Ver la presentación', onclick: () => verPresentacion(p) });
+    const b = crear('button', { type: 'button', className: 'p-btn', textContent: 'Ver la presentación', onclick: () => verPresentacion(p, Hospedaje.rutas(p.numero).map(ruta => ({ espacio: 'hospedajes', ruta, version: p.presentacion }))) });
     b.dataset.clave = 'presentacion/' + p.id;
     return crear('div', { className: 'evaluacion' }, b);
   }
 
+  // La diapositiva de un salón en el ppt «Condición de AH» (tabla cuba_diapositivas, la llena esa app). Se busca por el
+  // código, el del mapa y los de sus otros nombres: si el salón figura con dos códigos, puede tener dos.
+  function diapositiva(p) {
+    const codigos = [p.nombre, p.otros_nombres].join(' ').match(/\b[A-Z]{3}\d{4}\b/g) || [];
+    const suyas = datos.diapositivas.filter(d => codigos.includes(d.codigo));
+    if (!suyas.length) return p.tipo === AH ? crear('p', { textContent: 'Todavía no tiene diapositiva. Se guarda al abrir el ppt en Condición de AH.' }) : '';
+    const b = crear('button', { type: 'button', className: 'volver', textContent: suyas.length > 1 ? `Ver sus ${suyas.length} diapositivas` : 'Ver la diapositiva',
+      onclick: () => verPresentacion(p, suyas.map(d => ({ espacio: 'cuba-diapositivas', ruta: d.codigo, version: d.actualizado }))) });
+    b.dataset.clave = 'diapositiva/' + p.id;
+    return crear('div', { className: 'evaluacion' }, b);
+  }
+
   // Las que ya se vieron quedan en el equipo, para verlas sin internet. Se borran al cerrar sesión, en comun/ingreso.js.
-  async function imagenDe(ruta, version) {
-    const base = new URL('presentacion/' + ruta, location.href).href, clave = base + '?' + encodeURIComponent(version);
+  async function imagenDe({ espacio, ruta, version }) {
+    const base = new URL('presentacion/' + espacio + '/' + ruta, location.href).href, clave = base + '?' + encodeURIComponent(version);
     const guardadas = await window.caches?.open('cuba-presentaciones').catch(() => null);
     const vista = await guardadas?.match(clave);
     if (vista) return vista.blob();
-    const { data, error } = await sb.storage.from('hospedajes').download(ruta);
+    const { data, error } = await sb.storage.from(espacio).download(ruta);
     if (error) throw error;
     try {
       await guardadas?.delete(base, { ignoreSearch: true });
@@ -187,13 +199,13 @@
     return data;
   }
   let abierta = 0; // para no mezclar imágenes si se cierra una y se abre otra enseguida
-  async function verPresentacion(p) {
+  async function verPresentacion(p, imagenes) {
     const d = $('presentacion'), lugar = $('diapositivas'), esta = ++abierta;
     $('presentacion-titulo').textContent = p.nombre;
     lugar.replaceChildren(crear('p', { textContent: 'Abriendo…' }));
     d.showModal();
     try {
-      const blobs = await Promise.all(Hospedaje.rutas(p.numero).map(r => imagenDe(r, p.presentacion)));
+      const blobs = await Promise.all(imagenes.map(imagenDe));
       if (esta !== abierta || !d.open) return;
       lugar.replaceChildren(...blobs.map((b, i) => {
         const img = crear('img', { src: URL.createObjectURL(b), alt: `Diapositiva ${i + 1} de ${p.nombre}` });
@@ -203,7 +215,7 @@
       lugar.scrollTop = 0;
     } catch (e) {
       console.warn('Presentación', e);
-      if (esta === abierta) lugar.replaceChildren(crear('p', { textContent: navigator.onLine ? 'No se pudo abrir la presentación. Probá de nuevo en un momento.' : 'Esta presentación todavía no se vio en este equipo. Conectate a internet para abrirla.' }));
+      if (esta === abierta) lugar.replaceChildren(crear('p', { textContent: navigator.onLine ? 'No se pudo abrir. Probá de nuevo en un momento.' : 'Todavía no se vio en este equipo. Conectate a internet para abrirla.' }));
     }
   }
   $('presentacion').onclose = () => { for (const i of $('diapositivas').querySelectorAll('img')) URL.revokeObjectURL(i.src); $('diapositivas').replaceChildren(); };
@@ -213,6 +225,7 @@
     ...(p.tipo === 'hospedaje' ? [presentacion(p)] : []),
     ...(p.lat === undefined ? [crear('p', { textContent: 'No se puede marcar en el mapa: revisá sus coordenadas en Hospedajes.' })] : []),
     ...(p.tipo === AH && capa === 'lca' && estadoDe(p) ? [evaluacion(p)] : []),
+    ...(capa === 'lca' ? [diapositiva(p)] : []),
     ...otrosNombres(p).map(n => crear('p', { className: 'dato' }, crear('b', { textContent: 'También figura como: ' }), n)),
     ...(p.detalle || (otrosNombres(p).length ? '' : 'No tiene más datos.')).split('\n').filter(Boolean).map(l => {
       const [, rotulo, valor] = l.match(/^([^:]{3,40}): (.+)$/) || [];
@@ -424,8 +437,8 @@
     try {
       await subir();
       const antes = ediciones;
-      const [representantes, provincias, puntos, estados, hospedajes] = await Promise.all([
-        tabla('cuba_representantes', 'orden'), tabla('cuba_provincias', 'iso'), tabla('cuba_puntos', 'nombre', 'id'), tabla('cuba_estados', 'capa', 'punto_id'), tabla('hospedajes_fichas', 'numero')]);
+      const [representantes, provincias, puntos, estados, hospedajes, diapositivas] = await Promise.all([
+        tabla('cuba_representantes', 'orden'), tabla('cuba_provincias', 'iso'), tabla('cuba_puntos', 'nombre', 'id'), tabla('cuba_estados', 'capa', 'punto_id'), tabla('hospedajes_fichas', 'numero'), tabla('cuba_diapositivas', 'codigo')]);
       // Lo que se tocó en este equipo mientras tanto, o todavía no subió, vale más que lo que llegó.
       for (const e of estados) {
         if (ediciones !== antes) e.color = colorDe({ id: e.punto_id }, e.capa) ?? e.color;
@@ -434,7 +447,7 @@
       const claves = new Set(estados.map(e => e.capa + '/' + e.punto_id));
       for (const clave of Object.keys(cambios)) if (!claves.has(clave)) delete cambios[clave];
       guardarCambios();
-      usar({ representantes, provincias, puntos, estados, hospedajes });
+      usar({ representantes, provincias, puntos, estados, hospedajes, diapositivas });
       guardarCopia();
       avisarCambios();
       $('estado').textContent = '';

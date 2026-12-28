@@ -14,9 +14,9 @@ function avisar(texto, fijo = false) {
   if (!fijo) relojAviso = setTimeout(() => { $('aviso').hidden = true; }, 4000 + texto.length * 45);
 }
 $('aviso').onclick = () => { $('aviso').hidden = true; };
-function preguntar(titulo, texto, si) {
+function preguntar(titulo, texto, si, no = 'Cancelar') {
   const d = $('pregunta');
-  d.querySelector('h2').textContent = titulo; d.querySelector('p').textContent = texto; d.querySelector('.main').textContent = si;
+  d.querySelector('h2').textContent = titulo; d.querySelector('p').textContent = texto; d.querySelector('.main').textContent = si; d.querySelector('[value=no]').textContent = no;
   d.returnValue = 'no'; d.showModal();
   return new Promise(ok => d.addEventListener('close', () => ok(d.returnValue === 'si'), { once: true }));
 }
@@ -80,6 +80,7 @@ async function abrir(f) {
     originales.clear(); quitadas.clear(); porCopiar.clear(); extras = []; clearTimeout(espera); espera = null;
     await mostrar(paq, f.name);
     Paquete.copia.borrar().catch(() => {});
+    AlMapa.revisar(f);
   });
 }
 // Pone la fecha de hoy: cambia la que ya tenga el nombre, o la agrega al final.
@@ -115,6 +116,7 @@ $('guardar').onclick = () => tarea('Armando el ppt nuevo…', async () => {
   // Se sigue trabajando sobre el ppt recién guardado.
   P.paq = await Paquete.abrir(guardado || blob);
   P.nombre = nombre; P.sucio = P.copiado = false; quitadas.clear();
+  AlMapa.revisar(guardado || blob, P.lista.filter(d => d.cambio).map(AlMapa.codigo).filter(Boolean));
   P.lista.forEach(d => { d.cambio = false; });
   $('nombre').textContent = nombre; marcar();
   Paquete.copia.borrar().catch(() => {});
@@ -320,6 +322,7 @@ async function ajustar(d, { foto, sitio, archivo, rot }) {
 }
 
 /* ---------- al entrar ---------- */
+AlMapa.alContar(texto => { $('al-mapa').textContent = texto; });
 // Si quedó un trabajo sin guardar en este equipo, se sigue desde ahí.
 const alEntrar = tarea('', async () => {
   const m = await Paquete.copia.empezar().catch(e => { console.warn(e); return null; });
@@ -333,3 +336,4 @@ const alEntrar = tarea('', async () => {
   await mostrar(paq, e.nombre, e.actual);
   return 'Seguís donde habías quedado, con los cambios sin guardar.';
 });
+alEntrar.then(AlMapa.retomar);

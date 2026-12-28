@@ -323,5 +323,5 @@ const Diapo = (() => {
     c.append(t);
   }
 
-  return { presentacion, una, escribir, titulo, cuadros, fotos, nombre, id, datos, lugar, archivoDe, recorte, texto, escribirTexto, ponerRecorte, ponerArchivo, fotoNueva, enUso, declararTipo, dibujar };
+  return { presentacion, una, escribir, titulo, buscar, cuadros, fotos, nombre, id, datos, lugar, archivoDe, recorte, texto, escribirTexto, ponerRecorte, ponerArchivo, fotoNueva, enUso, declararTipo, dibujar };
 })();
