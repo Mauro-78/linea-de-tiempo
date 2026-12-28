@@ -1,7 +1,7 @@
 // Lo que hace andar el portal sin internet.
 // IMPORTANTE: con cada cambio en el portal hay que subir el número de VERSION;
 // así los equipos que ya lo tienen avisan que hay una versión nueva.
-const VERSION = 36;
+const VERSION = 37;
 const PREFIJO = 'portal-';
 const CACHE = PREFIJO + 'v' + VERSION;
 // Lo que descarga «Quitar fondo» para las fotos (78 MB). Se conserva entre versiones del portal.
@@ -52,6 +52,7 @@ const ARCHIVOS = [
   'apps/cuba/cuba.js',
   'apps/cuba/excel.js',
   'apps/cuba/nombres.js',
+  'apps/cuba/fr.js',
   'apps/cuba/provincias.json',
   'apps/hospedajes/',
   'apps/hospedajes/hospedajes.css',

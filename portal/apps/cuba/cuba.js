@@ -55,10 +55,9 @@
   const libres = () => [...zonas.keys()].filter(iso => !repDe(iso));
   const SIN_REP = { id: null, nombre: 'Sin representante' };
   const isosDe = rep => rep.id === null ? libres() : datos.provincias.filter(p => p.representante_id === rep.id && zonas.has(p.iso)).map(p => p.iso);
-  const color = rep => {
-    const i = datos.representantes.indexOf(rep);
-    return getComputedStyle(document.documentElement).getPropertyValue('--r' + (i < 0 ? 0 : i % 5 + 1)).trim();
-  };
+  // Según su número, así cada uno conserva su color cuando se suma o se quita otro. Sin número, gris.
+  const colorDeFR = id => getComputedStyle(document.documentElement).getPropertyValue('--r' + (id ? (id - 1) % 8 + 1 : 0)).trim();
+  const color = rep => colorDeFR(rep?.id);
   const puntosDe = iso => puntos().filter(p => p.iso === iso);
   const filtroDe = p => p.tipo === 'hospedaje' ? 'v-hospedajes' : p.tipo !== AH ? 'v-otros' : capa === 'general' ? 'v-ah' : colorDe(p) === 'rojo' ? 'v-rojos' : 'v-verdes';
   const visible = p => $(filtroDe(p)).getAttribute('aria-pressed') === 'true';
@@ -261,7 +260,7 @@
       boton.dataset.clave = 'todos/' + rep.id;
       contenido = crear('ul', {}, crear('li', { className: 'todos' }, boton, crear('p', { textContent: cuenta(isos) })), ...isos.map(itemProvincia));
     }
-    return item('rep/' + rep.id, muestra(rep), rep.nombre, si ? '' : isos.map(i => zonas.get(i).nombre).join(', '),
+    return item('rep/' + rep.id, muestra(rep), rep.nombre, si ? '' : isos.map(i => zonas.get(i).nombre).join(', ') || 'Sin provincias',
       () => elegir(si ? null : { rep }), contenido);
   }
 
@@ -286,7 +285,11 @@
     const sueltos = puntos().filter(p => !p.iso);
     const inicio = crear('button', { type: 'button', className: 'volver', textContent: 'Ver toda Cuba', onclick: () => elegir(null) });
     inicio.hidden = !elegido && abierto.rep === undefined;
-    d.replaceChildren(crear('div', { className: 'titulo' }, crear('h2', { textContent: 'Representantes' }), inicio),
+    const cambiar = crear('button', { type: 'button', className: 'volver', textContent: 'Cambiar', onclick: cambiarFR });
+    cambiar.setAttribute('aria-label', 'Cambiar los representantes y sus provincias');
+    cambiar.dataset.clave = 'cambiar';
+    cambiar.hidden = !datos.provincias.length;
+    d.replaceChildren(crear('div', { className: 'titulo' }, crear('h2', { textContent: 'Representantes' }), cambiar, inicio),
       crear('ul', { className: 'arbol' }, ...grupos.map(itemRepresentante),
         ...(sueltos.length ? [crear('li', { className: 'rotulo', textContent: 'Sin provincia: revisala en Hospedajes' }), ...sueltos.map(itemPunto)] : [])));
     const ahora = clave && botonDe(clave);
@@ -370,10 +373,14 @@
 
   let cambios = {}, ultimoCambio = null, ediciones = 0;
   try { cambios = JSON.parse(localStorage.getItem(CAMBIOS)) || {}; } catch (e) {}
+  const CAMBIOS_FR = 'portal_cuba_fr_cambios'; // los representantes y provincias que todavía no subieron; tampoco se borran al salir
+  let cambiosFR = FR.VACIO;
+  try { cambiosFR = JSON.parse(localStorage.getItem(CAMBIOS_FR)) || FR.VACIO; } catch (e) {}
+  const guardarCambiosFR = c => { if (FR.hay(c)) localStorage.setItem(CAMBIOS_FR, JSON.stringify(c)); else localStorage.removeItem(CAMBIOS_FR); };
   const guardarCambios = () => localStorage.setItem(CAMBIOS, JSON.stringify(cambios));
   const guardarCopia = () => { try { localStorage.setItem(COPIA, JSON.stringify(datos)); } catch (e) {} };
   const avisarCambios = () => {
-    const n = Object.keys(cambios).length;
+    const n = Object.keys(cambios).length + FR.hay(cambiosFR);
     $('sin-subir').textContent = n ? plural(n, 'cambio guardado en este equipo, sin subir.', 'cambios guardados en este equipo, sin subir.') + ' Se sube solo cuando haya conexión.' : '';
   };
 
@@ -398,6 +405,32 @@
     subir();
   }
 
+  function cambiarFR() {
+    const orden = z => Hospedaje.provincias.findIndex(n => llano(n) === llano(z.nombre)); // de oeste a este
+    FR.abrir(datos, [...zonas].map(([iso, z]) => ({ iso, nombre: z.nombre, lugar: orden(z) })).sort((a, b) => a.lugar - b.lugar), colorDeFR, c => {
+      const todos = FR.juntar(cambiosFR, c);
+      try { guardarCambiosFR(todos); } catch (e) { return false; }
+      cambiosFR = todos;
+      ediciones++;
+      usar({ ...datos, ...FR.aplicar(datos, c) });
+      if (!repAbierto()) elegir(null);
+      guardarCopia();
+      avisarCambios();
+      subir();
+      return true;
+    });
+  }
+  const repAbierto = () => [undefined, null].includes(abierto.rep) || datos.representantes.some(r => r.id === abierto.rep);
+
+  async function subirFR() {
+    while (FR.hay(cambiosFR)) {
+      const van = cambiosFR;
+      const { error } = await sb.rpc('cuba_guardar_fr', { p_nombres: van.nombres, p_provincias: van.provincias, p_quitar: van.quitar }).abortSignal(AbortSignal.timeout(15000));
+      if (error) throw error;
+      if (cambiosFR === van) { cambiosFR = FR.VACIO; guardarCambiosFR(cambiosFR); } // si cambió mientras subía, va otra vuelta
+    }
+  }
+
   let subiendo = false;
   async function subir() {
     if (subiendo || !navigator.onLine || !('entro' in document.documentElement.dataset)) return;
@@ -411,6 +444,7 @@
         if (cambios[clave] === color) { delete cambios[clave]; guardarCambios(); } // si cambió mientras subía, va otra vuelta
       }
     } catch (e) { console.warn('Quedaron cambios sin subir', e); }
+    try { await subirFR(); } catch (e) { console.warn('Quedaron cambios de los FR sin subir', e); }
     subiendo = false;
     avisarCambios();
     if (elegido?.punto) mostrar();
@@ -454,7 +488,9 @@
       const claves = new Set(estados.map(e => e.capa + '/' + e.punto_id));
       for (const clave of Object.keys(cambios)) if (!claves.has(clave)) delete cambios[clave];
       guardarCambios();
-      usar({ representantes, provincias, puntos, estados, hospedajes, diapositivas });
+      usar({ puntos, estados, hospedajes, diapositivas, ...(ediciones !== antes && datos.provincias.length ? { representantes: datos.representantes, provincias: datos.provincias }
+        : FR.aplicar({ representantes, provincias }, cambiosFR)) });
+      if (!repAbierto()) elegir(null);
       guardarCopia();
       avisarCambios();
       $('estado').textContent = '';
@@ -541,7 +577,7 @@
     if (cambios.some(c => c.attributeName === 'data-entro')) entrar();
   }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-entro'] });
   addEventListener('online', () => { subir(); cargar(); });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && Object.keys(cambios).length) subir(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && (Object.keys(cambios).length || FR.hay(cambiosFR))) subir(); });
   new ResizeObserver(() => mapa.invalidateSize()).observe($('mapa'));
 
   // El portal vuelve a marcar la entrada cada vez que revisa la sesión: solo cuenta la primera.

@@ -40,6 +40,23 @@
   </section>
 </main>
 
+<dialog id="fr" aria-labelledby="fr-titulo">
+  <header><h2 id="fr-titulo">Representantes (FR) y sus provincias</h2></header>
+  <div class="cuerpo">
+    <p>Para cambiar un FR por otro, escribí el nombre nuevo encima: conserva sus provincias.</p>
+    <ul id="fr-lista"></ul>
+    <button type="button" class="volver" id="fr-sumar">Sumar un FR</button>
+    <h3>Quién atiende cada provincia</h3>
+    <p id="fr-sueltas"></p>
+    <ul id="fr-provincias"></ul>
+  </div>
+  <footer>
+    <p id="fr-aviso" role="status"></p>
+    <button type="button" class="volver" id="fr-cancelar">Cancelar</button>
+    <button type="button" class="p-btn" id="fr-guardar">Guardar</button>
+  </footer>
+</dialog>
+
 <dialog id="presentacion" aria-labelledby="presentacion-titulo">
   <header><h2 id="presentacion-titulo"></h2><button type="button" class="p-ico" id="presentacion-cerrar" aria-label="Cerrar la presentación">×</button></header>
   <div id="diapositivas"></div>
@@ -63,6 +80,15 @@
     <li>Si tocás una provincia o un punto en el mapa, la lista se abre sola en ese lugar.</li>
     <li><b>Ver toda Cuba</b> cierra todo y vuelve al mapa entero.</li>
   </ul>
+  <h3>Cambiar los representantes (FR) y sus provincias</h3>
+  <p>Al lado de «Representantes», tocá <b>Cambiar</b>. Nada cambia hasta que tocás <b>Guardar</b>.</p>
+  <ul>
+    <li><b>Cambiar uno por otro:</b> escribí el nombre nuevo encima del anterior. Conserva su número y sus provincias.</li>
+    <li><b>Sumar un FR:</b> toma el primer número libre. Después elegile provincias.</li>
+    <li><b>Quitar un FR:</b> con la ×. Sus provincias quedan sin FR hasta que elijas quién las atiende.</li>
+    <li><b>Provincias:</b> en cada una elegí el FR de la lista.</li>
+  </ul>
+  <p>El cambio se ve en los colores y las listas de todas las pestañas, y en el próximo Excel que bajes. No cambia los nombres escritos en el ppt, ni los puntos que marcan dónde está cada representante.</p>
   <h3>Los puntos</h3>
   <p>Los cuadrados son Salones de Asambleas (AH) y los círculos, el resto. En la pestaña <b>Evaluaciones (LCA)</b>, un salón en verde ya envió su evaluación; en rojo, con un punto blanco en el medio, todavía falta. Ahí los círculos conservan el color de tu mapa de Google. Con los botones mostrás u ocultás cada grupo. Tocá un punto para ver su nombre y todos los datos que tenía en tu mapa de Google.</p>
   <h3>Cuando llega una evaluación</h3>
@@ -88,9 +114,9 @@
   <h3>Calles y rutas</h3>
   <p>Muestra abajo el mapa de OpenStreetMap. Necesita internet.</p>
   <h3>Sin internet</h3>
-  <p>Parcial: las provincias, los representantes y los puntos se ven con lo último que se cargó en ese equipo. También podés marcar evaluaciones y bajar el Excel: los cambios quedan guardados y suben solos cuando vuelve internet. Si cambiaste el mismo salón en dos equipos, queda lo último que se subió. Las calles necesitan conexión. Cada presentación o diapositiva se puede ver sin internet después de abrirla una vez en ese equipo.</p>
+  <p>Parcial: las provincias, los representantes y los puntos se ven con lo último que se cargó en ese equipo. También podés marcar evaluaciones, cambiar los FR y bajar el Excel: los cambios quedan guardados y suben solos cuando vuelve internet. Si cambiaste lo mismo en dos equipos, queda lo último que se subió. Las calles necesitan conexión. Cada presentación o diapositiva se puede ver sin internet después de abrirla una vez en ese equipo.</p>
   <h3>Qué no hace todavía</h3>
-  <p>Desde acá no se agregan ni se mueven puntos, ni se cambian los representantes. Los hospedajes se cargan en la app Hospedajes.</p>
+  <p>Desde acá no se agregan ni se mueven puntos. Los hospedajes se cargan en la app Hospedajes.</p>
 </template>
 
 <script src="../../comun/comun.js"></script>
@@ -101,6 +127,7 @@
 <script src="../hospedajes/comunes.js"></script>
 <script src="excel.js"></script>
 <script src="nombres.js"></script>
+<script src="fr.js"></script>
 <script src="cuba.js"></script>
 </body>
 </html>
