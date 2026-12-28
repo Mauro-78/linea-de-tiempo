@@ -29,6 +29,8 @@
 
 .marca{flex:none;display:inline-block;width:13px;height:13px;border:2px solid #fff;border-radius:50%;background:#15292d;box-shadow:0 0 0 1px #15292d}
 .marca.ah{width:18px;height:18px;border-radius:4px;background:#0f5e6b}
+.marca.verde{background:#1c8a4c}
+.marca.rojo{background:radial-gradient(circle,#fff 0 22%,#c4274a 26%)}
 .punto{display:grid;place-items:center}
 .punto.elegido .marca{outline:4px solid var(--acc);outline-offset:2px}
 
