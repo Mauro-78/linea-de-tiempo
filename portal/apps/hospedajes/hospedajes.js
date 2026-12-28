@@ -29,8 +29,13 @@ const $ = s => document.querySelector(s);
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 function toast(msg, ms = 3500) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), ms); }
 function busy(on, msg) { if (msg) $('#busyMsg').textContent = msg; const d = $('#busy'); if (on && !d.open) d.showModal(); if (!on && d.open) d.close(); }
-function preguntar(titulo, texto, si) {
+// Los cuadros se muestran de a uno: si llega otro, espera su turno.
+let turno = Promise.resolve();
+const preguntar = (titulo, texto, si) => turno = turno.then(() => cuadro(titulo, texto, si, true));
+const informar = (titulo, texto) => turno = turno.then(() => cuadro(titulo, texto, 'Entendido', false));
+function cuadro(titulo, texto, si, conCancelar) {
   const d = $('#pregunta');
+  d.querySelector('[value=no]').hidden = !conCancelar;
   d.querySelector('h2').textContent = titulo; d.querySelector('p').textContent = texto; d.querySelector('[value=si]').textContent = si;
   d.returnValue = ''; d.showModal();
   return new Promise(ok => d.addEventListener('close', () => ok(d.returnValue === 'si'), { once: true }));
@@ -171,7 +176,7 @@ async function readExcel(file) {
     const head = rows[hi]; const idx = {};
     for (const [k, re] of COLS) { const i = head.findIndex((h, j) => re.test(String(h)) && !Object.values(idx).includes(j)); if (i >= 0) idx[k] = i; }
     for (const r of rows.slice(hi + 1)) {
-      if (!String(r[idx.whq] ?? '').trim()) continue;
+      if (!['whq', 'circuito', 'direccion'].some(k => String(r[idx[k]] ?? '').trim())) continue; // renglón vacío
       out.push(viviendaFromRow(k => idx[k] === undefined ? '' : r[idx[k]]));
     }
   }
@@ -486,12 +491,89 @@ function renderPreview() {
 }
 function renderAll() { renderList(); renderForm(); renderPhotos(); renderPreview(); $('#btnDownload').disabled = $('#btnNew').disabled = !state.viviendas.length; }
 
+// ---------- números ----------
+const casa = f => [f.circuito, f.zona, f.direccion].filter(Boolean).join(' · ') || 'otra vivienda';
+// Revisa el número de cada vivienda del Excel. Si falta, usa el que ya tenía o propone el que sigue.
+async function numerar(lista) {
+  const listas = [];
+  for (const v of lista) {
+    let motivo = '';
+    if (v.whq) {
+      const otro = Numeros.anotar(v);
+      if (!otro) { listas.push(v); continue; }
+      motivo = `El Excel trae ${v.whq}, pero ese número ya es de ${casa(otro)}.`;
+    }
+    const suyo = Numeros.deLaCasa(v);
+    if (suyo && Numeros.mismaDireccion(suyo, v)) { v.whq = suyo.numero; listas.push(v); continue; }
+    v.whq = await pedirNumero(v, suyo, motivo);
+    if (v.whq) { Numeros.anotar(v); listas.push(v); }
+  }
+  return listas;
+}
+function pedirNumero(v, suyo, motivo) {
+  const d = $('#numero'), inp = $('#nNumero'), error = $('#nError');
+  const libre = Numeros.siguiente(state.viviendas.map(x => x.whq));
+  const seguro = Numeros.conocidos();
+  $('#nCasa').textContent = casa(v);
+  $('#nTexto').textContent = suyo
+    ? `${motivo} Ya hay un hospedaje de ${v.circuito || 'esa dirección'} con el número ${suyo.numero}, con otra dirección: ${suyo.direccion || 'sin dirección'}. Si es la misma vivienda, dejá ese número. Si es otra, le toca ${libre}.`.trim()
+    : seguro ? `${motivo || 'El Excel no trae el WHQ.'} Le toca ${libre}. Si tiene su WHQ verdadero, escribilo en su lugar.`
+      : `${motivo || 'El Excel no trae el WHQ.'} En este equipo todavía no está la lista de números usados. Escribilo si lo sabés, o cancelá y probá con internet.`;
+  $('#nSinRed').hidden = !seguro || navigator.onLine;
+  const otra = $('#nOtra');
+  otra.hidden = !suyo; otra.textContent = `Es otra vivienda: usar ${libre}`;
+  otra.onclick = () => { inp.value = libre; d.querySelector('form').requestSubmit(); };
+  inp.value = suyo ? suyo.numero : seguro ? libre : ''; error.textContent = '';
+  return new Promise(ok => {
+    let elegido = '';
+    d.querySelector('form').onsubmit = e => {
+      e.preventDefault();
+      const n = Numeros.normal(inp.value), usado = Numeros.duenoDe(n);
+      const cargada = state.viviendas.find(x => Numeros.normal(x.whq) === n);
+      const ajena = [usado, cargada].find(f => f && !Numeros.mismaCasa(f, v));
+      if (!n) error.textContent = 'Falta el número.';
+      else if (ajena) error.textContent = `${n} ya es de ${casa(ajena)}.`;
+      else { elegido = n; d.close(); }
+    };
+    $('#nCancelar').onclick = () => d.close();
+    d.addEventListener('close', () => ok(elegido), { once: true });
+    d.showModal();
+  });
+}
+// Sin internet, dos equipos pueden dar el mismo número. Al conectarse, el segundo recibe otro.
+Numeros.alChocar = (f, otro, nuevo) => {
+  const v = state.viviendas.find(x => Numeros.normal(x.whq) === f.numero && Numeros.mismaCasa(x, f));
+  if (v && nuevo) { v.whq = nuevo; markDirty(); renderAll(); }
+  informar('Un número estaba repetido', `${f.numero} ya se había usado para ${casa(otro)}. ` + (nuevo
+    ? `A ${casa(f)} le toca ${nuevo}. Si ya descargaste su PPT, abrilo, cambiale el WHQ y descargalo de nuevo.`
+    : `Revisá el WHQ de ${casa(f)}.`));
+};
+function pintarNumeros() {
+  const lista = Numeros.todos().sort((a, b) => a.numero.localeCompare(b.numero, 'es', { numeric: true })), ul = $('#nLista');
+  const faltan = new Set(Numeros.pendientes().map(f => f.numero));
+  $('#nProximo').textContent = Numeros.conocidos() ? 'El próximo libre es ' + Numeros.siguiente() + '.' : 'Conectate a internet para ver la lista.';
+  ul.replaceChildren(...lista.map(f => {
+    const b = Portal.crear('button', { type: 'button', textContent: '✕', title: 'Quitar este número' });
+    b.setAttribute('aria-label', 'Quitar ' + f.numero);
+    b.onclick = async () => {
+      if (!await preguntar('¿Quitar ' + f.numero + '?', `Era de ${casa(f)}. Quitalo solo si se anotó por error: podría volver a usarse para otra vivienda.`, 'Quitar')) return;
+      try { await Numeros.quitar(f.numero); } catch (e) { toast('No se pudo quitar. Hace falta internet.'); }
+      pintarNumeros();
+    };
+    return Portal.crear('li', {}, Portal.crear('div', {}, Portal.crear('b', { textContent: f.numero }), Portal.crear('span', { textContent: casa(f) + (faltan.has(f.numero) ? ' (falta subirlo)' : '') })), b);
+  }));
+}
+Numeros.alCambiar = () => { if ($('#numeros').open) pintarNumeros(); };
+
 // ---------- acciones ----------
 async function onExcel(files) {
   busy(true, 'Leyendo Excel…');
   try {
     let all = [];
-    for (const f of files) { const l = await readExcel(f); if (!l.length) toast(`${f.name}: no encontré una fila con WHQ.`, 6000); all = all.concat(l); }
+    for (const f of files) { const l = await readExcel(f); if (!l.length) toast(`${f.name}: no encontré ninguna vivienda.`, 6000); all = all.concat(l); }
+    if (all.length) await Numeros.actualizar();
+    busy(false);
+    all = await numerar(all);
     if (all.length) addViviendas(all);
   } catch (e) { toast('No pude leer el Excel: ' + e.message, 7000); }
   finally { busy(false); }
@@ -503,6 +585,8 @@ async function onOpenPptx(file) {
     const saved = await readPptx(file);
     state.provincia = saved.provincia || ''; state.viviendas = saved.viviendas.map(v => ({ ...v, _auto: v._auto || { equipos: false, distribucion: false } }));
     state.sel = state.viviendas.length ? 0 : -1; state.dirty = false;
+    const repetidos = state.viviendas.map(v => [v, Numeros.anotar(v)]).filter(([, otro]) => otro);
+    if (repetidos.length) informar('Hay números repetidos', repetidos.map(([v, otro]) => `${v.whq} de ${casa(v)} ya es de ${casa(otro)}.`).join(' ') + ' Cambiá el WHQ en «Datos de la vivienda».');
     agendarBorrador(); renderAll(); toast(`Abierto: ${state.viviendas.length} vivienda(s) de ${state.provincia}.`);
   } catch (e) { toast(e.message, 7000); }
   finally { busy(false); }
@@ -517,6 +601,8 @@ async function onDownload() {
   const sinWhq = state.viviendas.filter(v => !v.whq); if (sinWhq.length) return toast('Hay una vivienda sin WHQ.');
   const dup = state.viviendas.map(v => v.whq.toLowerCase()).filter((w, i, a) => a.indexOf(w) !== i);
   if (dup.length) return toast('Hay WHQ repetidos: ' + dup.join(', '));
+  const ajenos = state.viviendas.map(v => [v, Numeros.anotar(v)]).filter(([, otro]) => otro);
+  if (ajenos.length && !await preguntar('¿Descargar igual?', ajenos.map(([v, otro]) => `${v.whq} ya es de ${casa(otro)}, y acá lo lleva ${casa(v)}.`).join(' '), 'Descargar igual')) return;
   busy(true, 'Armando el PPT…');
   try {
     const blob = await buildPptx(state, await plantilla);
@@ -543,6 +629,8 @@ const elegir = id => () => { $(id).value = ''; $(id).click(); };
 $('#btnExcel').onclick = $('#btnEmpty').onclick = elegir('#fileExcel');
 $('#btnOpen').onclick = elegir('#filePptx');
 $('#btnNew').onclick = onNew;
+$('#btnNumeros').onclick = () => { pintarNumeros(); $('#numeros').showModal(); Numeros.actualizar(); };
+$('#nCerrar').onclick = () => $('#numeros').close();
 $('#btnDownload').onclick = onDownload;
 $('#fileExcel').onchange = e => e.target.files.length && onExcel([...e.target.files]);
 $('#filePptx').onchange = e => e.target.files.length && onOpenPptx(e.target.files[0]);
@@ -554,6 +642,7 @@ $('#busy').oncancel = e => e.preventDefault();
 (async () => {
   await leerBorrador();
   renderAll();
+  Numeros.actualizar();
   try {
     // Los dibujitos de la vista previa son los mismos que van en el PPT.
     const zip = await JSZip.loadAsync(await plantilla);
