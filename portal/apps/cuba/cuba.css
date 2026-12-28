@@ -64,6 +64,16 @@
 .leaflet-container a.leaflet-popup-close-button{width:40px;height:40px;line-height:40px;color:var(--ink)}
 .leaflet-tooltip.nombre{padding:0;border:0;background:none;box-shadow:none;color:var(--ink);font-size:13px;font-weight:700;text-shadow:0 0 3px var(--bg),0 0 3px var(--bg),0 0 5px var(--bg)}
 .leaflet-tooltip.nombre::before{display:none}
+/* Los nombres con flecha (nombres.js) */
+.nombres-ah>*{position:absolute;left:0;top:0}
+.nombres-ah svg{overflow:visible;pointer-events:none}
+.nombres-ah svg path{fill:var(--ink)}
+.nombres-ah svg .linea{fill:none;stroke:var(--ink);stroke-width:1.500}
+.nombres-ah svg .halo{fill:none;stroke:var(--bg2);stroke-width:4;opacity:.7}
+.nombres-ah div{padding:2px 7px;border:1.5px solid var(--ink);border-radius:6px;background:var(--bg2);color:var(--ink);font-size:13px;font-weight:600;line-height:1.3;white-space:nowrap;cursor:pointer}
+.nombres-ah div:hover{background:var(--ambar);color:var(--ambar-ink)}
+.leaflet-container .faltan-nombres{margin:0;padding:2px 8px;border-radius:0 6px 0 0;background:var(--bg2);color:var(--ink2);font-size:12px;pointer-events:none}
+@media(max-width:760px){.nombres-ah div{padding:1px 5px;font-size:12px}}
 /* De lejos los puntos se achican, y con Cuba entera en el celular los nombres se encimarían: se ven al acercar. */
 .medio .marca{width:10px;height:10px}
 .medio .marca.ah{width:13px;height:13px}

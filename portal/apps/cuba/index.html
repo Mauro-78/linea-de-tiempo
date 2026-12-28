@@ -29,6 +29,7 @@
       <button type="button" id="v-rojos" data-solo="lca" aria-pressed="true"><i class="marca ah rojo"></i>AH: falta la evaluación</button>
       <button type="button" id="v-hospedajes" data-solo="hospedajes" aria-pressed="true"><i class="marca casa"></i>Hospedajes</button>
       <button type="button" id="v-otros" data-solo="general lca" aria-pressed="true"><i class="marca"></i>Otros puntos</button>
+      <button type="button" id="v-nombres" data-solo="general lca" aria-pressed="true">Nombres de los AH</button>
       <button type="button" id="v-zonas" aria-pressed="true">Zonas de representantes</button>
       <button type="button" id="v-calles" aria-pressed="false">Calles y rutas</button>
     </div>
@@ -80,6 +81,8 @@
   <h3>Buscar</h3>
   <p>En <b>Hospedajes</b> busca por número, circuito, zona, dirección o congregación. En las otras pestañas busca salones y lugares.</p>
   <p>Encuentra cada salón por cualquiera de sus nombres: el código WHQ, el pueblo, la finca, el reparto, la calle, las congregaciones que se reúnen ahí o el nombre que tiene en tus carpetas. Podés escribir varias palabras en cualquier orden, enteras o solo el comienzo, con o sin acentos. Debajo de cada resultado se ve entre comillas el otro nombre por el que apareció. Tocalo y se abre en la lista y en el mapa.</p>
+  <h3>Nombres de los AH</h3>
+  <p>Prende y apaga los nombres, cada uno con una flecha hasta su punto, como en la primera diapositiva de «Condición de AH». Están en <b>General</b> y en <b>Evaluaciones (LCA)</b>. Se acomodan solos al mover o acercar el mapa. Si no entran todos, sobre todo en el celular, te avisa cuántos se ven: acercá el mapa y aparecen los demás. Tocá un nombre para abrir ese salón. Ese equipo recuerda si los dejaste prendidos o apagados.</p>
   <h3>Zonas de representantes</h3>
   <p>Prende y apaga los colores de las zonas y los nombres de las provincias, para ver mejor las calles y los detalles del mapa. Los puntos y el borde de cada provincia quedan siempre, y podés seguir tocándolos.</p>
   <h3>Calles y rutas</h3>
@@ -97,6 +100,7 @@
 <script src="../../librerias/leaflet/leaflet.js"></script>
 <script src="../hospedajes/comunes.js"></script>
 <script src="excel.js"></script>
+<script src="nombres.js"></script>
 <script src="cuba.js"></script>
 </body>
 </html>
