@@ -84,8 +84,15 @@ textarea{resize:vertical}
 #fStage.grab{cursor:grabbing}
 #fImg{position:absolute;max-width:none;pointer-events:none}
 #fFrame{position:absolute;border-radius:3px;outline:3px solid #f4ddae;box-shadow:0 0 0 9999px #0e1719a0;pointer-events:none}
+#fFrame i{position:absolute;inset:0}
+#fFrame i::before,#fFrame i::after{content:"";position:absolute;border:0 solid #fffc;filter:drop-shadow(0 0 1px #000)}
+#fFrame i::before{inset:0 33.333%;border-width:0 1px}
+#fFrame i::after{inset:33.333% 0;border-width:1px 0}
+#fFrame.lisa i{display:none}
+#fGrid[aria-pressed=true]{border-color:var(--ambar);background:var(--ambar);color:var(--ambar-ink);font-weight:600}
 #fZoom{flex:1 1 90px;height:44px;accent-color:var(--acc)}
-#fPct{width:52px;text-align:right;font-size:14px}
+#fPct{display:flex;align-items:center;gap:4px}
+#fNum{width:76px;min-height:44px;text-align:right}
 #framer .fila+.fila{margin-top:8px}
 .sep{flex:1}
 

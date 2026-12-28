@@ -82,9 +82,9 @@
 <dialog class="cuadro" id="framer">
   <h2>Encuadrar la foto</h2><div id="fName"></div>
   <p class="hint">Arrastrá la foto para moverla. Se acerca con dos dedos, con la ruedita o con la barra. Lo que queda adentro del marco es lo que se ve en la diapositiva.</p>
-  <div id="fStage"><img id="fImg" alt=""><div id="fFrame"></div></div>
-  <div class="fila"><button class="mini" type="button" id="fMinus" aria-label="Alejar">−</button><input type="range" id="fZoom" min="0" max="1000" aria-label="Acercar o alejar"><button class="mini" type="button" id="fPlus" aria-label="Acercar">+</button><span id="fPct"></span></div>
-  <div class="fila"><button class="mini" type="button" id="fFill">Llenar el recuadro</button><button class="mini" type="button" id="fWhole">Ver la foto entera</button><span class="sep"></span><button class="btn" type="button" id="fCancel">Cancelar</button><button class="btn main" type="button" id="fOk">Listo</button></div>
+  <div id="fStage"><img id="fImg" alt=""><div id="fFrame"><i></i></div></div>
+  <div class="fila"><button class="mini" type="button" id="fMinus" aria-label="Alejar">−</button><input type="range" id="fZoom" min="0" max="1000" aria-label="Acercar o alejar"><button class="mini" type="button" id="fPlus" aria-label="Acercar">+</button><label id="fPct"><input type="number" id="fNum" step="1" inputmode="numeric" aria-label="Tamaño de la foto, en porcentaje">%</label></div>
+  <div class="fila"><button class="mini" type="button" id="fFill">Llenar el recuadro</button><button class="mini" type="button" id="fWhole">Ver la foto entera</button><button class="mini" type="button" id="fGrid" title="Regla de los tercios">Cuadrícula</button><span class="sep"></span><button class="btn" type="button" id="fCancel">Cancelar</button><button class="btn main" type="button" id="fOk">Listo</button></div>
 </dialog>
 <dialog class="cuadro" id="busy"><div class="spin"></div><span id="busyMsg" role="status">Procesando…</span></dialog>
 <div id="toast" role="status"></div>
@@ -118,6 +118,8 @@
   <h3>Acomodar las fotos</h3>
   <ul>
     <li><b>Mover o acercar:</b> tocá la foto en la vista previa, o el botón ✥ de su miniatura. El tamaño del recuadro no cambia.</li>
+    <li><b>Tamaño exacto:</b> al encuadrar, escribí el número en el casillero del %. Con 100 la foto llena justo el recuadro; con más, se acerca. Si te pasás del límite, queda en el máximo o el mínimo posible.</li>
+    <li><b>Cuadrícula:</b> divide el recuadro en tercios para ayudarte a ubicar la foto. Se prende y se apaga con su botón, y no sale en el PPT.</li>
     <li><b>Orden:</b> con las flechas de cada miniatura. En la PC también se arrastran.</li>
     <li><b>Quitar:</b> con la ✕. La foto original no se toca.</li>
   </ul>
