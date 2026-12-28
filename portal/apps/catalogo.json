@@ -40,6 +40,16 @@
     "lista": true
   },
   {
+    "id": "cuba",
+    "nombre": "Mapa de Cuba",
+    "descripcion": "Las provincias con su representante, los Salones de Asambleas y los demás puntos.",
+    "icono": "iconos/cuba.svg",
+    "carpeta": "apps/cuba/",
+    "sinConexion": "parcial",
+    "ayudantePC": false,
+    "lista": true
+  },
+  {
     "id": "explorador",
     "nombre": "Explorador Tobares",
     "descripcion": "Los discos, OneDrive y la red de la PC.",

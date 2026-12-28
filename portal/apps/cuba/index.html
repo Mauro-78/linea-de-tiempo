@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#19272a">
+<title>Mapa de Cuba · Portal personal</title>
+<script>(function(){var t;try{t=localStorage.getItem('portal_tema')}catch(e){}if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.dataset.theme=t})()</script>
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="icon" href="../../iconos/cuba.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../librerias/leaflet/leaflet.css">
+<link rel="stylesheet" href="../../comun/estilo.css">
+<link rel="stylesheet" href="cuba.css">
+</head>
+<body>
+<main id="app">
+  <div id="mapa" aria-label="Mapa de Cuba por provincias"></div>
+  <section id="panel" aria-label="Datos del mapa">
+    <input type="search" id="buscar" placeholder="Buscar un lugar o una provincia" aria-label="Buscar un lugar o una provincia" autocomplete="off">
+    <div class="filtros" role="group" aria-label="Qué se ve en el mapa">
+      <button type="button" id="v-ah" aria-pressed="true"><i class="marca ah"></i>Salones de Asambleas</button>
+      <button type="button" id="v-otros" aria-pressed="true"><i class="marca"></i>Otros puntos</button>
+      <button type="button" id="v-calles" aria-pressed="false">Calles y rutas</button>
+    </div>
+    <p id="estado" role="status"></p>
+    <div id="detalle"></div>
+  </section>
+</main>
+
+<template id="ayuda">
+  <h3>Qué es</h3>
+  <p>Cuba con los límites reales de sus 15 provincias y la Isla de la Juventud. Cada color es un representante, y los puntos son los lugares de tu mapa de Google.</p>
+  <h3>Moverse por el mapa</h3>
+  <ul>
+    <li><b>En el celular:</b> arrastrá con un dedo y acercá con dos.</li>
+    <li><b>En la PC:</b> arrastrá con el mouse y acercá con la ruedita o con los botones + y −.</li>
+  </ul>
+  <p>Si los nombres de las provincias no se ven, acercá un poco el mapa.</p>
+  <h3>Ver una provincia o un representante</h3>
+  <p>Tocá una provincia para ver quién la atiende y qué puntos tiene. Tocá un representante en la lista para ver sus provincias. Con «Ver todo» volvés a Cuba entera.</p>
+  <h3>Los puntos</h3>
+  <p>Los cuadrados grandes son Salones de Asambleas (AH) y los círculos, el resto. Con los botones mostrás u ocultás cada grupo. Tocá un punto para ver su nombre y todos los datos que tenía en tu mapa de Google.</p>
+  <h3>Buscar</h3>
+  <p>Escribí parte del nombre, con o sin acentos, y tocá el resultado.</p>
+  <h3>Calles y rutas</h3>
+  <p>Muestra abajo el mapa de OpenStreetMap. Necesita internet.</p>
+  <h3>Sin internet</h3>
+  <p>Parcial: las provincias, los representantes y los puntos se ven con lo último que se cargó en ese equipo. Las calles necesitan conexión.</p>
+  <h3>Qué no hace todavía</h3>
+  <p>Desde acá no se agregan ni se cambian puntos ni representantes.</p>
+</template>
+
+<script src="../../comun/comun.js"></script>
+<script src="../../librerias/supabase/supabase.js"></script>
+<script src="../../comun/ingreso.js"></script>
+<script>Portal.encabezado({ titulo: 'Mapa de Cuba' }); Portal.sinInternet();</script>
+<script src="../../librerias/leaflet/leaflet.js"></script>
+<script src="cuba.js"></script>
+</body>
+</html>
