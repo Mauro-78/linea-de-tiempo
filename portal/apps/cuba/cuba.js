@@ -5,12 +5,24 @@
   const { crear, sb } = Portal;
   const $ = id => document.getElementById(id);
   const COPIA = 'portal_cuba'; // también se borra al cerrar sesión, en comun/ingreso.js
+  // Los cambios que todavía no subieron: { 'pestaña/id del punto': color }. No se borran al cerrar sesión,
+  // para no perderlos; no tienen datos personales y suben cuando el dueño vuelve a entrar.
+  const CAMBIOS = 'portal_cuba_cambios';
   const AH = 'ah';
   const TIPOS = { ah: 'Salón de Asambleas', rep: 'Representante' };
   const llano = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const plural = (n, uno, varios) => n + ' ' + (n === 1 ? uno : varios);
 
-  let datos = { representantes: [], provincias: [], puntos: [] };
+  const PESTANA = 'portal_cuba_pestana'; // la última que se usó en este equipo
+
+  // Cada pestaña muestra los mismos puntos con sus propios colores (tabla cuba_estados, columna «capa»).
+  // En «general» todos los salones van del mismo color.
+  let capa = 'lca';
+  try { capa = localStorage.getItem(PESTANA) === 'general' ? 'general' : 'lca'; } catch (e) {}
+  const VACIO = { representantes: [], provincias: [], puntos: [], estados: [] };
+  let datos = VACIO;
+  const estadoDe = (p, c = capa) => datos.estados.find(e => e.capa === c && e.punto_id === p.id);
+  const colorDe = (p, c = capa) => estadoDe(p, c)?.color;
   let elegido = null; // { iso }, { rep } o { punto }
   const zonas = new Map();  // iso → { capa, nombre }
   const marcas = new Map(); // id del punto → marcador
@@ -34,12 +46,12 @@
     return getComputedStyle(document.documentElement).getPropertyValue('--r' + (i < 0 ? 0 : i % 5 + 1)).trim();
   };
   const puntosDe = iso => datos.puntos.filter(p => p.iso === iso);
-  const filtroDe = p => p.tipo !== AH ? 'v-otros' : p.color === 'rojo' ? 'v-rojos' : 'v-verdes';
+  const filtroDe = p => p.tipo !== AH ? 'v-otros' : capa === 'general' ? 'v-ah' : colorDe(p) === 'rojo' ? 'v-rojos' : 'v-verdes';
   const visible = p => $(filtroDe(p)).getAttribute('aria-pressed') === 'true';
-  const claseMarca = p => 'marca' + (p.tipo === AH ? ' ah' : '') + (p.color ? ' ' + p.color : '');
+  const claseMarca = p => 'marca' + (p.tipo === AH ? ' ah' : '') + (colorDe(p) ? ' ' + colorDe(p) : '');
   // Verde: ya enviaron la evaluación del AH. Rojo: falta.
   const EVALUACION = { verde: 'Evaluación enviada', rojo: 'Falta la evaluación' };
-  const queEs = p => [TIPOS[p.tipo], p.tipo === AH && EVALUACION[p.color], zonas.get(p.iso)?.nombre].filter(Boolean).join(' · ');
+  const queEs = p => [TIPOS[p.tipo], p.tipo === AH && EVALUACION[colorDe(p)], zonas.get(p.iso)?.nombre].filter(Boolean).join(' · ');
 
   function pintar() {
     const tinta = getComputedStyle(document.documentElement).getPropertyValue('--ink').trim();
@@ -51,13 +63,14 @@
     }
   }
 
+  const icono = p => L.divIcon({ className: 'punto', iconSize: [30, 30], html: `<i class="${claseMarca(p)}"></i>` });
+
   function dibujarPuntos() {
     capaPuntos.clearLayers();
     marcas.clear();
     for (const p of datos.puntos) {
       const ah = p.tipo === AH;
-      const m = L.marker([p.lat, p.lng], { title: p.nombre, alt: p.nombre, zIndexOffset: ah ? 1000 : 0,
-        icon: L.divIcon({ className: 'punto', iconSize: [30, 30], html: `<i class="${claseMarca(p)}"></i>` }) });
+      const m = L.marker([p.lat, p.lng], { title: p.nombre, alt: p.nombre, zIndexOffset: ah ? 1000 : 0, icon: icono(p) });
       m.bindPopup(() => crear('div', {}, crear('b', { textContent: p.nombre }),
         queEs(p)));
       m.on('click', () => elegirPunto(p));
@@ -73,13 +86,23 @@
   const cuenta = isos => {
     const ps = datos.puntos.filter(p => isos.includes(p.iso));
     const ah = ps.filter(p => p.tipo === AH).length;
-    const rojos = ps.filter(p => p.tipo === AH && p.color === 'rojo').length;
-    return `${ah} AH${ah ? ` (${plural(ah - rojos, 'enviada', 'enviadas')}, ${plural(rojos, 'falta', 'faltan')})` : ''} · ${plural(ps.length - ah, 'otro punto', 'otros puntos')}`;
+    const rojos = ps.filter(p => p.tipo === AH && colorDe(p) === 'rojo').length;
+    return `${ah} AH${ah && capa === 'lca' ? ` (${plural(ah - rojos, 'enviada', 'enviadas')}, ${plural(rojos, 'falta', 'faltan')})` : ''} · ${plural(ps.length - ah, 'otro punto', 'otros puntos')}`;
   };
   const listaProvincias = isos => crear('ul', {}, ...isos.map(iso =>
     item(muestra(repDe(iso)), zonas.get(iso).nombre, cuenta([iso]), () => elegir({ iso }))));
   const listaPuntos = ps => crear('ul', {}, ...ps.map(p =>
     item(marca(p), p.nombre, queEs(p), () => irAPunto(p))));
+
+  // El botón que cambia la evaluación de un salón, y cómo quedó guardado el cambio.
+  function evaluacion(p) {
+    const enviada = colorDe(p) === 'verde';
+    const caja = crear('div', { className: 'evaluacion' },
+      crear('button', { type: 'button', className: enviada ? 'volver' : 'p-btn', textContent: enviada ? 'Volver a «falta la evaluación»' : 'Marcar evaluación enviada',
+        onclick: () => cambiarColor(p, enviada ? 'rojo' : 'verde') }));
+    if (p.id === ultimoCambio) caja.append(crear('p', { textContent: 'lca/' + p.id in cambios ? 'Guardado en este equipo. Falta subirlo.' : 'Guardado.' }));
+    return caja;
+  }
 
   function mostrar() {
     const texto = llano($('buscar').value.trim());
@@ -97,6 +120,7 @@
       d.replaceChildren(volver, crear('h2', { textContent: p.nombre }),
         crear('p', { textContent: queEs(p) }),
         ...(rep ? [crear('p', { textContent: 'Representante: ' + rep.nombre })] : []),
+        ...(p.tipo === AH && capa === 'lca' && estadoDe(p) ? [evaluacion(p)] : []),
         crear('button', { type: 'button', className: 'volver', textContent: 'Ver la provincia', onclick: () => elegir({ iso: p.iso }) }),
         ...(p.detalle || '').split('\n').filter(Boolean).map(l => {
           const [, rotulo, valor] = l.match(/^([^:]{3,40}): (.+)$/) || [];
@@ -146,10 +170,58 @@
     elegirPunto(p);
   }
 
-  async function tabla(nombre, orden) {
+  let cambios = {}, ultimoCambio = null, ediciones = 0;
+  try { cambios = JSON.parse(localStorage.getItem(CAMBIOS)) || {}; } catch (e) {}
+  const guardarCambios = () => localStorage.setItem(CAMBIOS, JSON.stringify(cambios));
+  const guardarCopia = () => { try { localStorage.setItem(COPIA, JSON.stringify(datos)); } catch (e) {} };
+  const avisarCambios = () => {
+    const n = Object.keys(cambios).length;
+    $('sin-subir').textContent = n ? plural(n, 'cambio guardado en este equipo, sin subir.', 'cambios guardados en este equipo, sin subir.') + ' Se sube solo cuando haya conexión.' : '';
+  };
+
+  function cambiarColor(p, color) {
+    const antes = { ...cambios };
+    cambios['lca/' + p.id] = color;
+    try { guardarCambios(); } catch (e) {
+      cambios = antes;
+      $('estado').textContent = 'No se pudo guardar el cambio en este equipo. Liberá espacio y probá de nuevo.';
+      return;
+    }
+    estadoDe(p).color = color;
+    ultimoCambio = p.id;
+    ediciones++;
+    guardarCopia();
+    const m = marcas.get(p.id);
+    m.setIcon(icono(p));
+    m.getPopup().update();
+    if (!visible(p)) $(filtroDe(p)).click();
+    avisarCambios();
+    mostrar();
+    subir();
+  }
+
+  let subiendo = false;
+  async function subir() {
+    if (subiendo || !navigator.onLine || !('entro' in document.documentElement.dataset)) return;
+    subiendo = true;
+    try {
+      for (let clave; (clave = Object.keys(cambios)[0]);) {
+        const color = cambios[clave], [suCapa, id] = clave.split('/');
+        const { data, error } = await sb.from('cuba_estados').update({ color }).eq('capa', suCapa).eq('punto_id', id).select('punto_id').abortSignal(AbortSignal.timeout(15000));
+        if (error) throw error;
+        if (!data.length) throw new Error('sin permiso, o el punto ya no existe');
+        if (cambios[clave] === color) { delete cambios[clave]; guardarCambios(); } // si cambió mientras subía, va otra vuelta
+      }
+    } catch (e) { console.warn('Quedaron cambios sin subir', e); }
+    subiendo = false;
+    avisarCambios();
+    if (elegido?.punto) mostrar();
+  }
+
+  async function tabla(nombre, ...orden) {
     const filas = [];
     for (;;) { // Supabase entrega de a 1000
-      const { data, error } = await sb.from(nombre).select('*').order(orden).range(filas.length, filas.length + 999);
+      const { data, error } = await orden.reduce((q, o) => q.order(o), sb.from(nombre).select('*')).range(filas.length, filas.length + 999);
       if (error) throw error;
       filas.push(...data);
       if (data.length < 1000) return filas;
@@ -165,25 +237,37 @@
     dibujarPuntos(); pintar(); mostrar();
   }
 
-  let cargando = false;
+  let cargando = false, otraVez = false;
   async function cargar() {
+    if (cargando) otraVez = true;
     if (cargando || !('entro' in document.documentElement.dataset)) return;
     cargando = true;
     try {
-      const [representantes, provincias, puntos] = await Promise.all([
-        tabla('cuba_representantes', 'orden'), tabla('cuba_provincias', 'iso'), tabla('cuba_puntos', 'nombre')]);
-      const nuevos = { representantes, provincias, puntos };
-      try { localStorage.setItem(COPIA, JSON.stringify(nuevos)); } catch (e) {}
-      usar(nuevos);
+      await subir();
+      const antes = ediciones;
+      const [representantes, provincias, puntos, estados] = await Promise.all([
+        tabla('cuba_representantes', 'orden'), tabla('cuba_provincias', 'iso'), tabla('cuba_puntos', 'nombre', 'id'), tabla('cuba_estados', 'capa', 'punto_id')]);
+      // Lo que se tocó en este equipo mientras tanto, o todavía no subió, vale más que lo que llegó.
+      for (const e of estados) {
+        if (ediciones !== antes) e.color = colorDe({ id: e.punto_id }, e.capa) ?? e.color;
+        e.color = cambios[e.capa + '/' + e.punto_id] ?? e.color;
+      }
+      const claves = new Set(estados.map(e => e.capa + '/' + e.punto_id));
+      for (const clave of Object.keys(cambios)) if (!claves.has(clave)) delete cambios[clave];
+      guardarCambios();
+      usar({ representantes, provincias, puntos, estados });
+      guardarCopia();
+      avisarCambios();
       $('estado').textContent = '';
     } catch (e) {
       $('estado').textContent = datos.puntos.length ? 'Sin conexión con tus datos: se ve lo último que se cargó en este equipo.'
         : 'No se pudieron cargar los representantes y los puntos. Conectate a internet y volvé a abrir el mapa.';
     }
     cargando = false;
+    if (otraVez) { otraVez = false; return cargar(); }
   }
 
-  for (const id of ['v-verdes', 'v-rojos', 'v-otros']) $(id).onclick = e => {
+  for (const id of ['v-ah', 'v-verdes', 'v-rojos', 'v-otros']) $(id).onclick = e => {
     const b = e.currentTarget;
     b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true');
     dibujarPuntos();
@@ -193,6 +277,37 @@
     e.currentTarget.setAttribute('aria-pressed', si);
     if (si) calles.addTo(mapa); else calles.remove();
     $('estado').textContent = si && !navigator.onLine ? 'Las calles necesitan internet.' : '';
+  };
+  function abrirPestana(cual) {
+    capa = cual;
+    try { localStorage.setItem(PESTANA, cual); } catch (e) {}
+    for (const b of document.querySelectorAll('[data-capa]')) b.setAttribute('aria-selected', b.dataset.capa === cual);
+    for (const e of document.querySelectorAll('[data-solo]')) e.hidden = e.dataset.solo !== cual;
+    ultimoCambio = null;
+    mapa.closePopup();
+    dibujarPuntos();
+    mostrar();
+  }
+  for (const b of document.querySelectorAll('[data-capa]')) b.onclick = () => abrirPestana(b.dataset.capa);
+
+  $('excel').onclick = async e => {
+    const b = e.currentTarget;
+    b.disabled = true;
+    $('estado').textContent = 'Armando el Excel…';
+    try {
+      if (navigator.onLine) await Promise.race([cargar(), new Promise(r => setTimeout(r, 10000))]); // con lo último; si la red no contesta, con lo del equipo
+      if (!datos.puntos.length) throw new Error('sin datos');
+      const hoy = new Date();
+      const archivo = await excelDeEvaluaciones(datos, p => colorDe(p, 'lca'), iso => zonas.get(iso)?.nombre || '', hoy);
+      const a = crear('a', { href: URL.createObjectURL(archivo), download: `Evaluaciones de AH ${hoy.toLocaleDateString('sv')}.xlsx` });
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      $('estado').textContent = 'Listo: el Excel quedó en Descargas.';
+    } catch (err) {
+      console.warn('Excel', err);
+      $('estado').textContent = 'No se pudo armar el Excel. Conectate a internet, volvé a abrir el mapa y probá de nuevo.';
+    }
+    b.disabled = false;
   };
   $('buscar').oninput = mostrar;
   mapa.on('zoomend', () => {
@@ -205,15 +320,22 @@
     pintar();
     if (cambios.some(c => c.attributeName === 'data-entro')) entrar();
   }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-entro'] });
-  addEventListener('online', cargar);
+  addEventListener('online', () => { subir(); cargar(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && Object.keys(cambios).length) subir(); });
   new ResizeObserver(() => mapa.invalidateSize()).observe($('mapa'));
 
+  // El portal vuelve a marcar la entrada cada vez que revisa la sesión: solo cuenta la primera.
+  let adentro = false;
   function entrar() {
-    if (!('entro' in document.documentElement.dataset)) return usar({ representantes: [], provincias: [], puntos: [] });
+    const entro = 'entro' in document.documentElement.dataset;
+    if (entro && adentro) return;
+    adentro = entro;
+    if (!entro) return usar(VACIO);
     mapa.invalidateSize();
     elegir(null);
     let copia; try { copia = JSON.parse(localStorage.getItem(COPIA)); } catch (e) {}
-    if (copia) usar(copia);
+    if (copia) usar({ ...VACIO, ...copia });
+    avisarCambios();
     cargar();
   }
 
@@ -225,6 +347,8 @@
       capa.on('click', () => elegir({ iso }));
       L.tooltip(centro, { permanent: true, direction: 'center', className: 'nombre', pane: 'nombres', content: nombre }).addTo(mapa);
     } }).addTo(mapa);
+    adentro = false;
+    abrirPestana(capa);
     entrar();
   }).catch(() => { $('estado').textContent = 'No se pudo cargar el mapa. Conectate a internet y volvé a abrirlo.'; });
 })();
