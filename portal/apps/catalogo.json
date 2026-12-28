@@ -66,6 +66,17 @@
     "lista": true
   },
   {
+    "id": "condicion",
+    "seccion": "Cuba",
+    "nombre": "Condición de AH",
+    "descripcion": "Abrir el ppt de los Salones de Asambleas, cambiar sus datos y fotos, y guardar uno nuevo.",
+    "icono": "iconos/condicion.svg",
+    "carpeta": "apps/condicion/",
+    "sinConexion": "sí",
+    "ayudantePC": false,
+    "lista": true
+  },
+  {
     "id": "explorador",
     "seccion": "Mis herramientas",
     "nombre": "Explorador Tobares",

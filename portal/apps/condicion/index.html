@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#19272a">
+<title>Condición de AH · Portal personal</title>
+<script>(function(){var t;try{t=localStorage.getItem('portal_tema')}catch(e){}if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.dataset.theme=t})()</script>
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="icon" href="../../iconos/condicion.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../comun/estilo.css">
+<link rel="stylesheet" href="condicion.css">
+</head>
+<body>
+<main id="app" class="vacio">
+  <input type="file" id="archivo" accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation" hidden>
+  <input type="file" id="imagen" accept="image/*" hidden>
+  <div class="inicio">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v3M8.500 20h7M7.500 13.500V10L12 7.500l4.500 2.500v3.500z"/></svg>
+    <h2>Abrí el ppt de Condición de AH</h2>
+    <button class="btn main" id="abrir" type="button">Elegir el ppt</button>
+    <p class="hint">En la PC también podés arrastrarlo hasta acá. El archivo no sale de este equipo, y el original no se toca: al guardar se arma uno nuevo.</p>
+  </div>
+  <div class="trabajo">
+    <div class="barra">
+      <div><span id="nombre"></span><span id="estado" role="status"></span></div>
+      <div class="fila">
+        <button class="btn" id="cerrar" type="button">Cerrar</button>
+        <button class="btn main" id="guardar" type="button" disabled>Guardar ppt nuevo</button>
+      </div>
+    </div>
+    <nav id="indice" aria-label="Diapositivas"></nav>
+    <section class="centro" aria-label="Diapositiva">
+      <div class="mando">
+        <button class="btn" id="antes" type="button" aria-label="Diapositiva anterior"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <select id="elegir" aria-label="Elegir diapositiva"></select>
+        <button class="btn" id="despues" type="button" aria-label="Diapositiva siguiente"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+      </div>
+      <div id="mesa"><div id="hoja" class="hoja"></div></div>
+      <p class="hint">Tocá un texto o una foto de la diapositiva para ir a cambiarlo.</p>
+    </section>
+    <section id="datos" aria-label="Datos y fotos de la diapositiva"></section>
+  </div>
+  <div class="soltar" aria-hidden="true">Soltá el ppt acá</div>
+</main>
+<div id="aviso" role="status" hidden></div>
+
+<dialog id="ajuste" aria-labelledby="a-titulo">
+  <div class="fila"><h2 id="a-titulo"></h2><button class="btn" id="a-otra" type="button">Elegir otra foto</button></div>
+  <input type="file" id="a-archivo" accept="image/*" hidden>
+  <div id="a-zona"><canvas id="a-lienzo" tabindex="0" aria-label="Foto en su recuadro. Se mueve con las flechas."></canvas></div>
+  <p id="a-aviso" role="status"></p>
+  <label class="regla"><span>Zoom</span><input type="range" id="a-zoom" min="0" max="1000" step="1"><output id="a-zoom-v"></output></label>
+  <label class="regla"><span>Girar</span><input type="range" id="a-giro" min="-180" max="180" step="0.5"><output id="a-giro-v"></output></label>
+  <div class="fila">
+    <button class="btn" id="a-izq" type="button" aria-label="Girar 90 grados a la izquierda">↺ 90°</button>
+    <button class="btn" id="a-der" type="button" aria-label="Girar 90 grados a la derecha">↻ 90°</button>
+    <button class="btn" id="a-llenar" type="button">Llenar el recuadro</button>
+    <button class="btn" id="a-entera" type="button">Mostrar entera</button>
+    <button class="btn" id="a-centrar" type="button">Centrar</button>
+  </div>
+  <div class="fila fin">
+    <button class="btn" id="a-cancelar" type="button">Cancelar</button>
+    <button class="btn main" id="a-aplicar" type="button">Aplicar</button>
+  </div>
+</dialog>
+
+<dialog class="cuadro" id="pregunta"><form method="dialog">
+  <h2></h2><p></p>
+  <div class="fila fin"><button class="btn" value="no" type="submit">Cancelar</button><button class="btn main" value="si" type="submit"></button></div>
+</form></dialog>
+
+<template id="ayuda">
+  <h3>Qué hace</h3>
+  <p>Abre el ppt «Condición de AH», te deja cambiar los datos y las fotos de cada Salón de Asambleas, y guarda un ppt nuevo. El archivo no sale de este equipo.</p>
+  <h3>Abrir el ppt</h3>
+  <p>Tocá <b>Elegir el ppt</b> y buscá la última versión. En la PC también podés arrastrarlo. Tiene que ser .pptx y sin contraseña.</p>
+  <h3>Ir de una diapositiva a otra</h3>
+  <p>Con las flechas o con la lista. La primera es el mapa. Un punto (•) al lado del nombre marca las que cambiaste.</p>
+  <h3>Cambiar los datos</h3>
+  <ul>
+    <li>Tocá un texto en la diapositiva, o buscá el dato en la lista. Lo que escribís se ve enseguida.</li>
+    <li>Los títulos y las etiquetas están en «Títulos, etiquetas y otros textos».</li>
+    <li>Lo que no tocás conserva su letra, su color y sus enlaces, también el botón «Inicio» y los nombres del mapa.</li>
+    <li>Si un texto queda más largo que su lugar, acortalo: el recuadro no se agranda.</li>
+  </ul>
+  <h3>Cambiar las fotos</h3>
+  <ul>
+    <li><b>Cambiar:</b> pone otra foto en ese lugar. <b>Agregar:</b> aparece si el lugar está vacío.</li>
+    <li><b>Ajustar:</b> acomoda la que ya está. Arrastrala para moverla, y usá la rueda del mouse o dos dedos para el zoom. También se gira.</li>
+    <li>El recuadro no cambia de tamaño. Lo que queda afuera no se ve en el ppt.</li>
+  </ul>
+  <h3>Guardar</h3>
+  <p><b>Guardar ppt nuevo</b> arma otro archivo con la fecha de hoy en el nombre. En la PC elegís dónde; en el celular puede quedar en Descargas. El original solo cambia si elegís guardar encima de él.</p>
+  <h3>Si se cierra sin guardar</h3>
+  <p>Los cambios quedan en este equipo y al volver a entrar seguís donde estabas. Esa copia se borra al guardar, al tocar <b>Cerrar</b> o al cerrar sesión en el portal. Si abrís la app en dos pestañas, solo la primera guarda copia.</p>
+  <h3>Qué no hace</h3>
+  <ul>
+    <li>No agrega, borra ni reordena diapositivas, y no cambia tamaños ni colores. Eso se hace en PowerPoint.</li>
+    <li>La vista es parecida a PowerPoint, no idéntica: puede variar un poco la letra.</li>
+    <li>No actualiza el Mapa de Cuba ni sus evaluaciones: son cosas separadas.</li>
+  </ul>
+  <h3>Sin internet</h3>
+  <p>Sí. Hace falta que el ppt esté guardado en el equipo, no solo en OneDrive.</p>
+</template>
+
+<script src="../../comun/comun.js"></script>
+<script src="../../librerias/supabase/supabase.js"></script>
+<script src="../../comun/ingreso.js"></script>
+<script>Portal.encabezado({ titulo: 'Condición de AH' }); Portal.sinInternet();</script>
+<script src="paquete.js"></script>
+<script src="diapositiva.js"></script>
+<script src="ajuste.js"></script>
+<script src="pantalla.js"></script>
+</body>
+</html>
