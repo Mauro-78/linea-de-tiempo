@@ -85,6 +85,7 @@
     localStorage.removeItem('lt_cache_v5'); // la copia sin internet de la Línea de Tiempo, igual que al salir desde ella
     localStorage.removeItem('portal_cuba'); // la copia sin internet del Mapa de Cuba
     window.indexedDB?.deleteDatabase('portal-pdf'); // el trabajo sin guardar y las firmas de Editar PDF
+    window.indexedDB?.deleteDatabase('portal-hospedajes'); // la presentación que se estaba armando en Hospedajes
     cerrar();
   }
 
