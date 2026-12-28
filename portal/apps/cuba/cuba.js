@@ -227,11 +227,21 @@
   $('presentacion').onclose = () => { for (const i of $('diapositivas').querySelectorAll('img')) URL.revokeObjectURL(i.src); $('diapositivas').replaceChildren(); };
   $('presentacion-cerrar').onclick = () => $('presentacion').close();
 
+  // El botón para corregir los datos de un salón, y cómo quedó guardado el cambio.
+  const esSalon = p => p.tipo === AH || /^Uso principal: /m.test(p.detalle || '');
+  function editar(p) {
+    const caja = crear('div', { className: 'evaluacion' }, crear('button', { type: 'button', className: 'volver', textContent: 'Editar datos', onclick: () => editarFicha(p) }));
+    caja.firstChild.dataset.clave = 'editar/' + p.id;
+    if (p.id === ultimaFicha) caja.append(crear('p', { textContent: p.id in cambiosFichas ? 'Datos guardados en este equipo. Falta subirlos.' : 'Datos guardados.' }));
+    return caja;
+  }
+
   const ficha = p => crear('div', { className: 'ficha' },
     ...(p.tipo === 'hospedaje' ? [presentacion(p)] : []),
     ...(p.lat === undefined ? [crear('p', { textContent: 'No se puede marcar en el mapa: revisá sus coordenadas en Hospedajes.' })] : []),
     ...(p.tipo === AH && capa === 'lca' && estadoDe(p) ? [evaluacion(p)] : []),
     ...(capa === 'lca' ? [diapositiva(p)] : []),
+    ...(p.tipo !== 'hospedaje' && esSalon(p) ? [editar(p)] : []),
     ...otrosNombres(p).map(n => crear('p', { className: 'dato' }, crear('b', { textContent: 'También figura como: ' }), n)),
     ...(p.detalle || (otrosNombres(p).length ? '' : 'No tiene más datos.')).split('\n').filter(Boolean).map(l => {
       const [, rotulo, valor] = l.match(/^([^:]{3,40}): (.+)$/) || [];
@@ -377,10 +387,14 @@
   let cambiosFR = FR.VACIO;
   try { cambiosFR = JSON.parse(localStorage.getItem(CAMBIOS_FR)) || FR.VACIO; } catch (e) {}
   const guardarCambiosFR = c => { if (FR.hay(c)) localStorage.setItem(CAMBIOS_FR, JSON.stringify(c)); else localStorage.removeItem(CAMBIOS_FR); };
+  const CAMBIOS_FICHAS = 'portal_cuba_fichas_cambios'; // los datos corregidos que todavía no subieron, { id: cambio }; tampoco se borran al salir
+  let cambiosFichas = {}, ultimaFicha = null;
+  try { cambiosFichas = JSON.parse(localStorage.getItem(CAMBIOS_FICHAS)) || {}; } catch (e) {}
+  const guardarCambiosFichas = c => { if (Object.keys(c).length) localStorage.setItem(CAMBIOS_FICHAS, JSON.stringify(c)); else localStorage.removeItem(CAMBIOS_FICHAS); };
   const guardarCambios = () => localStorage.setItem(CAMBIOS, JSON.stringify(cambios));
   const guardarCopia = () => { try { localStorage.setItem(COPIA, JSON.stringify(datos)); } catch (e) {} };
   const avisarCambios = () => {
-    const n = Object.keys(cambios).length + FR.hay(cambiosFR);
+    const n = Object.keys(cambios).length + FR.hay(cambiosFR) + Object.keys(cambiosFichas).length;
     $('sin-subir').textContent = n ? plural(n, 'cambio guardado en este equipo, sin subir.', 'cambios guardados en este equipo, sin subir.') + ' Se sube solo cuando haya conexión.' : '';
   };
 
@@ -431,6 +445,39 @@
     }
   }
 
+  function editarFicha(p) {
+    Ficha.abrir(p, c => {
+      const todos = { ...cambiosFichas, [p.id]: { ...cambiosFichas[p.id], ...c } };
+      try { guardarCambiosFichas(todos); } catch (e) { return false; }
+      cambiosFichas = todos;
+      ultimaFicha = p.id;
+      ediciones++;
+      usar({ ...datos, puntos: datos.puntos.map(o => o.id === p.id ? Ficha.aplicar(o, c) : o) });
+      guardarCopia();
+      avisarCambios();
+      subir();
+      return true;
+    });
+  }
+
+  // Cada cambio se suma a la ficha como está ahora en la base, por si se corrigió otro dato en otro equipo.
+  async function subirFichas() {
+    for (let id, vueltas = 0; (id = Object.keys(cambiosFichas)[0]);) {
+      const van = cambiosFichas[id], corte = () => AbortSignal.timeout(15000);
+      const { data: hoy, error } = await sb.from('cuba_puntos').select('nombre, detalle').eq('id', id).abortSignal(corte()).maybeSingle();
+      if (error) throw error;
+      if (!hoy) throw new Error('sin permiso, o el punto ya no existe');
+      const queda = Ficha.aplicar(hoy, van);
+      const { data: listo, error: mal } = await sb.rpc('cuba_guardar_ficha', { p_id: +id, p_nombre_antes: hoy.nombre, p_detalle_antes: hoy.detalle, p_nombre: queda.nombre, p_detalle: queda.detalle }).abortSignal(corte());
+      if (mal) throw mal;
+      if (!listo && ++vueltas > 5) throw new Error('la ficha cambia todo el tiempo');
+      if (!listo || cambiosFichas[id] !== van) continue; // cambió mientras subía: va otra vuelta
+      const { [id]: _, ...quedan } = cambiosFichas;
+      cambiosFichas = quedan;
+      guardarCambiosFichas(cambiosFichas);
+    }
+  }
+
   let subiendo = false;
   async function subir() {
     if (subiendo || !navigator.onLine || !('entro' in document.documentElement.dataset)) return;
@@ -445,6 +492,7 @@
       }
     } catch (e) { console.warn('Quedaron cambios sin subir', e); }
     try { await subirFR(); } catch (e) { console.warn('Quedaron cambios de los FR sin subir', e); }
+    try { await subirFichas(); } catch (e) { console.warn('Quedaron fichas sin subir', e); }
     subiendo = false;
     avisarCambios();
     if (elegido?.punto) mostrar();
@@ -484,6 +532,11 @@
       for (const e of estados) {
         if (ediciones !== antes) e.color = colorDe({ id: e.punto_id }, e.capa) ?? e.color;
         e.color = cambios[e.capa + '/' + e.punto_id] ?? e.color;
+      }
+      for (const [i, p] of puntos.entries()) {
+        const local = ediciones !== antes && datos.puntos.find(o => o.id === p.id);
+        if (local) Object.assign(p, { nombre: local.nombre, detalle: local.detalle });
+        else if (cambiosFichas[p.id]) puntos[i] = Ficha.aplicar(p, cambiosFichas[p.id]);
       }
       const claves = new Set(estados.map(e => e.capa + '/' + e.punto_id));
       for (const clave of Object.keys(cambios)) if (!claves.has(clave)) delete cambios[clave];
@@ -538,7 +591,7 @@
     try { localStorage.setItem(PESTANA, cual); } catch (e) {}
     for (const b of document.querySelectorAll('[data-capa]')) b.setAttribute('aria-selected', b.dataset.capa === cual);
     for (const e of document.querySelectorAll('[data-solo]')) e.hidden = !e.dataset.solo.split(' ').includes(cual);
-    ultimoCambio = null;
+    ultimoCambio = ultimaFicha = null;
     mapa.closePopup();
     dibujarPuntos();
     pintar();
@@ -577,7 +630,7 @@
     if (cambios.some(c => c.attributeName === 'data-entro')) entrar();
   }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-entro'] });
   addEventListener('online', () => { subir(); cargar(); });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && (Object.keys(cambios).length || FR.hay(cambiosFR))) subir(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && (Object.keys(cambios).length || FR.hay(cambiosFR) || Object.keys(cambiosFichas).length)) subir(); });
   new ResizeObserver(() => mapa.invalidateSize()).observe($('mapa'));
 
   // El portal vuelve a marcar la entrada cada vez que revisa la sesión: solo cuenta la primera.

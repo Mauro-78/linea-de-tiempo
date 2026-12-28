@@ -57,6 +57,19 @@
   </footer>
 </dialog>
 
+<dialog id="editar" aria-labelledby="editar-titulo">
+  <header><h2 id="editar-titulo"></h2></header>
+  <div class="cuerpo">
+    <p>Cambiá lo que haga falta. Si dejás vacío un dato que ya estaba, queda «Sin dato».</p>
+    <div id="editar-datos"></div>
+  </div>
+  <footer>
+    <p id="editar-aviso" role="status"></p>
+    <button type="button" class="volver" id="editar-cancelar">Cancelar</button>
+    <button type="button" class="p-btn" id="editar-guardar">Guardar</button>
+  </footer>
+</dialog>
+
 <dialog id="presentacion" aria-labelledby="presentacion-titulo">
   <header><h2 id="presentacion-titulo"></h2><button type="button" class="p-ico" id="presentacion-cerrar" aria-label="Cerrar la presentación">×</button></header>
   <div id="diapositivas"></div>
@@ -90,7 +103,16 @@
   </ul>
   <p>El cambio se ve en los colores y las listas de todas las pestañas, y en el próximo Excel que bajes. No cambia los nombres escritos en el ppt, ni los puntos que marcan dónde está cada representante.</p>
   <h3>Los puntos</h3>
-  <p>Los cuadrados son Salones de Asambleas (AH) y los círculos, el resto. En la pestaña <b>Evaluaciones (LCA)</b>, un salón en verde ya envió su evaluación; en rojo, con un punto blanco en el medio, todavía falta. Ahí los círculos conservan el color de tu mapa de Google. Con los botones mostrás u ocultás cada grupo. Tocá un punto para ver su nombre y todos los datos que tenía en tu mapa de Google.</p>
+  <p>Los cuadrados son Salones de Asambleas (AH) y los círculos, el resto. En la pestaña <b>Evaluaciones (LCA)</b>, un salón en verde ya envió su evaluación; en rojo, con un punto blanco en el medio, todavía falta. Ahí los círculos conservan el color de tu mapa de Google. Con los botones mostrás u ocultás cada grupo. Tocá un punto para ver su nombre y todos sus datos.</p>
+  <h3>Corregir los datos de un AH</h3>
+  <p>En <b>General</b> o en <b>Evaluaciones (LCA)</b>, tocá el salón y después <b>Editar datos</b>. Cambiá lo que haga falta y tocá <b>Guardar</b>; hasta ahí no cambia nada.</p>
+  <ul>
+    <li>También aparecen vacíos los datos que ese salón todavía no tiene, para completarlos.</li>
+    <li><b>Nombre en el mapa</b> incluye el código WHQ. Con ese código se busca su diapositiva y sale en el Excel.</li>
+    <li>Si vaciás un dato que ya estaba, queda «Sin dato».</li>
+    <li>Al final de la ficha queda la fecha de la última corrección.</li>
+  </ul>
+  <p>Corregir la ficha no cambia el ppt «Condición de AH», ni al revés: si cambia un dato, corregilo en los dos. El representante se cambia con <b>Cambiar</b>.</p>
   <h3>Cuando llega una evaluación</h3>
   <p>En la pestaña <b>Evaluaciones (LCA)</b>, tocá el salón y después <b>Marcar evaluación enviada</b>: pasa de rojo a verde. Si te equivocaste, tocá <b>Volver a «falta la evaluación»</b>. Tu mapa de Google no cambia.</p>
   <h3>La diapositiva de cada AH</h3>
@@ -114,7 +136,7 @@
   <h3>Calles y rutas</h3>
   <p>Muestra abajo el mapa de OpenStreetMap. Necesita internet.</p>
   <h3>Sin internet</h3>
-  <p>Parcial: las provincias, los representantes y los puntos se ven con lo último que se cargó en ese equipo. También podés marcar evaluaciones, cambiar los FR y bajar el Excel: los cambios quedan guardados y suben solos cuando vuelve internet. Si cambiaste lo mismo en dos equipos, queda lo último que se subió. Las calles necesitan conexión. Cada presentación o diapositiva se puede ver sin internet después de abrirla una vez en ese equipo.</p>
+  <p>Parcial: las provincias, los representantes y los puntos se ven con lo último que se cargó en ese equipo. También podés marcar evaluaciones, corregir los datos de un AH, cambiar los FR y bajar el Excel: los cambios quedan guardados y suben solos cuando vuelve internet. Si cambiaste lo mismo en dos equipos, queda lo último que se subió. Las calles necesitan conexión. Cada presentación o diapositiva se puede ver sin internet después de abrirla una vez en ese equipo.</p>
   <h3>Qué no hace todavía</h3>
   <p>Desde acá no se agregan ni se mueven puntos. Los hospedajes se cargan en la app Hospedajes.</p>
 </template>
@@ -128,6 +150,7 @@
 <script src="excel.js"></script>
 <script src="nombres.js"></script>
 <script src="fr.js"></script>
+<script src="fichas.js"></script>
 <script src="cuba.js"></script>
 </body>
 </html>
