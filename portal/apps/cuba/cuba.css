@@ -1,0 +1,44 @@
+/* Un color por representante, en el orden de la lista. */
+:root{--r1:#e0a100;--r2:#2f83c5;--r3:#2e9e6b;--r4:#cf5a2a;--r5:#c9709f;--r0:#8a9a9d}
+#app{display:grid;grid-template-columns:minmax(300px,360px) 1fr;height:calc(100dvh - var(--alto))}
+#mapa{grid-column:2;grid-row:1;z-index:0;background:var(--bg);font:inherit}
+#panel{grid-column:1;grid-row:1;display:flex;flex-direction:column;gap:12px;padding:16px;overflow-y:auto;background:var(--bg2);border-right:1px solid var(--line)}
+@media(max-width:760px){
+  #app{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) minmax(0,1fr)}
+  #mapa{grid-column:1;grid-row:1}
+  #panel{grid-column:1;grid-row:2;padding:12px;border-right:0;border-top:1px solid var(--line)}
+}
+#buscar{flex:none;min-height:48px;width:100%;padding:0 12px;border:1.5px solid var(--ink2);border-radius:10px;background:var(--bg);font-size:16px}
+#buscar::placeholder{color:var(--ink2)}
+.filtros{display:flex;flex-wrap:wrap;gap:8px}
+.filtros button{min-height:44px;display:flex;align-items:center;gap:8px;padding:0 12px;border:1.5px solid var(--line);border-radius:10px;background:transparent;font-size:14px;cursor:pointer}
+.filtros button[aria-pressed=true]{border-color:var(--ambar);background:var(--ambar);color:var(--ambar-ink);font-weight:600}
+#estado{margin:0;color:var(--ink2);font-size:14px}
+#estado:empty{display:none}
+#detalle h2{margin:0;font-size:19px;line-height:1.25}
+#detalle h3{margin:16px 0 4px;font-size:15px}
+#detalle p{margin:4px 0;color:var(--ink2)}
+#detalle ul{list-style:none;margin:0;padding:0}
+.item{width:100%;min-height:48px;display:flex;align-items:center;gap:10px;padding:8px 4px;border:0;border-bottom:1px solid var(--line);background:transparent;text-align:left;cursor:pointer}
+.item:hover{color:var(--acc)}
+.item span{flex:1;overflow-wrap:anywhere}
+.item small{display:block;color:var(--ink2);font-size:13px}
+.color{flex:none;width:22px;height:22px;border-radius:6px}
+.volver{min-height:44px;margin-bottom:8px;padding:0 14px;border:1.5px solid var(--ink2);border-radius:10px;background:transparent;cursor:pointer}
+
+.marca{flex:none;display:inline-block;width:13px;height:13px;border:2px solid #fff;border-radius:50%;background:#15292d;box-shadow:0 0 0 1px #15292d}
+.marca.ah{width:18px;height:18px;border-radius:4px;background:#0f5e6b}
+.punto{display:grid;place-items:center}
+.punto.elegido .marca{outline:4px solid var(--acc);outline-offset:2px}
+
+.leaflet-container a{color:var(--acc)}
+.leaflet-bar a,.leaflet-bar a:hover,.leaflet-touch .leaflet-bar a{width:44px;height:44px;line-height:44px;background:var(--bg2);color:var(--ink);border-color:var(--line)}
+.leaflet-container .leaflet-control-attribution{background:var(--bg2);color:var(--ink2)}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--bg2);color:var(--ink)}
+.leaflet-popup-content{margin:14px 34px 14px 16px;font-size:15px;line-height:1.4;overflow-wrap:anywhere}
+.leaflet-popup-content b{display:block;font-size:16px}
+.leaflet-container a.leaflet-popup-close-button{width:40px;height:40px;line-height:40px;color:var(--ink)}
+.leaflet-tooltip.nombre{padding:0;border:0;background:none;box-shadow:none;color:var(--ink);font-size:13px;font-weight:700;text-shadow:0 0 3px var(--bg),0 0 3px var(--bg),0 0 5px var(--bg)}
+.leaflet-tooltip.nombre::before{display:none}
+.lejos .leaflet-tooltip.nombre{font-size:10px}
+:root[data-theme=dark] .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.9) contrast(.85)}
