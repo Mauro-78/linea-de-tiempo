@@ -18,6 +18,7 @@
   const mapa = L.map('mapa', { zoomSnap: .25, minZoom: 5, maxZoom: 18, attributionControl: true });
   mapa.attributionControl.setPrefix('');
   mapa.zoomControl.setPosition('topright');
+  mapa.createPane('nombres').style.zIndex = 590; // debajo de los puntos, para no taparles el color
   const capaPuntos = L.layerGroup().addTo(mapa);
   const calles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18 });
   // Los límites también salen de OpenStreetMap, por eso se nombra siempre.
@@ -33,7 +34,10 @@
     return getComputedStyle(document.documentElement).getPropertyValue('--r' + (i < 0 ? 0 : i % 5 + 1)).trim();
   };
   const puntosDe = iso => datos.puntos.filter(p => p.iso === iso);
-  const visible = p => $(p.tipo === AH ? 'v-ah' : 'v-otros').getAttribute('aria-pressed') === 'true';
+  const filtroDe = p => p.tipo !== AH ? 'v-otros' : p.color === 'rojo' ? 'v-rojos' : 'v-verdes';
+  const visible = p => $(filtroDe(p)).getAttribute('aria-pressed') === 'true';
+  const claseMarca = p => 'marca' + (p.tipo === AH ? ' ah' : '') + (p.color ? ' ' + p.color : '');
+  const queEs = p => [p.tipo === AH && p.color ? `${TIPOS.ah} (${p.color})` : TIPOS[p.tipo], zonas.get(p.iso)?.nombre].filter(Boolean).join(' · ');
 
   function pintar() {
     const tinta = getComputedStyle(document.documentElement).getPropertyValue('--ink').trim();
@@ -51,9 +55,9 @@
     for (const p of datos.puntos) {
       const ah = p.tipo === AH;
       const m = L.marker([p.lat, p.lng], { title: p.nombre, alt: p.nombre, zIndexOffset: ah ? 1000 : 0,
-        icon: L.divIcon({ className: 'punto', iconSize: [30, 30], html: `<i class="marca${ah ? ' ah' : ''}"></i>` }) });
+        icon: L.divIcon({ className: 'punto', iconSize: [30, 30], html: `<i class="${claseMarca(p)}"></i>` }) });
       m.bindPopup(() => crear('div', {}, crear('b', { textContent: p.nombre }),
-        [TIPOS[p.tipo], zonas.get(p.iso)?.nombre].filter(Boolean).join(' · ')));
+        queEs(p)));
       m.on('click', () => elegirPunto(p));
       marcas.set(p.id, m);
       if (visible(p)) capaPuntos.addLayer(m);
@@ -63,16 +67,17 @@
   const item = (icono, texto, chico, alTocar) => crear('li', {}, crear('button', { type: 'button', className: 'item', onclick: alTocar },
     icono, crear('span', {}, texto, crear('small', { textContent: chico }))));
   const muestra = rep => { const c = crear('i', { className: 'color' }); c.style.background = color(rep); return c; };
-  const marca = p => crear('i', { className: 'marca' + (p.tipo === AH ? ' ah' : '') });
+  const marca = p => crear('i', { className: claseMarca(p) });
   const cuenta = isos => {
     const ps = datos.puntos.filter(p => isos.includes(p.iso));
     const ah = ps.filter(p => p.tipo === AH).length;
-    return `${ah} AH · ${plural(ps.length - ah, 'otro punto', 'otros puntos')}`;
+    const rojos = ps.filter(p => p.tipo === AH && p.color === 'rojo').length;
+    return `${ah} AH${ah ? ` (${plural(ah - rojos, 'verde', 'verdes')}, ${plural(rojos, 'rojo', 'rojos')})` : ''} · ${plural(ps.length - ah, 'otro punto', 'otros puntos')}`;
   };
   const listaProvincias = isos => crear('ul', {}, ...isos.map(iso =>
     item(muestra(repDe(iso)), zonas.get(iso).nombre, cuenta([iso]), () => elegir({ iso }))));
   const listaPuntos = ps => crear('ul', {}, ...ps.map(p =>
-    item(marca(p), p.nombre, [TIPOS[p.tipo], zonas.get(p.iso)?.nombre].filter(Boolean).join(' · '), () => irAPunto(p))));
+    item(marca(p), p.nombre, queEs(p), () => irAPunto(p))));
 
   function mostrar() {
     const texto = llano($('buscar').value.trim());
@@ -88,7 +93,7 @@
     if (elegido?.punto) {
       const p = elegido.punto, rep = repDe(p.iso);
       d.replaceChildren(volver, crear('h2', { textContent: p.nombre }),
-        crear('p', { textContent: [TIPOS[p.tipo], zonas.get(p.iso)?.nombre].filter(Boolean).join(' · ') }),
+        crear('p', { textContent: queEs(p) }),
         ...(rep ? [crear('p', { textContent: 'Representante: ' + rep.nombre })] : []),
         crear('button', { type: 'button', className: 'volver', textContent: 'Ver la provincia', onclick: () => elegir({ iso: p.iso }) }),
         ...(p.detalle || '').split('\n').filter(Boolean).map(l => {
@@ -132,7 +137,7 @@
   }
 
   function irAPunto(p) {
-    const boton = $(p.tipo === AH ? 'v-ah' : 'v-otros');
+    const boton = $(filtroDe(p));
     if (!visible(p)) { boton.setAttribute('aria-pressed', 'true'); dibujarPuntos(); }
     mapa.setView([p.lat, p.lng], Math.max(mapa.getZoom(), 10));
     marcas.get(p.id).openPopup();
@@ -176,7 +181,7 @@
     cargando = false;
   }
 
-  for (const id of ['v-ah', 'v-otros']) $(id).onclick = e => {
+  for (const id of ['v-verdes', 'v-rojos', 'v-otros']) $(id).onclick = e => {
     const b = e.currentTarget;
     b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true');
     dibujarPuntos();
@@ -216,7 +221,7 @@
       const { iso, nombre, centro } = f.properties;
       zonas.set(iso, { capa, nombre });
       capa.on('click', () => elegir({ iso }));
-      L.tooltip(centro, { permanent: true, direction: 'center', className: 'nombre', content: nombre }).addTo(mapa);
+      L.tooltip(centro, { permanent: true, direction: 'center', className: 'nombre', pane: 'nombres', content: nombre }).addTo(mapa);
     } }).addTo(mapa);
     entrar();
   }).catch(() => { $('estado').textContent = 'No se pudo cargar el mapa. Conectate a internet y volvé a abrirlo.'; });
