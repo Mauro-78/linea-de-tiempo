@@ -68,7 +68,7 @@
 .medio .marca.ah{width:13px;height:13px}
 .lejos .marca{width:7px;height:7px;border-width:1px}
 .lejos .marca.ah{width:10px;height:10px;border-width:1px;border-radius:2px}
-.lejos .leaflet-tooltip.nombre{visibility:hidden}
+.lejos .leaflet-tooltip.nombre,.sin-zonas .leaflet-tooltip.nombre{visibility:hidden}
 :root[data-theme=dark] .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.9) contrast(.85)}
 /* Mientras se busca, los resultados van pegados al buscador: en el celular quedaban debajo de los filtros. */
 #panel.buscando .filtros,#panel.buscando #excel{display:none}
