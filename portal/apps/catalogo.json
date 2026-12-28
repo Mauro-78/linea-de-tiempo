@@ -1,6 +1,7 @@
 [
   {
     "id": "fondos",
+    "seccion": "Mis herramientas",
     "nombre": "Quitar fondo",
     "descripcion": "Planos, logos, firmas y fotos, eligiendo qué queda y qué se borra. También endereza, recorta y pone un fondo nuevo.",
     "icono": "iconos/fondos.svg",
@@ -11,6 +12,7 @@
   },
   {
     "id": "linea",
+    "seccion": "Mis herramientas",
     "nombre": "Línea de Tiempo",
     "descripcion": "Línea de tiempo personal, bíblica e histórica.",
     "icono": "iconos/linea.svg",
@@ -21,6 +23,7 @@
   },
   {
     "id": "pdf",
+    "seccion": "Mis herramientas",
     "nombre": "Editar PDF",
     "descripcion": "Unir, ordenar, firmar, escribir, marcar, tapar datos y achicar el peso.",
     "icono": "iconos/pdf.svg",
@@ -31,6 +34,7 @@
   },
   {
     "id": "archivos",
+    "seccion": "Mis herramientas",
     "nombre": "Renombrar y convertir",
     "descripcion": "Cambiar el nombre de muchos archivos juntos, y pasar de Word a PDF y al revés.",
     "icono": "iconos/archivos.svg",
@@ -41,6 +45,7 @@
   },
   {
     "id": "cuba",
+    "seccion": "Cuba",
     "nombre": "Mapa de Cuba",
     "descripcion": "Las provincias con su representante, los Salones de Asambleas y los demás puntos.",
     "icono": "iconos/cuba.svg",
@@ -50,7 +55,19 @@
     "lista": true
   },
   {
+    "id": "hospedajes",
+    "seccion": "Cuba",
+    "nombre": "Hospedajes",
+    "descripcion": "Armar el PPT de los hospedajes de cada provincia, con el Excel y las fotos de cada vivienda.",
+    "icono": "iconos/hospedajes.svg",
+    "carpeta": "apps/hospedajes/",
+    "sinConexion": "sí",
+    "ayudantePC": false,
+    "lista": true
+  },
+  {
     "id": "explorador",
+    "seccion": "Mis herramientas",
     "nombre": "Explorador Tobares",
     "descripcion": "Los discos, OneDrive y la red de la PC.",
     "icono": "iconos/explorador.svg",

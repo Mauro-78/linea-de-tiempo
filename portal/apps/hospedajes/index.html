@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#19272a">
+<title>Hospedajes · Portal personal</title>
+<script>(function(){var t;try{t=localStorage.getItem('portal_tema')}catch(e){}if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.dataset.theme=t})()</script>
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="icon" href="../../iconos/hospedajes.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../comun/estilo.css">
+<link rel="stylesheet" href="hospedajes.css">
+</head>
+<body>
+<main id="app">
+  <div class="barra">
+    <label>Provincia <input id="prov" placeholder="Ej: Cienfuegos" autocomplete="off"></label>
+    <button class="btn" type="button" id="btnExcel">Agregar vivienda (Excel)</button>
+    <button class="btn" type="button" id="btnOpen">Abrir PPT existente</button>
+    <button class="btn" type="button" id="btnNew" disabled>Empezar de nuevo</button>
+    <button class="btn main" type="button" id="btnDownload" disabled>Descargar PPT</button>
+  </div>
+  <div id="empty">
+    <h2>Empezá agregando una vivienda</h2>
+    <p>Elegí el Excel de una vivienda, o abrí un PPT de provincia que ya hayas armado.</p>
+    <button class="btn main" type="button" id="btnEmpty">Agregar vivienda (Excel)</button>
+  </div>
+  <div class="cuerpo" id="cuerpo" hidden>
+    <section class="panel" id="viviendas">
+      <h2>Viviendas en este PPT</h2>
+      <p class="hint" id="count"></p>
+      <ul id="list"></ul>
+    </section>
+    <div id="editor" hidden>
+      <div>
+        <section class="panel">
+          <h2>Vista previa</h2>
+          <p class="hint">Así queda en el PPT. Tocá una foto para moverla o acercarla.</p>
+          <div class="stitle" id="s1t"></div><div class="slidehost" id="s1"></div>
+          <div class="stitle" id="s2t"></div><div class="slidehost" id="s2"></div>
+        </section>
+        <section class="panel">
+          <h2>Fotos por sección</h2>
+          <p class="hint">En la PC también podés arrastrar fotos desde la carpeta hasta cada sección.</p>
+          <div id="photos"></div>
+        </section>
+      </div>
+      <section class="panel">
+        <h2>Datos de la vivienda</h2>
+        <p class="hint">Vienen del Excel. Lo que cambies acá se ve en la vista previa.</p>
+        <div id="form"></div>
+      </section>
+    </div>
+  </div>
+  <input type="file" id="fileExcel" accept=".xlsx,.xls,.xlsm" multiple hidden>
+  <input type="file" id="filePptx" accept=".pptx" hidden>
+  <input type="file" id="filePhotos" accept="image/*,.pdf,application/pdf" multiple hidden>
+</main>
+
+<dialog class="cuadro" id="pregunta"><form method="dialog">
+  <h2></h2><p></p>
+  <div class="fila fin"><button class="btn" value="no">Cancelar</button><button class="btn main" value="si"></button></div>
+</form></dialog>
+<dialog class="cuadro" id="which"><h2>¿Qué fotos querés elegir?</h2><div class="pila">
+  <button class="btn" type="button" data-s="ext">Fotos de la vivienda exteriormente</button>
+  <button class="btn" type="button" data-s="amb">Fotos de los ambientes</button>
+  <button class="btn ghost" type="button">Cancelar</button>
+</div></dialog>
+<dialog class="cuadro" id="framer">
+  <h2>Encuadrar la foto</h2><div id="fName"></div>
+  <p class="hint">Arrastrá la foto para moverla. Se acerca con dos dedos, con la ruedita o con la barra. Lo que queda adentro del marco es lo que se ve en la diapositiva.</p>
+  <div id="fStage"><img id="fImg" alt=""><div id="fFrame"></div></div>
+  <div class="fila"><button class="mini" type="button" id="fMinus" aria-label="Alejar">−</button><input type="range" id="fZoom" min="0" max="1000" aria-label="Acercar o alejar"><button class="mini" type="button" id="fPlus" aria-label="Acercar">+</button><span id="fPct"></span></div>
+  <div class="fila"><button class="mini" type="button" id="fFill">Llenar el recuadro</button><button class="mini" type="button" id="fWhole">Ver la foto entera</button><span class="sep"></span><button class="btn" type="button" id="fCancel">Cancelar</button><button class="btn main" type="button" id="fOk">Listo</button></div>
+</dialog>
+<dialog class="cuadro" id="busy"><div class="spin"></div><span id="busyMsg" role="status">Procesando…</span></dialog>
+<div id="toast" role="status"></div>
+
+<template id="ayuda">
+  <h3>Qué es</h3>
+  <p>Arma la presentación de PowerPoint de los hospedajes de una provincia. Cada vivienda ocupa dos diapositivas, siempre con el mismo formato: la ficha, y la de infraestructura, planos y equipamiento.</p>
+  <h3>Armar una presentación</h3>
+  <ol>
+    <li>Tocá <b>Agregar vivienda (Excel)</b> y elegí el Excel de la vivienda. Podés elegir varios juntos.</li>
+    <li>En <b>Fotos por sección</b> tocá <b>Elegir fotos…</b> y marcá las que van. También acepta PDF: usa sus primeras 12 páginas. En la vista previa podés tocar cada recuadro para lo mismo.</li>
+    <li>Revisá los textos en <b>Datos de la vivienda</b>.</li>
+    <li>Tocá <b>Descargar PPT</b> y guardalo en la carpeta de la provincia.</li>
+  </ol>
+  <h3>Acomodar las fotos</h3>
+  <ul>
+    <li><b>Mover o acercar:</b> tocá la foto en la vista previa, o el botón ✥ de su miniatura. El tamaño del recuadro no cambia.</li>
+    <li><b>Orden:</b> con las flechas de cada miniatura. En la PC también se arrastran.</li>
+    <li><b>Quitar:</b> con la ✕. La foto original no se toca.</li>
+  </ul>
+  <h3>Los nombres de las fotos</h3>
+  <p>Si el Excel no trae el listado de equipos, se completa con los nombres de sus fotos. La distribución se completa con los de los ambientes. Si lo escribís a mano, queda lo tuyo.</p>
+  <h3>Sumar o quitar viviendas más adelante</h3>
+  <p>Tocá <b>Abrir PPT existente</b>, hacé los cambios y descargalo de nuevo. Sirve para los PPT hechos acá y para los que hiciste con el Armador anterior. Lo que hayas cambiado directamente en PowerPoint no se conserva.</p>
+  <p>Cada vivienda se reconoce por su WHQ. Si volvés a cargar el Excel de una que ya está, se actualizan sus datos y se conservan las fotos.</p>
+  <h3>Lo que estás armando</h3>
+  <p>Queda guardado solo en este equipo, aunque cierres la app, y aparece cuando volvés a entrar. No pasa de un equipo a otro: para eso llevá el PPT. <b>Empezar de nuevo</b> deja todo vacío. Si cerrás sesión en el portal, se borra; los PPT que descargaste, no.</p>
+  <h3>Sin internet</h3>
+  <p>Sí, funciona entera. Los Excel, las fotos y los PPT se trabajan en tu equipo y no se suben a ningún lado.</p>
+  <h3>En el celular</h3>
+  <p>Funciona igual. Con muchas viviendas y fotos conviene la PC, porque el celular tiene menos memoria.</p>
+  <h3>Qué no puede</h3>
+  <p>No abre fotos HEIC (guardalas como JPG) ni PPT hechos a mano en PowerPoint.</p>
+</template>
+
+<script src="../../comun/comun.js"></script>
+<script src="../../librerias/supabase/supabase.js"></script>
+<script src="../../comun/ingreso.js"></script>
+<script>Portal.encabezado({ titulo: 'Hospedajes' }); Portal.sinInternet();</script>
+<script src="../../librerias/jszip/jszip.min.js"></script>
+<script src="../../librerias/pdfjs/pdf.min.js"></script>
+<script src="diapositivas.js"></script>
+<script src="pptx.js"></script>
+<script src="hospedajes.js"></script>
+</body>
+</html>
