@@ -6,11 +6,12 @@
   const $ = id => document.getElementById(id);
   const COPIA = 'portal_cuba'; // también se borra al cerrar sesión, en comun/ingreso.js
   const AH = 'ah';
+  const TIPOS = { ah: 'Salón de Asambleas', rep: 'Representante' };
   const llano = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const plural = (n, uno, varios) => n + ' ' + (n === 1 ? uno : varios);
 
   let datos = { representantes: [], provincias: [], puntos: [] };
-  let elegido = null; // { iso } o { rep }
+  let elegido = null; // { iso }, { rep } o { punto }
   const zonas = new Map();  // iso → { capa, nombre }
   const marcas = new Map(); // id del punto → marcador
 
@@ -36,7 +37,7 @@
 
   function pintar() {
     const tinta = getComputedStyle(document.documentElement).getPropertyValue('--ink').trim();
-    const activas = !elegido ? null : elegido.iso ? [elegido.iso] : isosDe(elegido.rep);
+    const activas = !elegido ? null : elegido.punto ? [elegido.punto.iso] : elegido.iso ? [elegido.iso] : isosDe(elegido.rep);
     for (const [iso, z] of zonas) {
       const si = !activas || activas.includes(iso);
       z.capa.setStyle({ color: tinta, weight: activas && si ? 2.5 : 1, opacity: si ? .9 : .4,
@@ -52,7 +53,8 @@
       const m = L.marker([p.lat, p.lng], { title: p.nombre, alt: p.nombre, zIndexOffset: ah ? 1000 : 0,
         icon: L.divIcon({ className: 'punto', iconSize: [30, 30], html: `<i class="marca${ah ? ' ah' : ''}"></i>` }) });
       m.bindPopup(() => crear('div', {}, crear('b', { textContent: p.nombre }),
-        [ah && 'Salón de Asambleas', zonas.get(p.iso)?.nombre, p.nota].filter(Boolean).join(' · ')));
+        [TIPOS[p.tipo], zonas.get(p.iso)?.nombre].filter(Boolean).join(' · ')));
+      m.on('click', () => elegirPunto(p));
       marcas.set(p.id, m);
       if (visible(p)) capaPuntos.addLayer(m);
     }
@@ -70,7 +72,7 @@
   const listaProvincias = isos => crear('ul', {}, ...isos.map(iso =>
     item(muestra(repDe(iso)), zonas.get(iso).nombre, cuenta([iso]), () => elegir({ iso }))));
   const listaPuntos = ps => crear('ul', {}, ...ps.map(p =>
-    item(marca(p), p.nombre, [p.tipo === AH && 'Salón de Asambleas', zonas.get(p.iso)?.nombre].filter(Boolean).join(' · '), () => irAPunto(p))));
+    item(marca(p), p.nombre, [TIPOS[p.tipo], zonas.get(p.iso)?.nombre].filter(Boolean).join(' · '), () => irAPunto(p))));
 
   function mostrar() {
     const texto = llano($('buscar').value.trim());
@@ -83,7 +85,17 @@
       return;
     }
     const volver = crear('button', { type: 'button', className: 'volver', textContent: 'Ver todo', onclick: () => elegir(null) });
-    if (elegido?.iso) {
+    if (elegido?.punto) {
+      const p = elegido.punto, rep = repDe(p.iso);
+      d.replaceChildren(volver, crear('h2', { textContent: p.nombre }),
+        crear('p', { textContent: [TIPOS[p.tipo], zonas.get(p.iso)?.nombre].filter(Boolean).join(' · ') }),
+        ...(rep ? [crear('p', { textContent: 'Representante: ' + rep.nombre })] : []),
+        crear('button', { type: 'button', className: 'volver', textContent: 'Ver la provincia', onclick: () => elegir({ iso: p.iso }) }),
+        ...(p.detalle || '').split('\n').filter(Boolean).map(l => {
+          const [, rotulo, valor] = l.match(/^([^:]{3,40}): (.+)$/) || [];
+          return crear('p', { className: 'dato' }, ...(rotulo ? [crear('b', { textContent: rotulo + ': ' }), valor] : [l]));
+        }));
+    } else if (elegido?.iso) {
       const rep = repDe(elegido.iso), ps = puntosDe(elegido.iso);
       d.replaceChildren(volver, crear('h2', { textContent: zonas.get(elegido.iso).nombre }),
         crear('p', { textContent: rep ? 'Representante: ' + rep.nombre : 'Sin representante asignado' }),
@@ -111,11 +123,20 @@
     if (isos.length) mapa.fitBounds(isos.map(i => zonas.get(i).capa.getBounds()).reduce((a, b) => a.extend(b), L.latLngBounds([])), { padding: [16, 16] });
   }
 
+  function elegirPunto(p) {
+    elegido = { punto: p };
+    $('buscar').value = '';
+    pintar();
+    mostrar();
+    $('panel').scrollTop = 0;
+  }
+
   function irAPunto(p) {
     const boton = $(p.tipo === AH ? 'v-ah' : 'v-otros');
     if (!visible(p)) { boton.setAttribute('aria-pressed', 'true'); dibujarPuntos(); }
     mapa.setView([p.lat, p.lng], Math.max(mapa.getZoom(), 10));
     marcas.get(p.id).openPopup();
+    elegirPunto(p);
   }
 
   async function tabla(nombre, orden) {
@@ -132,6 +153,8 @@
     datos = nuevos;
     const repElegido = elegido?.rep && datos.representantes.find(r => r.id === elegido.rep.id);
     if (elegido?.rep) elegido = repElegido ? { rep: repElegido } : null;
+    const puntoElegido = elegido?.punto && datos.puntos.find(p => p.id === elegido.punto.id);
+    if (elegido?.punto) elegido = puntoElegido ? { punto: puntoElegido } : null;
     dibujarPuntos(); pintar(); mostrar();
   }
 
@@ -165,7 +188,10 @@
     $('estado').textContent = si && !navigator.onLine ? 'Las calles necesitan internet.' : '';
   };
   $('buscar').oninput = mostrar;
-  mapa.on('zoomend', () => $('mapa').classList.toggle('lejos', mapa.getZoom() < 6.75));
+  mapa.on('zoomend', () => {
+    $('mapa').classList.toggle('lejos', mapa.getZoom() < 6.5);
+    $('mapa').classList.toggle('medio', mapa.getZoom() >= 6.5 && mapa.getZoom() < 8);
+  });
 
   // Al cambiar el tema se repintan los límites. Al entrar aparece la pantalla: el mapa mide su lugar y carga.
   new MutationObserver(cambios => {

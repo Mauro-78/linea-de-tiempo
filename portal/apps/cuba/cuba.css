@@ -19,6 +19,7 @@
 #detalle h3{margin:16px 0 4px;font-size:15px}
 #detalle p{margin:4px 0;color:var(--ink2)}
 #detalle ul{list-style:none;margin:0;padding:0}
+#detalle .dato{color:var(--ink);font-size:15px;overflow-wrap:anywhere}
 .item{width:100%;min-height:48px;display:flex;align-items:center;gap:10px;padding:8px 4px;border:0;border-bottom:1px solid var(--line);background:transparent;text-align:left;cursor:pointer}
 .item:hover{color:var(--acc)}
 .item span{flex:1;overflow-wrap:anywhere}
@@ -40,5 +41,10 @@
 .leaflet-container a.leaflet-popup-close-button{width:40px;height:40px;line-height:40px;color:var(--ink)}
 .leaflet-tooltip.nombre{padding:0;border:0;background:none;box-shadow:none;color:var(--ink);font-size:13px;font-weight:700;text-shadow:0 0 3px var(--bg),0 0 3px var(--bg),0 0 5px var(--bg)}
 .leaflet-tooltip.nombre::before{display:none}
-.lejos .leaflet-tooltip.nombre{font-size:10px}
+/* De lejos los puntos se achican, y con Cuba entera en el celular los nombres se encimarían: se ven al acercar. */
+.medio .marca{width:10px;height:10px}
+.medio .marca.ah{width:13px;height:13px}
+.lejos .marca{width:7px;height:7px;border-width:1px}
+.lejos .marca.ah{width:10px;height:10px;border-width:1px;border-radius:2px}
+.lejos .leaflet-tooltip.nombre{visibility:hidden}
 :root[data-theme=dark] .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.9) contrast(.85)}
