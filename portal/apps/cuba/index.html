@@ -20,16 +20,17 @@
     <div class="pestanas" role="tablist" aria-label="Qué información se ve">
       <button type="button" role="tab" data-capa="general" aria-selected="false">General</button>
       <button type="button" role="tab" data-capa="lca" aria-selected="true">Evaluaciones (LCA)</button>
+      <button type="button" role="tab" data-capa="planos" aria-selected="false">Planos</button>
       <button type="button" role="tab" data-capa="hospedajes" aria-selected="false">Hospedajes</button>
     </div>
     <input type="search" id="buscar" placeholder="Buscar un AH, lugar o provincia" aria-label="Buscar un AH, lugar o provincia" autocomplete="off">
     <div class="filtros" role="group" aria-label="Qué se ve en el mapa">
       <button type="button" id="v-ah" data-solo="general" aria-pressed="true"><i class="marca ah"></i>Salones de Asambleas</button>
-      <button type="button" id="v-verdes" data-solo="lca" aria-pressed="true"><i class="marca ah verde"></i>AH: evaluación enviada</button>
-      <button type="button" id="v-rojos" data-solo="lca" aria-pressed="true"><i class="marca ah rojo"></i>AH: falta la evaluación</button>
+      <button type="button" id="v-verdes" data-solo="lca planos" aria-pressed="true"><i class="marca ah verde"></i>AH: evaluación enviada</button>
+      <button type="button" id="v-rojos" data-solo="lca planos" aria-pressed="true"><i class="marca ah rojo"></i>AH: falta la evaluación</button>
       <button type="button" id="v-hospedajes" data-solo="hospedajes" aria-pressed="true"><i class="marca casa"></i>Hospedajes</button>
-      <button type="button" id="v-otros" data-solo="general lca" aria-pressed="true"><i class="marca"></i>Otros puntos</button>
-      <button type="button" id="v-nombres" data-solo="general lca" aria-pressed="true">Nombres de los AH</button>
+      <button type="button" id="v-otros" data-solo="general lca planos" aria-pressed="true"><i class="marca"></i>Otros puntos</button>
+      <button type="button" id="v-nombres" data-solo="general lca planos" aria-pressed="true">Nombres de los AH</button>
       <button type="button" id="v-zonas" aria-pressed="true">Zonas de representantes</button>
       <button type="button" id="v-calles" aria-pressed="false">Calles y rutas</button>
     </div>
@@ -79,7 +80,7 @@
   <h3>Qué es</h3>
   <p>Cuba con los límites reales de sus 15 provincias y la Isla de la Juventud. Cada color es un representante, y los puntos son los lugares de tu mapa de Google.</p>
   <h3>Las pestañas</h3>
-  <p><b>General</b> tiene los salones de un solo color. <b>Evaluaciones (LCA)</b> los pinta según hayan enviado o no la evaluación. <b>Hospedajes</b> muestra las viviendas de la organización. El mapa se abre en la última que usaste.</p>
+  <p><b>General</b> tiene los salones de un solo color. <b>Evaluaciones (LCA)</b> los pinta según hayan enviado o no la evaluación, y <b>Planos</b>, según tengan o no su plano. <b>Hospedajes</b> muestra las viviendas de la organización. El mapa se abre en la última que usaste.</p>
   <h3>Moverse por el mapa</h3>
   <ul>
     <li><b>En el celular:</b> arrastrá con un dedo y acercá con dos.</li>
@@ -105,7 +106,7 @@
   <h3>Los puntos</h3>
   <p>Los cuadrados son Salones de Asambleas (AH) y los círculos, el resto. En la pestaña <b>Evaluaciones (LCA)</b>, un salón en verde ya envió su evaluación; en rojo, con un punto blanco en el medio, todavía falta. Ahí los círculos conservan el color de tu mapa de Google. Con los botones mostrás u ocultás cada grupo. Tocá un punto para ver su nombre y todos sus datos.</p>
   <h3>Corregir los datos de un AH</h3>
-  <p>En <b>General</b> o en <b>Evaluaciones (LCA)</b>, tocá el salón y después <b>Editar datos</b>. Cambiá lo que haga falta y tocá <b>Guardar</b>; hasta ahí no cambia nada.</p>
+  <p>En cualquier pestaña menos <b>Hospedajes</b>, tocá el salón y después <b>Editar datos</b>. Cambiá lo que haga falta y tocá <b>Guardar</b>; hasta ahí no cambia nada.</p>
   <ul>
     <li>También aparecen vacíos los datos que ese salón todavía no tiene, para completarlos.</li>
     <li><b>Nombre en el mapa</b> incluye el código WHQ. Con ese código se busca su diapositiva y sale en el Excel.</li>
@@ -115,8 +116,11 @@
   <p>Corregir la ficha no cambia el ppt «Condición de AH», ni al revés: si cambia un dato, corregilo en los dos. El representante se cambia con <b>Cambiar</b>.</p>
   <h3>Cuando llega una evaluación</h3>
   <p>En la pestaña <b>Evaluaciones (LCA)</b>, tocá el salón y después <b>Marcar evaluación enviada</b>: pasa de rojo a verde. Si te equivocaste, tocá <b>Volver a «falta la evaluación»</b>. Tu mapa de Google no cambia.</p>
+  <h3>A qué AH les falta el plano</h3>
+  <p>En la pestaña <b>Planos</b>, verde es que ya tiene plano y rojo, que falta. Para ver solo los que faltan, apagá <b>AH: tiene plano</b>. En la lista, cada representante y cada provincia dicen cuántos faltan.</p>
+  <p>Cuando consigas uno, tocá el salón y después <b>Marcar que ya tiene plano</b>. Si te equivocaste, tocá <b>Volver a «falta el plano»</b>. No se marca solo al poner el plano en el ppt. En las otras pestañas, la ficha de cada salón también dice si tiene plano.</p>
   <h3>La diapositiva de cada AH</h3>
-  <p>En la pestaña <b>Evaluaciones (LCA)</b>, tocá un salón y después <b>Ver la diapositiva</b>: se abre la suya del ppt «Condición de AH». Tocala para agrandarla y otra vez para achicarla. Si el ppt tiene dos con los códigos de ese salón, se ven las dos.</p>
+  <p>En <b>Evaluaciones (LCA)</b> o en <b>Planos</b>, tocá un salón y después <b>Ver la diapositiva</b>: se abre la suya del ppt «Condición de AH». Tocala para agrandarla y otra vez para achicarla. Si el ppt tiene dos con los códigos de ese salón, se ven las dos.</p>
   <p>Salen de la app <b>Condición de AH</b>: se suman al abrir ahí el ppt y se actualizan al guardarlo. Se buscan por el código WHQ.</p>
   <h3>Excel de evaluaciones</h3>
   <p><b>Bajar Excel de evaluaciones</b> está en la pestaña <b>Evaluaciones (LCA)</b> y arma el archivo en el momento, con los que enviaron y los que faltan, divididos por representante (FR). Trae un resumen, una hoja con los que <b>Enviaron</b>, otra con los que <b>Faltan</b> (solo código WHQ y nombre) y el listado completo. Desde el resumen se salta a cada una. Si después cambia algo, bajalo de nuevo.</p>
@@ -130,13 +134,13 @@
   <p>En <b>Hospedajes</b> busca por número, circuito, zona, dirección o congregación. En las otras pestañas busca salones y lugares.</p>
   <p>Encuentra cada salón por cualquiera de sus nombres: el código WHQ, el pueblo, la finca, el reparto, la calle, las congregaciones que se reúnen ahí o el nombre que tiene en tus carpetas. Podés escribir varias palabras en cualquier orden, enteras o solo el comienzo, con o sin acentos. Debajo de cada resultado se ve entre comillas el otro nombre por el que apareció. Tocalo y se abre en la lista y en el mapa.</p>
   <h3>Nombres de los AH</h3>
-  <p>Prende y apaga los nombres, cada uno con una flecha hasta su punto, como en la primera diapositiva de «Condición de AH». Están en <b>General</b> y en <b>Evaluaciones (LCA)</b>. Se acomodan solos al mover o acercar el mapa. Si no entran todos, sobre todo en el celular, te avisa cuántos se ven: acercá el mapa y aparecen los demás. Tocá un nombre para abrir ese salón. Ese equipo recuerda si los dejaste prendidos o apagados.</p>
+  <p>Prende y apaga los nombres, cada uno con una flecha hasta su punto, como en la primera diapositiva de «Condición de AH». Están en todas las pestañas menos <b>Hospedajes</b>. Se acomodan solos al mover o acercar el mapa. Si no entran todos, sobre todo en el celular, te avisa cuántos se ven: acercá el mapa y aparecen los demás. Tocá un nombre para abrir ese salón. Ese equipo recuerda si los dejaste prendidos o apagados.</p>
   <h3>Zonas de representantes</h3>
   <p>Prende y apaga los colores de las zonas y los nombres de las provincias, para ver mejor las calles y los detalles del mapa. Los puntos y el borde de cada provincia quedan siempre, y podés seguir tocándolos.</p>
   <h3>Calles y rutas</h3>
   <p>Muestra abajo el mapa de OpenStreetMap. Necesita internet.</p>
   <h3>Sin internet</h3>
-  <p>Parcial: las provincias, los representantes y los puntos se ven con lo último que se cargó en ese equipo. También podés marcar evaluaciones, corregir los datos de un AH, cambiar los FR y bajar el Excel: los cambios quedan guardados y suben solos cuando vuelve internet. Si cambiaste lo mismo en dos equipos, queda lo último que se subió. Las calles necesitan conexión. Cada presentación o diapositiva se puede ver sin internet después de abrirla una vez en ese equipo.</p>
+  <p>Parcial: las provincias, los representantes y los puntos se ven con lo último que se cargó en ese equipo. También podés marcar evaluaciones y planos, corregir los datos de un AH, cambiar los FR y bajar el Excel: los cambios quedan guardados y suben solos cuando vuelve internet. Si cambiaste lo mismo en dos equipos, queda lo último que se subió. Las calles necesitan conexión. Cada presentación o diapositiva se puede ver sin internet después de abrirla una vez en ese equipo.</p>
   <h3>Qué no hace todavía</h3>
   <p>Desde acá no se agregan ni se mueven puntos. Los hospedajes se cargan en la app Hospedajes.</p>
 </template>
