@@ -16,8 +16,7 @@
 <div class="p-banda" id="nueva" role="status" hidden><span>Hay una versión nueva del portal.</span><button class="p-btn" type="button">Actualizar</button></div>
 <main class="p-inicio">
   <div class="p-banda" id="instalar" hidden><span>Podés tener el portal como una app en este equipo.</span><button class="p-btn" type="button">Instalar</button></div>
-  <h2>Mis herramientas</h2>
-  <div class="p-apps" id="listas"></div>
+  <div id="listas"></div>
   <h2>Próximamente</h2>
   <div class="p-apps" id="faltan"></div>
   <p class="p-cuenta"><span>Entraste como <b data-cuenta></b></span><button type="button" id="salir">Cerrar sesión</button></p>
@@ -25,7 +24,7 @@
 
 <template id="ayuda">
   <h3>Qué es</h3>
-  <p>Tus herramientas en un solo lugar. Tocá una para abrirla. Desde adentro volvés con el botón «Portal», arriba a la izquierda.</p>
+  <p>Tus herramientas en un solo lugar, separadas en «Mis herramientas» y «Cuba». Tocá una para abrirla. Desde adentro volvés con el botón «Portal», arriba a la izquierda.</p>
   <h3>Entrar y cerrar sesión</h3>
   <p>Se entra con el mismo email y la misma contraseña que en la Línea de Tiempo, una sola vez por equipo. La primera vez hace falta internet; después abre también sin conexión.</p>
   <p>«Cerrar sesión», abajo de todo, cierra las dos en ese equipo. Si olvidaste la contraseña, cambiala desde la Línea de Tiempo.</p>
@@ -64,12 +63,21 @@ addEventListener('beforeinstallprompt', e => {
 });
 
 const { crear } = Portal;
+const secciones = {};
+// Cada sección del catálogo tiene su título; aparecen en el orden en que están ahí.
+function seccion(nombre) {
+  if (!secciones[nombre]) {
+    secciones[nombre] = crear('div', { className: 'p-apps' });
+    document.getElementById('listas').append(crear('h2', { textContent: nombre }), secciones[nombre]);
+  }
+  return secciones[nombre];
+}
 fetch('apps/catalogo.json').then(r => r.json()).then(apps => {
   for (const a of apps) {
     const datos = crear('div', {}, crear('strong', { textContent: a.nombre }), crear('span', { textContent: a.descripcion }),
       crear('small', { textContent: 'Sin conexión: ' + a.sinConexion + (a.ayudantePC ? ' · Una parte necesita la PC' : '') }));
     const img = crear('img', { src: a.icono, alt: '' });
-    document.getElementById(a.lista ? 'listas' : 'faltan').append(a.lista
+    (a.lista ? seccion(a.seccion) : document.getElementById('faltan')).append(a.lista
       ? crear('a', { className: 'p-app', href: a.carpeta }, img, datos)
       : crear('div', { className: 'p-app falta' }, img, datos));
   }
