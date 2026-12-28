@@ -87,6 +87,7 @@
     window.indexedDB?.deleteDatabase('portal-pdf'); // el trabajo sin guardar y las firmas de Editar PDF
     localStorage.removeItem('portal_hospedajes_numeros'); // la copia sin internet de los números de Hospedajes
     window.indexedDB?.deleteDatabase('portal-hospedajes'); // la presentación que se estaba armando en Hospedajes
+    window.caches?.delete('cuba-presentaciones'); // las presentaciones de hospedajes vistas en el Mapa de Cuba
     window.indexedDB?.deleteDatabase('portal-condicion'); // el ppt sin guardar de Condición de AH
     cerrar();
   }
