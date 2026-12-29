@@ -91,17 +91,7 @@
       detalle: renglones.filter(([, v]) => v).map(([r, v]) => r + ': ' + String(v).replace(/\s+/g, ' ')).join('\n') };
   }
 
-  // En qué provincia cae un punto, según los límites del mapa. En la costa puede quedar apenas afuera.
-  const adentroDe = ([lat, lng], anillo) => anillo.reduce((si, [x, y], i) => {
-    const [x2, y2] = anillo.at(i - 1);
-    return (y > lat) !== (y2 > lat) && lng < (x2 - x) * (lat - y) / (y2 - y) + x ? !si : si;
-  }, false);
-  const provinciaEn = punto => [...zonas].find(([, z]) => z.poligonos.some(([borde, ...huecos]) => adentroDe(punto, borde) && !huecos.some(h => adentroDe(punto, h))))?.[0];
-  // La de un Salón del Reino: por sus coordenadas y, si no alcanza, la última que nombre su dirección.
-  function provinciaDe(d) {
-    const punto = Hospedaje.coordenadas(d.coordenadas), direccion = llano(d.direccion || '');
-    return (punto && provinciaEn(punto)) || [...zonas].map(([iso, z]) => ({ iso, donde: direccion.lastIndexOf(llano(z.nombre)) })).filter(o => o.donde >= 0).sort((a, b) => b.donde - a.donde)[0]?.iso;
-  }
+  const provinciaDe = d => Hospedaje.provinciaDe(d, zonas); // la de un Salón del Reino
   function aSalon({ lr, datos: d }) {
     const [lat, lng] = Hospedaje.coordenadas(d.coordenadas) || [];
     return { id: 'kh/' + lr, lr, datos: d, tipo: 'kh', nombre: ['LR' + lr, d.nombre].filter(Boolean).join(' · '), lat, lng, iso: provinciaDe(d), zona: d.direccion, nombres: [d.direccion, d.whq].filter(Boolean),
@@ -256,6 +246,24 @@
   $('presentacion').onclose = () => { for (const i of $('diapositivas').querySelectorAll('img')) URL.revokeObjectURL(i.src); $('diapositivas').replaceChildren(); };
   $('presentacion-cerrar').onclick = () => $('presentacion').close();
 
+  // Las notas de un representante, una provincia o un punto (app Notas), y el botón para escribir otra.
+  function notasDe(c, nombre) {
+    const suyas = Notas.todas().filter(n => !n.borrada && !n.archivada && n.lugares.some(l => l.c === c)).sort((a, b) => b.fijada - a.fijada || b.modificada.localeCompare(a.modificada));
+    const boton = (clave, props, ...hijos) => { const b = crear('button', { type: 'button', ...props }, ...hijos); b.dataset.clave = 'nota/' + c + '/' + clave; return b; };
+    return crear('div', { className: 'notas-de' }, ...(suyas.length ? [crear('b', { textContent: `Notas (${suyas.length})` })] : []),
+      ...suyas.slice(0, 4).map(n => boton(n.id, { className: 'n-item', onclick: () => Nota.abrir(n.id) }, Nota.tituloDe(n), crear('small', { textContent: Nota.fecha(n.modificada) }))),
+      boton('nueva', { className: 'volver', textContent: 'Escribir una nota', onclick: () => Nota.abrir(null, { lugares: [{ c, n: nombre }] }) }),
+      ...(suyas.length > 4 ? [crear('a', { href: '../notas/#lugar=' + encodeURIComponent(c), textContent: `Ver las ${suyas.length}` })] : []));
+  }
+  // Solo si cambió algo de lo que se ve: volver a armar la lista mientras se toca un botón puede perder el toque.
+  let notasEran = '';
+  Notas.alCambiar(() => {
+    const son = JSON.stringify(Notas.todas().map(n => [n.id, n.modificada, n.fijada, n.archivada, n.borrada]));
+    if (son === notasEran) return;
+    notasEran = son;
+    if (abierto.rep !== undefined || abierto.punto !== null) mostrar();
+  });
+
   // El botón para corregir los datos de un salón, y cómo quedó guardado el cambio.
   const esSalon = p => p.tipo === AH || /^Uso principal: /m.test(p.detalle || '');
   function editar(p) {
@@ -271,6 +279,7 @@
     ...(p.tipo === AH && COLORES[capa] && estadoDe(p) ? [evaluacion(p)] : []),
     ...(COLORES[capa] ? [diapositiva(p)] : []),
     ...(p.tipo === 'kh' || (p.tipo !== 'hospedaje' && esSalon(p)) ? [editar(p)] : []),
+    ...(p.tipo === 'rep' ? [] : [notasDe(esPropio(p) ? p.id : 'punto/' + p.id, p.nombre)]),
     ...(p.tipo === AH && capa !== 'planos' && estadoDe(p, 'planos') ? [crear('p', { className: 'dato' }, crear('b', { textContent: 'Plano: ' }), COLORES.planos[colorDe(p, 'planos')])] : []),
     ...otrosNombres(p).map(n => crear('p', { className: 'dato' }, crear('b', { textContent: 'También figura como: ' }), n)),
     ...(p.detalle || (otrosNombres(p).length ? '' : 'No tiene más datos.')).split('\n').filter(Boolean).map(l => {
@@ -284,7 +293,7 @@
   function itemProvincia(iso) {
     const ps = puntosDe(iso), otros = ps.filter(p => p.tipo !== AH && !esPropio(p)), ah = ps.filter(p => !otros.includes(p));
     return item('provincia/' + iso, muestra(repDe(iso)), zonas.get(iso).nombre, cuenta([iso]), () => tocarProvincia(iso),
-      abierto.isos.has(iso) ? crear('ul', {}, ...ah.map(itemPunto),
+      abierto.isos.has(iso) ? crear('ul', {}, crear('li', {}, notasDe('provincia/' + iso, zonas.get(iso).nombre)), ...ah.map(itemPunto),
         ...(otros.length ? [crear('li', { className: 'rotulo', textContent: 'Otros puntos' }), ...otros.map(itemPunto)] : []),
         ...(ps.length ? [] : [crear('li', { className: 'rotulo', textContent: propios() ? cuenta([iso]) + '.' : 'No tiene puntos.' })])) : null);
   }
@@ -298,7 +307,7 @@
         textContent: todas ? 'Cerrar sus provincias' : `Ver todos sus ${propios()?.varios || 'AH'} (${suyos})` });
       boton.hidden = !suyos && !todas;
       boton.dataset.clave = 'todos/' + rep.id;
-      contenido = crear('ul', {}, crear('li', { className: 'todos' }, boton, crear('p', { textContent: cuenta(isos) })), ...isos.map(itemProvincia));
+      contenido = crear('ul', {}, crear('li', { className: 'todos' }, boton, crear('p', { textContent: cuenta(isos) }), ...(rep.id === null ? [] : [notasDe('fr/' + rep.id, rep.nombre)])), ...isos.map(itemProvincia));
     }
     return item('rep/' + rep.id, muestra(rep), rep.nombre, si ? '' : isos.map(i => zonas.get(i).nombre).join(', ') || 'Sin provincias',
       () => elegir(si ? null : { rep }), contenido);
@@ -594,6 +603,7 @@
     datos = nuevos;
     viviendas = datos.hospedajes.map(aPunto).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { numeric: true }));
     salones = datos.kh.map(aSalon);
+    Lugares.usar(datos); // los que se pueden elegir en una nota
     const repElegido = elegido?.rep && datos.representantes.find(r => r.id === elegido.rep.id);
     if (elegido?.rep) elegido = repElegido || elegido.rep.id === null ? { rep: repElegido || SIN_REP } : null;
     const puntoElegido = elegido?.punto && puntos().find(p => p.id === elegido.punto.id);

@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#19272a">
+<title>Notas · Portal personal</title>
+<script>(function(){var t;try{t=localStorage.getItem('portal_tema')}catch(e){}if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.dataset.theme=t})()</script>
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="icon" href="../../iconos/notas.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../comun/estilo.css">
+<link rel="stylesheet" href="editor.css">
+<link rel="stylesheet" href="notas.css">
+</head>
+<body>
+<main id="app">
+  <div class="vistas" role="tablist" aria-label="Qué notas se ven">
+    <button type="button" role="tab" data-vista="notas">Notas<span></span></button>
+    <button type="button" role="tab" data-vista="pendientes">Pendientes<span></span></button>
+    <button type="button" role="tab" data-vista="archivo">Archivo<span></span></button>
+    <button type="button" role="tab" data-vista="papelera">Papelera<span></span></button>
+  </div>
+  <div class="arriba">
+    <input type="search" class="n-campo" id="buscar" placeholder="Buscar en las notas" aria-label="Buscar en las notas" autocomplete="off">
+    <button type="button" class="n-btn" id="ver-filtros" aria-expanded="false" aria-controls="filtros">Filtros</button>
+    <button type="button" class="n-btn" id="etiquetas">Etiquetas</button>
+  </div>
+  <div id="filtros" hidden>
+    <label>Representante (FR)<select id="f-fr"></select></label>
+    <label>Provincia<select id="f-provincia"></select></label>
+    <div class="campo"><span id="f-lugar-rotulo">Lugar</span><button type="button" id="f-lugar" aria-describedby="f-lugar-rotulo"></button></div>
+    <label>Etiqueta<select id="f-etiqueta"></select></label>
+    <label>Última modificación<select id="f-fecha">
+      <option value="">Cualquier fecha</option><option value="hoy">Hoy</option><option value="semana">Últimos 7 días</option><option value="mes">Últimos 30 días</option><option value="elegir">Elegir fechas</option>
+    </select></label>
+    <div id="f-fechas" hidden>
+      <label>Desde<input type="date" id="f-desde"></label>
+      <label>Hasta<input type="date" id="f-hasta"></label>
+    </div>
+    <button type="button" class="n-btn" id="quitar-filtros">Quitar los filtros</button>
+  </div>
+  <p id="estado" role="status"></p>
+  <button type="button" class="n-btn" id="vaciar" hidden>Vaciar la papelera</button>
+  <div id="lista"></div>
+  <button type="button" class="p-btn" id="nueva">+ Nueva nota</button>
+</main>
+
+<template id="ayuda">
+  <h3>Qué es</h3>
+  <p>Tus notas de Cuba. Cada una puede quedar unida a un representante (FR), una provincia, un Salón de Asambleas (AH), un Salón del Reino (KH), un hospedaje u otro punto del Mapa de Cuba, o a varios a la vez.</p>
+  <h3>Escribir</h3>
+  <p>Tocá <b>Nueva nota</b>. Se guarda sola mientras escribís; arriba dice cómo va. <b>Listo</b> la cierra.</p>
+  <ul>
+    <li><b>T</b> es título, <b>N</b> negrita y <b>C</b> cursiva. Al lado están las listas, deshacer y rehacer.</li>
+    <li>Si pegás texto de Word o de una página, conserva títulos, negritas y listas, y pierde colores y tamaños.</li>
+  </ul>
+  <h3>Unirla a un lugar</h3>
+  <p>Tocá <b>+ Lugar</b> y escribí parte del nombre, la dirección o el código. La nota aparece también en el Mapa de Cuba, al tocar ese lugar, y ahí mismo podés escribir otra.</p>
+  <p>Si cambiás un FR por otro en el mapa, sus notas conservan el nombre de la persona con la que las escribiste y dicen quién está ahora.</p>
+  <h3>Tareas y pendientes</h3>
+  <p>Con <b>+ Tarea</b> sumás un renglón con su casilla. Enter agrega otro. La fecha límite es opcional.</p>
+  <p>La pestaña <b>Pendientes</b> junta todo lo que falta de todas las notas: vencidas, de hoy, de los próximos 7 días, más adelante y sin fecha. Tildalas ahí mismo, o tocá una para abrir su nota. Las notas archivadas no cuentan. No hay avisos en el teléfono: hay que entrar a mirar.</p>
+  <h3>Fotos y archivos</h3>
+  <ul>
+    <li><b>Sacar foto</b> abre la cámara en el celular y la tablet. <b>Adjuntar</b> elige uno o varios archivos. En la PC también podés arrastrarlos o pegar una imagen.</li>
+    <li>Las fotos se achican para ocupar poco. Los demás archivos van como están, de hasta 20 MB cada uno.</li>
+    <li>Tocá una foto para verla en grande. Los PDF se abren en otra pestaña y lo demás se descarga.</li>
+  </ul>
+  <h3>Etiquetas</h3>
+  <p>Creálas con <b>+ Etiqueta</b> dentro de una nota, o con el botón <b>Etiquetas</b>. Ahí también se les cambia el nombre o el color, y se borran. Borrar una etiqueta no borra sus notas.</p>
+  <h3>Fijar, archivar y borrar</h3>
+  <ul>
+    <li><b>Fijar</b> (la chinche) deja la nota primera en la lista.</li>
+    <li><b>Archivar</b> (la caja) la saca de la lista sin borrarla. Está en la pestaña <b>Archivo</b>.</li>
+    <li><b>Borrar</b> (el tacho) la manda a la <b>Papelera</b>. Desde ahí la recuperás o la borrás para siempre. La papelera no se vacía sola.</li>
+  </ul>
+  <h3>Buscar y filtrar</h3>
+  <p>El buscador mira títulos, textos, tareas, lugares, etiquetas y nombres de los adjuntos. Con <b>Filtros</b> ves solo las de un FR, una provincia, un lugar, una etiqueta o unas fechas. El filtro de un FR incluye las notas de sus provincias y de todos los lugares que hay en ellas. Los filtros también valen en <b>Pendientes</b>.</p>
+  <h3>Sin internet</h3>
+  <p>Sí: podés leer, escribir, tildar tareas y adjuntar. Todo queda en ese equipo y sube solo cuando vuelve la conexión, con la app o el mapa abiertos. Los adjuntos de hasta 5 MB se bajan solos a cada equipo; los más grandes hay que abrirlos una vez con internet.</p>
+  <p>Si cambiás la misma nota en dos equipos, se junta lo distinto. Si tocaste el mismo texto en los dos, la nota te muestra las dos versiones para que elijas o las juntes.</p>
+  <h3>Dónde quedan guardadas</h3>
+  <p>En tu Supabase privado, con sus adjuntos, y una copia en cada equipo donde entraste. Solo las ve tu cuenta. Al cerrar sesión se borra la copia de ese equipo, salvo que quede algo sin subir: en ese caso se conserva para subirlo cuando vuelvas a entrar.</p>
+</template>
+
+<script src="../../comun/comun.js"></script>
+<script src="../../librerias/supabase/supabase.js"></script>
+<script src="../../comun/ingreso.js"></script>
+<script>Portal.encabezado({ titulo: 'Notas' }); Portal.sinInternet();</script>
+<script src="../hospedajes/comunes.js"></script>
+<script src="datos.js"></script>
+<script src="lugares.js"></script>
+<script src="editor.js"></script>
+<script src="notas.js"></script>
+</body>
+</html>

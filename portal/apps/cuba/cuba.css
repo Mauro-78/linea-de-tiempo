@@ -48,6 +48,11 @@
 .evaluacion{margin:10px 0}
 .evaluacion .volver{margin:0}
 
+.notas-de{margin:10px 0;padding:8px 10px;border:1px solid var(--line);border-radius:10px}
+.notas-de .volver{margin:4px 0}
+.notas-de .n-item{border-bottom:1px solid var(--line)}
+.notas-de a{display:inline-block;padding:10px;color:var(--acc)}
+
 .marca{flex:none;display:inline-block;width:13px;height:13px;border:2px solid #fff;border-radius:50%;background:#15292d;box-shadow:0 0 0 1px #15292d}
 .marca.ah{width:18px;height:18px;border-radius:4px;background:#0f5e6b}
 .marca.casa{width:24px;height:24px;border-radius:6px;background:#7a4b00 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath fill='%23fff' d='M10 3 2.5 9.5h2V17h4v-4.5h3V17h4V9.5h2z'/%3E%3C/svg%3E") center/100%}
