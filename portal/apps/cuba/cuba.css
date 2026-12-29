@@ -45,6 +45,11 @@
 
 .volver:disabled{opacity:.6}
 #excel,#cargar-kh{flex:none;align-self:flex-start;margin:0}
+#ver-por{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:1px;border:1.5px solid var(--ink2);border-radius:10px;overflow:hidden;background:var(--line)}
+#ver-por button{min-height:44px;padding:4px;border:0;background:var(--bg2);font-size:14px;font-weight:600;cursor:pointer}
+#ver-por button[aria-pressed=true]{background:var(--ambar);color:var(--ambar-ink)}
+#ver-por button:focus-visible{outline-offset:-3px}
+.persona{flex:none;width:24px;height:24px;border-radius:50%;background:#4a3a8c url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cg fill='%23fff'%3E%3Ccircle cx='10' cy='7.500' r='3'/%3E%3Cpath d='M4.500 16a5.500 4.500 0 0 1 11 0z'/%3E%3C/g%3E%3C/svg%3E") center/100%}
 .evaluacion{margin:10px 0}
 .evaluacion .volver{margin:0}
 
@@ -91,7 +96,7 @@
 .lejos .leaflet-tooltip.nombre,.sin-zonas .leaflet-tooltip.nombre{visibility:hidden}
 :root[data-theme=dark] .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.9) contrast(.85)}
 /* Mientras se busca, los resultados van pegados al buscador: en el celular quedaban debajo de los filtros. */
-#panel.buscando .filtros,#panel.buscando #excel{display:none}
+#panel.buscando :is(.filtros,#excel,#ver-por){display:none}
 :is(#fr,#editar,#cargar){width:min(640px,100vw);max-width:none;height:min(900px,100dvh);max-height:none;margin:auto;padding:0;border:0;background:var(--bg);color:var(--ink)}
 :is(#fr,#editar,#cargar)[open]{display:flex;flex-direction:column}
 :is(#fr,#editar,#cargar)::backdrop{background:#000b}
