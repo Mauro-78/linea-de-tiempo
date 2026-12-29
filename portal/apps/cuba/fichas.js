@@ -57,59 +57,74 @@ const Ficha = (() => {
     return { ...punto, nombre: cambio[NOMBRE] || punto.nombre, detalle: escribir(datos) };
   }
 
-  /* ---------- el cuadro ---------- */
-  let campos, alGuardar;
+  /* ---------- el cuadro, que también usan los Salones del Reino (kh.js) ---------- */
+  let campos, alGuardar, alQuitar;
   const decir = t => { $('editar-aviso').textContent = t; };
-  // Lo escrito, sin espacios de más. En los de varios renglones, uno que parezca otro dato («Teléfono: …») no se separa.
-  const limpio = (t, rotulo) => largo(rotulo) ? t.split('\n').map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean)
-    .map((l, i) => i || SIN_ROTULO.includes(rotulo) ? l.replace(/^([^:]{3,40}): /, '$1:') : l).join('\n') : t.replace(/\s+/g, ' ').trim();
+  const limpio = (t, varios) => varios ? t.split('\n').map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n') : t.replace(/\s+/g, ' ').trim();
 
-  function campo(clave, rotulo, valor) {
-    const varios = largo(rotulo) || valor.length > 34;
-    const entrada = crear(varios ? 'textarea' : 'input', { value: valor, autocomplete: 'off', oninput: () => decir('') });
-    if (varios) entrada.rows = Math.min(8, Math.max(2, valor.split('\n').reduce((n, l) => n + Math.ceil((l.length || 1) / 36), 0)));
-    campos.push({ clave, rotulo, entrada, antes: limpio(valor, rotulo) });
+  function entradaDe({ clave, rotulo, valor, varios }) {
+    const alto = varios || valor.length > 34, entrada = crear(alto ? 'textarea' : 'input', { value: valor, autocomplete: 'off', oninput: () => decir('') });
+    if (alto) entrada.rows = Math.min(8, Math.max(2, valor.split('\n').reduce((n, l) => n + Math.ceil((l.length || 1) / 36), 0)));
+    campos.push({ clave, varios, entrada, antes: limpio(valor, varios) });
     return crear('label', {}, crear('span', { textContent: rotulo }), entrada);
   }
 
-  function abrir(punto, guardar) {
-    campos = []; alGuardar = guardar;
-    const datos = leer(punto.detalle || '');
-    for (const r of SIEMPRE) if (!datos.some(d => d.rotulo === r)) sumar(datos, r, r === 'Uso principal' ? 'Salón de Asambleas' : '');
-    $('editar-titulo').textContent = 'Datos de ' + punto.nombre;
-    $('editar-datos').replaceChildren(campo(NOMBRE, 'Nombre en el mapa', punto.nombre),
-      ...datos.filter(d => !NO_SE_CORRIGEN.includes(d.rotulo)).flatMap(d => [
-        ...(['Edificio', 'Auditorio', 'Congregación'].includes(d.rotulo) ? [crear('h3', { textContent: d.rotulo })] : []), campo(d.clave, d.rotulo, d.valor)]));
+  // campos: [{ clave, rotulo, valor, varios (de varios renglones), titulo (va arriba) }].
+  // guardar recibe solo lo que cambió, y devuelve qué está mal, o '' si está bien. enfocar: la clave del que está mal.
+  // quitar, si se puede: { pregunta, hacer }.
+  function formulario({ titulo, campos: lista, guardar, enfocar = () => null, quitar }) {
+    campos = []; alGuardar = { guardar, enfocar }; alQuitar = quitar;
+    $('editar-titulo').textContent = titulo;
+    $('editar-datos').replaceChildren(...lista.flatMap(c => [...(c.titulo ? [crear('h3', { textContent: c.titulo })] : []), entradaDe(c)]));
+    $('editar-quitar').hidden = !quitar;
     decir('');
     $('editar').showModal();
     $('editar').querySelector('.cuerpo').scrollTop = 0;
   }
+  const cambio = () => Object.fromEntries(campos.map(({ clave, varios, entrada, antes }) => [clave, limpio(entrada.value, varios), antes]).filter(([, v, antes]) => v !== antes));
 
-  function cambio() {
-    const c = {};
-    for (const { clave, rotulo, entrada, antes } of campos) {
-      let v = limpio(entrada.value, rotulo);
-      if (v === antes) continue;
-      if (rotulo === 'Congregación') v = v.toUpperCase();
-      c[clave] = v;
-    }
-    return c;
-  }
-  function guardar() {
-    const c = cambio(), mal = campos.find(({ clave, rotulo }) => clave in c && (clave === NOMBRE ? !c[clave] : rotulo === 'Congregación' && !CONGREGACION.test(c[clave])));
-    if (mal) {
-      decir(mal.clave === NOMBRE ? 'Escribí el nombre del salón.' : 'Escribí la congregación así: NOMBRE - LUGAR, PROVINCIA (S).');
-      return mal.entrada.focus();
-    }
+  $('editar-guardar').onclick = () => {
+    const c = cambio();
     if (Object.keys(c).length) {
-      c[CORREGIDA + '#1'] = new Date().toLocaleDateString('es-AR');
-      if (!alGuardar(c)) return decir('No se pudo guardar en este equipo. Liberá espacio y probá de nuevo.');
+      const mal = alGuardar.guardar(c);
+      if (mal) {
+        decir(mal);
+        return campos.find(o => o.clave === alGuardar.enfocar())?.entrada.focus();
+      }
     }
     $('editar').close();
-  }
-  $('editar-guardar').onclick = guardar;
+  };
   $('editar-cancelar').onclick = () => $('editar').close();
+  $('editar-quitar').onclick = () => {
+    if ($('editar-aviso').textContent !== alQuitar.pregunta) return decir(alQuitar.pregunta);
+    if (!alQuitar.hacer()) return decir('No se pudo quitar. Liberá espacio en este equipo y probá de nuevo.');
+    $('editar').close();
+  };
   // Con «Atrás» en el celular o Escape no se pierde lo que se estaba cambiando.
   $('editar').oncancel = e => { if (Object.keys(cambio()).length) { e.preventDefault(); decir('Hay cambios sin guardar. Tocá «Guardar», o «Cancelar» para dejar todo como estaba.'); } };
-  return { leer, escribir, aplicar, abrir };
+
+  // El de un AH.
+  function abrir(punto, guardar) {
+    const datos = leer(punto.detalle || ''), rotuloDe = clave => clave.replace(/#\d+$/, '');
+    let mal = null;
+    for (const r of SIEMPRE) if (!datos.some(d => d.rotulo === r)) sumar(datos, r, r === 'Uso principal' ? 'Salón de Asambleas' : '');
+    formulario({
+      titulo: 'Datos de ' + punto.nombre, enfocar: () => mal,
+      campos: [{ clave: NOMBRE, rotulo: 'Nombre en el mapa', valor: punto.nombre }, ...datos.filter(d => !NO_SE_CORRIGEN.includes(d.rotulo)).map(d => ({ clave: d.clave, rotulo: d.rotulo, valor: d.valor,
+        varios: largo(d.rotulo), titulo: ['Edificio', 'Auditorio', 'Congregación'].includes(d.rotulo) ? d.rotulo : '' }))],
+      guardar: c => {
+        for (const [clave, v] of Object.entries(c)) {
+          const r = rotuloDe(clave);
+          if (r === 'Congregación') c[clave] = v.toUpperCase();
+          // Un renglón de más que parezca otro dato («Teléfono: …») no se separa.
+          if (largo(r)) c[clave] = v.split('\n').map((l, i) => i || SIN_ROTULO.includes(r) ? l.replace(/^([^:]{3,40}): /, '$1:') : l).join('\n');
+        }
+        mal = Object.keys(c).find(clave => clave === NOMBRE ? !c[clave] : rotuloDe(clave) === 'Congregación' && !CONGREGACION.test(c[clave]));
+        if (mal) return mal === NOMBRE ? 'Escribí el nombre del salón.' : 'Escribí la congregación así: NOMBRE - LUGAR, PROVINCIA (S).';
+        c[CORREGIDA + '#1'] = new Date().toLocaleDateString('es-AR');
+        return guardar(c) ? '' : 'No se pudo guardar en este equipo. Liberá espacio y probá de nuevo.';
+      }
+    });
+  }
+  return { leer, escribir, aplicar, abrir, formulario };
 })();

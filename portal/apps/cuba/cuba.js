@@ -9,21 +9,27 @@
   // para no perderlos; no tienen datos personales y suben cuando el dueño vuelve a entrar.
   const CAMBIOS = 'portal_cuba_cambios';
   const AH = 'ah';
-  const TIPOS = { ah: 'Salón de Asambleas', rep: 'Representante', hospedaje: 'Hospedaje' };
+  const TIPOS = { ah: 'Salón de Asambleas', rep: 'Representante', hospedaje: 'Hospedaje', kh: 'Salón del Reino' };
   const llano = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const plural = (n, uno, varios) => n + ' ' + (n === 1 ? uno : varios);
 
   const PESTANA = 'portal_cuba_pestana'; // la última que se usó en este equipo
 
   // «general», «lca» y «planos» muestran los mismos puntos con sus propios colores (tabla cuba_estados, columna «capa»).
-  // En «general» todos los salones van del mismo color. «hospedajes» tiene sus propios puntos.
+  // En «general» todos los salones van del mismo color. «hospedajes» y «kh» (los Salones del Reino) tienen sus propios puntos.
   let capa = 'lca';
-  try { const p = localStorage.getItem(PESTANA); if (['general', 'planos', 'hospedajes'].includes(p)) capa = p; } catch (e) {}
-  const VACIO = { representantes: [], provincias: [], puntos: [], estados: [], hospedajes: [], diapositivas: [] };
+  try { const p = localStorage.getItem(PESTANA); if (['general', 'planos', 'hospedajes', 'kh'].includes(p)) capa = p; } catch (e) {}
+  const VACIO = { representantes: [], provincias: [], puntos: [], estados: [], hospedajes: [], diapositivas: [], kh: [] };
   let datos = VACIO;
   let viviendas = []; // los hospedajes, con la misma forma que los demás puntos
-  const enHospedajes = () => capa === 'hospedajes';
-  const puntos = () => enHospedajes() ? viviendas : datos.puntos;
+  let salones = [];   // los Salones del Reino, igual
+  const PROPIOS = {
+    hospedajes: { puntos: () => viviendas, contar: n => plural(n, 'hospedaje', 'hospedajes'), varios: 'hospedajes', buscar: 'Buscar un hospedaje o provincia', sinProvincia: 'Sin provincia: revisala en Hospedajes' },
+    kh: { puntos: () => salones, contar: n => n + ' KH', varios: 'KH', buscar: 'Buscar un KH, dirección o provincia', sinProvincia: 'Sin provincia: corregí sus coordenadas' }
+  };
+  const propios = () => PROPIOS[capa]; // undefined en las pestañas de los AH
+  const esPropio = p => p.tipo === 'hospedaje' || p.tipo === 'kh';
+  const puntos = () => propios()?.puntos() || datos.puntos;
   const estadoDe = (p, c = capa) => datos.estados.find(e => e.capa === c && e.punto_id === p.id);
   const colorDe = (p, c = capa) => estadoDe(p, c)?.color;
   let elegido = null; // lo que se resalta en el mapa: { iso }, { rep } o { punto }
@@ -59,9 +65,9 @@
   const colorDeFR = id => getComputedStyle(document.documentElement).getPropertyValue('--r' + (id ? (id - 1) % 8 + 1 : 0)).trim();
   const color = rep => colorDeFR(rep?.id);
   const puntosDe = iso => puntos().filter(p => p.iso === iso);
-  const filtroDe = p => p.tipo === 'hospedaje' ? 'v-hospedajes' : p.tipo !== AH ? 'v-otros' : capa === 'general' ? 'v-ah' : colorDe(p) === 'rojo' ? 'v-rojos' : 'v-verdes';
+  const filtroDe = p => p.tipo === 'hospedaje' ? 'v-hospedajes' : p.tipo === 'kh' ? 'v-kh' : p.tipo !== AH ? 'v-otros' : capa === 'general' ? 'v-ah' : colorDe(p) === 'rojo' ? 'v-rojos' : 'v-verdes';
   const visible = p => $(filtroDe(p)).getAttribute('aria-pressed') === 'true';
-  const claseMarca = p => 'marca' + (p.tipo === AH ? ' ah' : p.tipo === 'hospedaje' ? ' casa' : '') + (colorDe(p) ? ' ' + colorDe(p) : '');
+  const claseMarca = p => 'marca' + (p.tipo === AH ? ' ah' : p.tipo === 'hospedaje' ? ' casa' : p.tipo === 'kh' ? ' kh' : '') + (colorDe(p) ? ' ' + colorDe(p) : '');
   // Lo que quiere decir cada color de un AH en las pestañas que los usan, y cómo se cambia.
   const COLORES = {
     lca: { verde: 'Evaluación enviada', rojo: 'Falta la evaluación', filtros: ['AH: evaluación enviada', 'AH: falta la evaluación'],
@@ -83,6 +89,23 @@
     return { id: 'hospedaje/' + numero, numero, tipo: 'hospedaje', nombre: [numero, d.circuito].filter(Boolean).join(' · '), lat, lng, iso, presentacion,
       zona: d.zona, ocupacion: d.estadoOcup, nombres: [d.zona, d.direccion, d.congregacion].filter(Boolean),
       detalle: renglones.filter(([, v]) => v).map(([r, v]) => r + ': ' + String(v).replace(/\s+/g, ' ')).join('\n') };
+  }
+
+  // En qué provincia cae un punto, según los límites del mapa. En la costa puede quedar apenas afuera.
+  const adentroDe = ([lat, lng], anillo) => anillo.reduce((si, [x, y], i) => {
+    const [x2, y2] = anillo.at(i - 1);
+    return (y > lat) !== (y2 > lat) && lng < (x2 - x) * (lat - y) / (y2 - y) + x ? !si : si;
+  }, false);
+  const provinciaEn = punto => [...zonas].find(([, z]) => z.poligonos.some(([borde, ...huecos]) => adentroDe(punto, borde) && !huecos.some(h => adentroDe(punto, h))))?.[0];
+  // La de un Salón del Reino: por sus coordenadas y, si no alcanza, la última que nombre su dirección.
+  function provinciaDe(d) {
+    const punto = Hospedaje.coordenadas(d.coordenadas), direccion = llano(d.direccion || '');
+    return (punto && provinciaEn(punto)) || [...zonas].map(([iso, z]) => ({ iso, donde: direccion.lastIndexOf(llano(z.nombre)) })).filter(o => o.donde >= 0).sort((a, b) => b.donde - a.donde)[0]?.iso;
+  }
+  function aSalon({ lr, datos: d }) {
+    const [lat, lng] = Hospedaje.coordenadas(d.coordenadas) || [];
+    return { id: 'kh/' + lr, lr, datos: d, tipo: 'kh', nombre: ['LR' + lr, d.nombre].filter(Boolean).join(' · '), lat, lng, iso: provinciaDe(d), zona: d.direccion, nombres: [d.direccion, d.whq].filter(Boolean),
+      detalle: KH.CAMPOS.filter(([c]) => c !== 'nombre' && d[c]).map(([c, r]) => d[c].includes('\n') ? r + ':\n' + d[c].split('\n').map(l => '• ' + l).join('\n') : r + ': ' + d[c]).join('\n') };
   }
 
   // Con las zonas apagadas queda solo el borde de las provincias, que se siguen pudiendo tocar.
@@ -113,7 +136,7 @@
       marcas.set(p.id, m);
       if (visible(p)) capaPuntos.addLayer(m);
     }
-    nombres.mostrar(enHospedajes() ? [] : puntos().filter(p => p.lat !== undefined && visible(p)));
+    nombres.mostrar(propios() ? [] : puntos().filter(p => p.lat !== undefined && visible(p)));
   }
 
   // clave: identifica el botón, para no perder el lugar cuando la lista se vuelve a armar.
@@ -129,10 +152,10 @@
   const marca = p => crear('i', { className: claseMarca(p) });
   const cuenta = isos => {
     const ps = puntos().filter(p => isos.includes(p.iso));
-    if (enHospedajes()) {
-      const rep = repDe(isos[0]), hay = viviendas.some(p => p.iso && repDe(p.iso) === rep); // si ese representante ya pasó datos
-      const libres = ps.filter(p => /desocup/i.test(p.ocupacion)).length;
-      return ps.length ? plural(ps.length, 'hospedaje', 'hospedajes') + (libres ? ` (${plural(libres, 'desocupado', 'desocupados')})` : '') : hay ? 'Sin hospedajes' : 'Todavía sin datos';
+    if (propios()) {
+      const rep = repDe(isos[0]), hay = puntos().some(p => p.iso && repDe(p.iso) === rep); // si ese representante ya pasó datos
+      const libres = ps.filter(p => /desocup/i.test(p.ocupacion || '')).length;
+      return ps.length ? propios().contar(ps.length) + (libres ? ` (${plural(libres, 'desocupado', 'desocupados')})` : '') : hay ? 'Sin ' + propios().varios : 'Todavía sin datos';
     }
     const ah = ps.filter(p => p.tipo === AH).length;
     const deColor = c => ps.filter(p => p.tipo === AH && colorDe(p) === c).length, rojos = deColor('rojo');
@@ -236,18 +259,18 @@
   // El botón para corregir los datos de un salón, y cómo quedó guardado el cambio.
   const esSalon = p => p.tipo === AH || /^Uso principal: /m.test(p.detalle || '');
   function editar(p) {
-    const caja = crear('div', { className: 'evaluacion' }, crear('button', { type: 'button', className: 'volver', textContent: 'Editar datos', onclick: () => editarFicha(p) }));
+    const caja = crear('div', { className: 'evaluacion' }, crear('button', { type: 'button', className: 'volver', textContent: 'Editar datos', onclick: () => p.tipo === 'kh' ? editarKH(p) : editarFicha(p) }));
     caja.firstChild.dataset.clave = 'editar/' + p.id;
-    if (p.id === ultimaFicha) caja.append(crear('p', { textContent: p.id in cambiosFichas ? 'Datos guardados en este equipo. Falta subirlos.' : 'Datos guardados.' }));
+    if (p.id === ultimaFicha) caja.append(crear('p', { textContent: (p.tipo === 'kh' ? p.lr in cambiosKH : p.id in cambiosFichas) ? 'Datos guardados en este equipo. Falta subirlos.' : 'Datos guardados.' }));
     return caja;
   }
 
   const ficha = p => crear('div', { className: 'ficha' },
     ...(p.tipo === 'hospedaje' ? [presentacion(p)] : []),
-    ...(p.lat === undefined ? [crear('p', { textContent: 'No se puede marcar en el mapa: revisá sus coordenadas en Hospedajes.' })] : []),
+    ...(p.lat === undefined ? [crear('p', { textContent: 'No se puede marcar en el mapa: ' + (p.tipo === 'kh' ? 'tocá «Editar datos» y corregí sus coordenadas.' : 'revisá sus coordenadas en Hospedajes.') })] : []),
     ...(p.tipo === AH && COLORES[capa] && estadoDe(p) ? [evaluacion(p)] : []),
     ...(COLORES[capa] ? [diapositiva(p)] : []),
-    ...(p.tipo !== 'hospedaje' && esSalon(p) ? [editar(p)] : []),
+    ...(p.tipo === 'kh' || (p.tipo !== 'hospedaje' && esSalon(p)) ? [editar(p)] : []),
     ...(p.tipo === AH && capa !== 'planos' && estadoDe(p, 'planos') ? [crear('p', { className: 'dato' }, crear('b', { textContent: 'Plano: ' }), COLORES.planos[colorDe(p, 'planos')])] : []),
     ...otrosNombres(p).map(n => crear('p', { className: 'dato' }, crear('b', { textContent: 'También figura como: ' }), n)),
     ...(p.detalle || (otrosNombres(p).length ? '' : 'No tiene más datos.')).split('\n').filter(Boolean).map(l => {
@@ -255,24 +278,24 @@
       return crear('p', { className: 'dato' }, ...(rotulo ? [crear('b', { textContent: rotulo + ': ' }), valor] : [l]));
     }));
 
-  const itemPunto = p => item('punto/' + p.id, marca(p), p.nombre, p.tipo === 'hospedaje' ? [p.zona, p.ocupacion].filter(Boolean).join(' · ') : dice(p) || TIPOS[p.tipo],
+  const itemPunto = p => item('punto/' + p.id, marca(p), p.nombre, esPropio(p) ? [p.zona, p.ocupacion].filter(Boolean).join(' · ') : dice(p) || TIPOS[p.tipo],
     () => tocarPunto(p), abierto.punto === p.id ? ficha(p) : null);
 
   function itemProvincia(iso) {
-    const ps = puntosDe(iso), otros = ps.filter(p => p.tipo !== AH && p.tipo !== 'hospedaje'), ah = ps.filter(p => !otros.includes(p));
+    const ps = puntosDe(iso), otros = ps.filter(p => p.tipo !== AH && !esPropio(p)), ah = ps.filter(p => !otros.includes(p));
     return item('provincia/' + iso, muestra(repDe(iso)), zonas.get(iso).nombre, cuenta([iso]), () => tocarProvincia(iso),
       abierto.isos.has(iso) ? crear('ul', {}, ...ah.map(itemPunto),
         ...(otros.length ? [crear('li', { className: 'rotulo', textContent: 'Otros puntos' }), ...otros.map(itemPunto)] : []),
-        ...(ps.length ? [] : [crear('li', { className: 'rotulo', textContent: enHospedajes() ? cuenta([iso]) + '.' : 'No tiene puntos.' })])) : null);
+        ...(ps.length ? [] : [crear('li', { className: 'rotulo', textContent: propios() ? cuenta([iso]) + '.' : 'No tiene puntos.' })])) : null);
   }
 
   function itemRepresentante(rep) {
     const isos = isosDe(rep), si = abierto.rep === rep.id;
     let contenido = null;
     if (si) {
-      const todas = isos.every(iso => abierto.isos.has(iso)), suyos = puntos().filter(p => (p.tipo === AH || p.tipo === 'hospedaje') && isos.includes(p.iso)).length;
+      const todas = isos.every(iso => abierto.isos.has(iso)), suyos = puntos().filter(p => (p.tipo === AH || esPropio(p)) && isos.includes(p.iso)).length;
       const boton = crear('button', { type: 'button', className: 'volver', onclick: () => tocarTodos(rep, !todas),
-        textContent: todas ? 'Cerrar sus provincias' : `Ver todos sus ${enHospedajes() ? 'hospedajes' : 'AH'} (${suyos})` });
+        textContent: todas ? 'Cerrar sus provincias' : `Ver todos sus ${propios()?.varios || 'AH'} (${suyos})` });
       boton.hidden = !suyos && !todas;
       boton.dataset.clave = 'todos/' + rep.id;
       contenido = crear('ul', {}, crear('li', { className: 'todos' }, boton, crear('p', { textContent: cuenta(isos) })), ...isos.map(itemProvincia));
@@ -308,7 +331,7 @@
     cambiar.hidden = !datos.provincias.length;
     d.replaceChildren(crear('div', { className: 'titulo' }, crear('h2', { textContent: 'Representantes' }), cambiar, inicio),
       crear('ul', { className: 'arbol' }, ...grupos.map(itemRepresentante),
-        ...(sueltos.length ? [crear('li', { className: 'rotulo', textContent: 'Sin provincia: revisala en Hospedajes' }), ...sueltos.map(itemPunto)] : [])));
+        ...(sueltos.length ? [crear('li', { className: 'rotulo', textContent: propios()?.sinProvincia || 'Sin provincia' }), ...sueltos.map(itemPunto)] : [])));
     const ahora = clave && botonDe(clave);
     if (ahora) {
       $('panel').scrollTop += ahora.getBoundingClientRect().top - antes;
@@ -398,10 +421,14 @@
   let cambiosFichas = {}, ultimaFicha = null;
   try { cambiosFichas = JSON.parse(localStorage.getItem(CAMBIOS_FICHAS)) || {}; } catch (e) {}
   const guardarCambiosFichas = c => { if (Object.keys(c).length) localStorage.setItem(CAMBIOS_FICHAS, JSON.stringify(c)); else localStorage.removeItem(CAMBIOS_FICHAS); };
+  const CAMBIOS_KH = 'portal_cuba_kh_cambios'; // los Salones del Reino cargados o corregidos que todavía no subieron, { lr: { borrar, datos } }; tampoco se borran al salir
+  let cambiosKH = {};
+  try { cambiosKH = JSON.parse(localStorage.getItem(CAMBIOS_KH)) || {}; } catch (e) {}
+  const guardarCambiosKH = c => { if (Object.keys(c).length) localStorage.setItem(CAMBIOS_KH, JSON.stringify(c)); else localStorage.removeItem(CAMBIOS_KH); };
   const guardarCambios = () => localStorage.setItem(CAMBIOS, JSON.stringify(cambios));
   const guardarCopia = () => { try { localStorage.setItem(COPIA, JSON.stringify(datos)); } catch (e) {} };
   const avisarCambios = () => {
-    const n = Object.keys(cambios).length + FR.hay(cambiosFR) + Object.keys(cambiosFichas).length;
+    const n = Object.keys(cambios).length + FR.hay(cambiosFR) + Object.keys(cambiosFichas).length + Object.keys(cambiosKH).length;
     $('sin-subir').textContent = n ? plural(n, 'cambio guardado en este equipo, sin subir.', 'cambios guardados en este equipo, sin subir.') + ' Se sube solo cuando haya conexión.' : '';
   };
 
@@ -467,6 +494,53 @@
     });
   }
 
+  // nuevos: { lr: { datos } } o { lr: { borrar: true } }.
+  function cambiarKH(nuevos) {
+    const todos = { ...cambiosKH };
+    for (const [lr, c] of Object.entries(nuevos)) todos[lr] = KH.juntar(todos[lr], c);
+    try { guardarCambiosKH(todos); } catch (e) { return false; }
+    cambiosKH = todos;
+    const claves = Object.keys(nuevos);
+    ultimaFicha = claves.length === 1 ? 'kh/' + claves[0] : null;
+    ediciones++;
+    usar({ ...datos, kh: KH.aplicar(datos.kh, nuevos) });
+    guardarCopia();
+    avisarCambios();
+    subir();
+    return true;
+  }
+  const editarKH = p => KH.editar(p, c => cambiarKH({ [p.lr]: { datos: c } }), () => { abierto.punto = null; mapa.closePopup(); return cambiarKH({ [p.lr]: { borrar: true } }); });
+  $('cargar-kh').onclick = () => $('pdf-kh').click();
+  $('pdf-kh').onchange = e => {
+    const archivos = [...e.target.files];
+    e.target.value = '';
+    if (archivos.length) KH.cargar(archivos, { hay: () => datos.kh, donde: d => zonas.get(provinciaDe(d))?.nombre || '', alGuardar: c => {
+      if (!cambiarKH(c)) return false;
+      const lrs = Object.keys(c), uno = lrs.length === 1 && salones.find(k => k.lr === +lrs[0]);
+      $('estado').textContent = uno ? '' : `Se cargaron ${lrs.length} Salones del Reino.`;
+      if (uno) irAPunto(uno); else elegir(null);
+      return true;
+    } });
+  };
+
+  async function subirKH() {
+    for (let lr; (lr = Object.keys(cambiosKH)[0]);) {
+      const van = cambiosKH[lr], corte = () => AbortSignal.timeout(15000);
+      if (van.borrar) {
+        const { error } = await sb.from('cuba_kh').delete().eq('lr', lr).abortSignal(corte());
+        if (error) throw error;
+      }
+      if (van.datos) {
+        const { error } = await sb.rpc('cuba_guardar_kh', { p_lr: +lr, p_datos: van.datos }).abortSignal(corte());
+        if (error) throw error;
+      }
+      if (cambiosKH[lr] !== van) continue; // cambió mientras subía: va otra vuelta
+      const { [lr]: _, ...quedan } = cambiosKH;
+      cambiosKH = quedan;
+      guardarCambiosKH(cambiosKH);
+    }
+  }
+
   // Cada cambio se suma a la ficha como está ahora en la base, por si se corrigió otro dato en otro equipo.
   async function subirFichas() {
     for (let id, vueltas = 0; (id = Object.keys(cambiosFichas)[0]);) {
@@ -500,6 +574,7 @@
     } catch (e) { console.warn('Quedaron cambios sin subir', e); }
     try { await subirFR(); } catch (e) { console.warn('Quedaron cambios de los FR sin subir', e); }
     try { await subirFichas(); } catch (e) { console.warn('Quedaron fichas sin subir', e); }
+    try { await subirKH(); } catch (e) { console.warn('Quedaron Salones del Reino sin subir', e); }
     subiendo = false;
     avisarCambios();
     if (elegido?.punto) mostrar();
@@ -518,6 +593,7 @@
   function usar(nuevos) {
     datos = nuevos;
     viviendas = datos.hospedajes.map(aPunto).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { numeric: true }));
+    salones = datos.kh.map(aSalon);
     const repElegido = elegido?.rep && datos.representantes.find(r => r.id === elegido.rep.id);
     if (elegido?.rep) elegido = repElegido || elegido.rep.id === null ? { rep: repElegido || SIN_REP } : null;
     const puntoElegido = elegido?.punto && puntos().find(p => p.id === elegido.punto.id);
@@ -533,8 +609,8 @@
     try {
       await subir();
       const antes = ediciones;
-      const [representantes, provincias, puntos, estados, hospedajes, diapositivas] = await Promise.all([
-        tabla('cuba_representantes', 'orden'), tabla('cuba_provincias', 'iso'), tabla('cuba_puntos', 'nombre', 'id'), tabla('cuba_estados', 'capa', 'punto_id'), tabla('hospedajes_fichas', 'numero'), tabla('cuba_diapositivas', 'codigo')]);
+      const [representantes, provincias, puntos, estados, hospedajes, diapositivas, kh] = await Promise.all([
+        tabla('cuba_representantes', 'orden'), tabla('cuba_provincias', 'iso'), tabla('cuba_puntos', 'nombre', 'id'), tabla('cuba_estados', 'capa', 'punto_id'), tabla('hospedajes_fichas', 'numero'), tabla('cuba_diapositivas', 'codigo'), tabla('cuba_kh', 'lr')]);
       // Lo que se tocó en este equipo mientras tanto, o todavía no subió, vale más que lo que llegó.
       for (const e of estados) {
         if (ediciones !== antes) e.color = colorDe({ id: e.punto_id }, e.capa) ?? e.color;
@@ -548,7 +624,7 @@
       const claves = new Set(estados.map(e => e.capa + '/' + e.punto_id));
       for (const clave of Object.keys(cambios)) if (!claves.has(clave)) delete cambios[clave];
       guardarCambios();
-      usar({ puntos, estados, hospedajes, diapositivas, ...(ediciones !== antes && datos.provincias.length ? { representantes: datos.representantes, provincias: datos.provincias }
+      usar({ puntos, estados, hospedajes, diapositivas, kh: ediciones !== antes ? datos.kh : KH.aplicar(kh, cambiosKH), ...(ediciones !== antes && datos.provincias.length ? { representantes: datos.representantes, provincias: datos.provincias }
         : FR.aplicar({ representantes, provincias }, cambiosFR)) });
       if (!repAbierto()) elegir(null);
       guardarCopia();
@@ -562,7 +638,7 @@
     if (otraVez) { otraVez = false; return cargar(); }
   }
 
-  for (const id of ['v-ah', 'v-verdes', 'v-rojos', 'v-otros', 'v-hospedajes']) $(id).onclick = e => {
+  for (const id of ['v-ah', 'v-verdes', 'v-rojos', 'v-otros', 'v-hospedajes', 'v-kh']) $(id).onclick = e => {
     const b = e.currentTarget;
     b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true');
     dibujarPuntos();
@@ -588,12 +664,12 @@
     $('estado').textContent = si && !navigator.onLine ? 'Las calles necesitan internet.' : '';
   };
   function abrirPestana(cual) {
-    if (elegido?.punto && (cual === 'hospedajes') !== enHospedajes()) { // ese punto no está en la otra pestaña: queda su provincia
+    if (elegido?.punto && PROPIOS[cual] !== propios()) { // ese punto no está en la otra pestaña: queda su provincia
       elegido = elegido.punto.iso ? { iso: elegido.punto.iso } : null;
       abierto.punto = null;
     }
     capa = cual;
-    $('buscar').placeholder = enHospedajes() ? 'Buscar un hospedaje o provincia' : 'Buscar un AH, lugar o provincia';
+    $('buscar').placeholder = propios()?.buscar || 'Buscar un AH, lugar o provincia';
     $('buscar').setAttribute('aria-label', $('buscar').placeholder);
     try { localStorage.setItem(PESTANA, cual); } catch (e) {}
     for (const b of document.querySelectorAll('[data-capa]')) b.setAttribute('aria-selected', b.dataset.capa === cual);
@@ -638,7 +714,7 @@
     if (cambios.some(c => c.attributeName === 'data-entro')) entrar();
   }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-entro'] });
   addEventListener('online', () => { subir(); cargar(); });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && (Object.keys(cambios).length || FR.hay(cambiosFR) || Object.keys(cambiosFichas).length)) subir(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && (Object.keys(cambios).length || FR.hay(cambiosFR) || Object.keys(cambiosFichas).length || Object.keys(cambiosKH).length)) subir(); });
   new ResizeObserver(() => mapa.invalidateSize()).observe($('mapa'));
 
   // El portal vuelve a marcar la entrada cada vez que revisa la sesión: solo cuenta la primera.
@@ -660,7 +736,7 @@
   fetch('provincias.json').then(r => { if (!r.ok) throw 0; return r.json(); }).then(geo => {
     L.geoJSON(geo, { onEachFeature: (f, capa) => {
       const { iso, nombre, centro } = f.properties;
-      zonas.set(iso, { capa, nombre });
+      zonas.set(iso, { capa, nombre, poligonos: f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates });
       capa.on('click', () => elegir({ iso }, true));
       L.tooltip(centro, { permanent: true, direction: 'center', className: 'nombre', pane: 'nombres', content: nombre }).addTo(mapa);
     } }).addTo(mapa);
