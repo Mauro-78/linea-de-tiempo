@@ -67,6 +67,23 @@
   </footer>
 </dialog>
 
+<dialog id="caps" aria-labelledby="caps-titulo">
+  <header><h2 id="caps-titulo">Capacitadores y sus KH</h2></header>
+  <div class="cuerpo">
+    <p>Para cambiar un capacitador por otro, escribí el nombre nuevo encima: conserva sus salones. Quién hizo cada evaluación no se toca.</p>
+    <ul id="caps-lista"></ul>
+    <button type="button" class="volver" id="caps-sumar">Sumar un capacitador</button>
+    <h3>Quién atiende cada salón</h3>
+    <p id="caps-sueltos"></p>
+    <ul id="caps-salones"></ul>
+  </div>
+  <footer>
+    <p id="caps-aviso" role="status"></p>
+    <button type="button" class="volver" id="caps-cancelar">Cancelar</button>
+    <button type="button" class="p-btn" id="caps-guardar">Guardar</button>
+  </footer>
+</dialog>
+
 <dialog id="cargar" aria-labelledby="cargar-titulo">
   <header><h2 id="cargar-titulo">Cargar Salones del Reino</h2></header>
   <div class="cuerpo"><ul id="cargar-lista"></ul></div>
@@ -157,7 +174,9 @@
     <li>El lugar en el mapa y la provincia salen de las coordenadas del PDF. Si faltan o están mal, te avisa y las podés escribir vos, por ejemplo «22.5, -80.1».</li>
     <li>De la lista de seguridad se muestran solo los puntos que quedaron <b>sin marcar</b>.</li>
     <li>Tocá un salón y después <b>Editar datos</b> para corregirlo, ponerle un nombre o su código WHQ. Ahí mismo está <b>Quitar</b>.</li>
-    <li><b>Por capacitador</b> arma la lista con los que hicieron las evaluaciones, según el dato «Evaluado por». Tocá un nombre y en el mapa quedan solo sus salones; con otro toque vuelven todos. Si el mismo figura dos veces porque está escrito distinto, corregilo en el salón con <b>Editar datos</b>. Con <b>Por representante</b> volvés a la lista de siempre.</li>
+    <li><b>Por capacitador</b> arma la lista con quien atiende cada salón. Tocá un nombre y en el mapa quedan solo sus salones; con otro toque vuelven todos. Con <b>Por representante</b> volvés a la lista de siempre.</li>
+    <li><b>Cambiar los capacitadores:</b> en esa lista, tocá <b>Cambiar</b>. Escribí un nombre nuevo encima del anterior y conserva sus salones. También podés sumar uno, quitarlo con la × y elegir quién atiende cada salón. Si dos quedan con el mismo nombre, se juntan. Nada cambia hasta que tocás <b>Guardar</b>.</li>
+    <li>Mientras no elijas otro, el capacitador es el que hizo la evaluación. Si lo cambiás, «Evaluado por» queda como estaba, y cargar otro PDF de ese salón no cambia al que elegiste.</li>
     <li>El PDF tiene que tener los casilleros para completar. Si es una foto o un escaneo, no se puede leer solo: se completa a mano con <b>Corregir</b>.</li>
     <li>El PDF no se sube ni queda guardado, solo sus datos. Conservá el archivo.</li>
   </ul>
@@ -173,7 +192,7 @@
   <h3>Calles y rutas</h3>
   <p>Muestra abajo el mapa de OpenStreetMap. Necesita internet.</p>
   <h3>Sin internet</h3>
-  <p>Parcial: las provincias, los representantes y los puntos se ven con lo último que se cargó en ese equipo. También podés marcar evaluaciones y planos, corregir los datos de un AH, cargar y corregir KH, escribir notas, cambiar los FR y bajar el Excel: los cambios quedan guardados y suben solos cuando vuelve internet. Si cambiaste lo mismo en dos equipos, queda lo último que se subió. Las calles necesitan conexión. Cada presentación o diapositiva se puede ver sin internet después de abrirla una vez en ese equipo.</p>
+  <p>Parcial: las provincias, los representantes y los puntos se ven con lo último que se cargó en ese equipo. También podés marcar evaluaciones y planos, corregir los datos de un AH, cargar y corregir KH, cambiar sus capacitadores, escribir notas, cambiar los FR y bajar el Excel: los cambios quedan guardados y suben solos cuando vuelve internet. Si cambiaste lo mismo en dos equipos, queda lo último que se subió. Las calles necesitan conexión. Cada presentación o diapositiva se puede ver sin internet después de abrirla una vez en ese equipo.</p>
   <h3>Qué no hace todavía</h3>
   <p>Desde acá no se agregan ni se mueven los AH ni los otros puntos. Los hospedajes se cargan en la app Hospedajes.</p>
 </template>
@@ -192,6 +211,7 @@
 <script src="fr.js"></script>
 <script src="fichas.js"></script>
 <script src="kh.js"></script>
+<script src="capacitadores.js"></script>
 <script src="cuba.js"></script>
 </body>
 </html>

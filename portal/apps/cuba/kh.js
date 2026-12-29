@@ -8,11 +8,14 @@ const KH = (() => {
   const PREGUNTAS = ['Seguimiento de la inspección anterior', 'Mantenimiento con programa', 'Voluntarios locales', 'Hace falta más formación', 'Revisada con la superintendencia',
     'Ficha de Historial y DC-97', 'Propiedad descrita y actualizada', 'Aprobación de la Sucursal', 'Ubicación segura', 'Instalaciones cómodas', 'Asientos aceptables',
     'Iluminación adecuada', 'Se escucha sin ruidos', 'Acorde con los alrededores', 'Da buena imagen'];
-  const CAMPOS = [['nombre', 'Nombre'], ['whq', 'Código WHQ'], ['direccion', 'Dirección'], ['coordenadas', 'Coordenadas'], ['uso', 'Uso principal'],
+  const CAMPOS = [['nombre', 'Nombre'], ['whq', 'Código WHQ'], ['capacitador', 'Capacitador'], ['direccion', 'Dirección'], ['coordenadas', 'Coordenadas'], ['uso', 'Uso principal'],
     ['capacidad', 'Capacidad'], ['asistencia', 'Asistencia promedio'], ['congregaciones', 'Congregaciones'], ['auditorio', 'Capacidad y asistencia, como figura'],
     ['descripcion', 'Propiedad'], ['estado', 'Estado general'], ['intensivo', 'Necesita mantenimiento intensivo'],
     ['fecha', 'Fecha de inspección'], ['evaluado', 'Evaluado por'], ['seguimiento', 'Puntos para seguimiento'], ['seguridad', 'Puntos de seguridad sin marcar'],
     ...PREGUNTAS.map((t, i) => ['p' + (i + 5), t])];
+  // Quién atiende hoy el salón. Mientras no se elija uno a mano, es el que hizo la evaluación; '' es que quedó sin nadie.
+  // El PDF no lo trae: volver a cargarlo no cambia al que se eligió.
+  const capacitador = d => d.capacitador ?? d.evaluado ?? '';
   const VARIOS = ['seguimiento', 'seguridad']; // un punto por renglón
   // La lista de control de seguridad, en el orden del formulario.
   const SEGURIDAD = ['Extintores en su lugar y con la revisión al día', 'Cocinas, electricidad y gas seguros', 'Salidas libres de obstáculos', 'Puertas de salida que abren fácil y hacia afuera',
@@ -111,7 +114,7 @@ const KH = (() => {
   const campos = datos => CAMPOS.filter(([c]) => c !== 'auditorio' || datos.auditorio).map(([clave, rotulo]) => ({ clave, rotulo, valor: datos[clave] || '', varios: VARIOS.includes(clave) }));
   const revisar = c => { if (c.coordenadas) c.coordenadas = coordenadas(c.coordenadas); return c; };
   function editar(k, guardar, quitar) {
-    Ficha.formulario({ titulo: 'Datos del LR' + k.lr, campos: campos(k.datos), guardar: c => guardar(revisar(c)) ? '' : 'No se pudo guardar en este equipo. Liberá espacio y probá de nuevo.',
+    Ficha.formulario({ titulo: 'Datos del LR' + k.lr, campos: campos({ ...k.datos, capacitador: capacitador(k.datos) }), guardar: c => guardar(revisar(c)) ? '' : 'No se pudo guardar en este equipo. Liberá espacio y probá de nuevo.',
       quitar: { pregunta: `¿Quitar el LR${k.lr} del mapa, con todos sus datos? Tocá otra vez «Quitar» para confirmarlo.`, hacer: quitar } });
   }
 
@@ -170,7 +173,7 @@ const KH = (() => {
     if (!leidos.length) decir('No queda ningún PDF para cargar.');
   }
   function corregir(k) {
-    Ficha.formulario({ titulo: k.archivo, campos: [{ clave: 'lr', rotulo: 'Número LR', valor: k.lr ? String(k.lr) : '' }, ...campos(k.datos)], guardar: c => {
+    Ficha.formulario({ titulo: k.archivo, campos: [{ clave: 'lr', rotulo: 'Número LR', valor: k.lr ? String(k.lr) : '' }, ...campos(k.datos).filter(c => c.clave !== 'capacitador')], guardar: c => {
       if ('lr' in c) {
         const lr = +c.lr.replace(/^LR[\s-]*/i, '');
         if (!Number.isInteger(lr) || lr <= 0 || lr > 2147483647) return 'Escribí solo el número del LR, por ejemplo 1234.';
@@ -194,5 +197,5 @@ const KH = (() => {
   $('cargar').onclose = () => { if (!$('cargar').open) { tanda++; leidos = []; } };
   // Con «Atrás» en el celular o Escape no se pierde lo leído.
   $('cargar').oncancel = e => { if (leidos.length) { e.preventDefault(); decir('Todavía no se guardó. Tocá «Guardar», o «Cancelar» para no cargar nada.'); } };
-  return { CAMPOS, coordenadas, interpretar, juntar, aplicar, editar, cargar };
+  return { CAMPOS, capacitador, coordenadas, interpretar, juntar, aplicar, editar, cargar };
 })();
