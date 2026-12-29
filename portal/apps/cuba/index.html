@@ -94,6 +94,18 @@
   </footer>
 </dialog>
 
+<dialog id="ver" aria-labelledby="ver-titulo">
+  <header><h2 id="ver-titulo"></h2><button type="button" class="p-ico" id="ver-cerrar" aria-label="Cerrar">×</button></header>
+  <div id="ver-inspecciones" role="group" aria-label="Sus inspecciones"></div>
+  <div id="ver-cuerpo" tabindex="0"></div>
+  <footer>
+    <p id="ver-aviso" role="status"></p>
+    <button type="button" class="volver" id="ver-quitar">Quitar esta inspección</button>
+    <button type="button" class="volver" id="ver-editar">Editar datos</button>
+    <button type="button" class="p-btn" id="ver-listo">Cerrar</button>
+  </footer>
+</dialog>
+
 <dialog id="editar" aria-labelledby="editar-titulo">
   <header><h2 id="editar-titulo"></h2></header>
   <div class="cuerpo">
@@ -170,7 +182,8 @@
   <h3>Salones del Reino (KH)</h3>
   <p>En la pestaña <b>KH</b>, tocá <b>Cargar PDF de inspección</b> y elegí uno o varios PDF del formulario «Inspección del estado de la instalación» (DC-96). Antes de guardar ves qué se leyó de cada uno, y con <b>Corregir</b> cambiás lo que haga falta.</p>
   <ul>
-    <li>Cada salón se reconoce por su número <b>LR</b>. Si volvés a cargar un PDF del mismo LR, se actualiza ese salón y no se repite. Lo que el PDF nuevo trae vacío no borra lo que ya estaba.</li>
+    <li>Cada salón se reconoce por su número <b>LR</b>. Si cargás otro PDF del mismo LR, el salón no se repite: se suma la inspección nueva y la anterior queda guardada. En el mapa y en la lista ves siempre la más reciente. Si es de la misma fecha que otra, la actualiza.</li>
+    <li><b>Ver</b> abre el salón en toda la pantalla, para leerlo sin editarlo. Si tiene varias inspecciones, arriba elegís cuál, por su fecha. Ahí mismo está <b>Editar datos</b>, que corrige la que estás viendo, y <b>Quitar esta inspección</b>, por si cargaste una equivocada.</li>
     <li>El lugar en el mapa y la provincia salen de las coordenadas del PDF. Si faltan o están mal, te avisa y las podés escribir vos, por ejemplo «22.5, -80.1».</li>
     <li>De la lista de seguridad se muestran solo los puntos que quedaron <b>sin marcar</b>.</li>
     <li>Tocá un salón y después <b>Editar datos</b> para corregirlo, ponerle un nombre o su código WHQ. Ahí mismo está <b>Quitar</b>.</li>
@@ -211,6 +224,7 @@
 <script src="fr.js"></script>
 <script src="fichas.js"></script>
 <script src="kh.js"></script>
+<script src="ver.js"></script>
 <script src="capacitadores.js"></script>
 <script src="cuba.js"></script>
 </body>

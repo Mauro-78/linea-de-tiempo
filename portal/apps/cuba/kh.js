@@ -40,8 +40,56 @@ const KH = (() => {
   }
   // «21/5/2026» → un número que se puede comparar. 0 si no es una fecha.
   function dia(t) {
-    const [, d, m, a] = String(t ?? '').match(/(\d{1,2})\s*[\/.-]\s*(\d{1,2})\s*[\/.-]\s*(\d{2,4})/) || [];
-    return a ? (a.length === 2 ? 2000 + +a : +a) * 10000 + m * 100 + +d : 0;
+    let [, d, m, a] = String(t ?? '').match(/(\d{1,2})\s*[\/.-]\s*(\d{1,2})\s*[\/.-]\s*(\d{2,4})/) || [];
+    if (m > 12 && d <= 12) [d, m] = [m, d]; // el mes adelante
+    return a && m <= 12 ? (a.length === 2 ? 2000 + +a : +a) * 10000 + m * 100 + +d : 0;
+  }
+
+  /* ---------- las inspecciones de un salón ---------- */
+  // Los datos del salón traen los de su última inspección. Además, cada una que se carga queda entera en su propia clave,
+  // «dc/» y la fecha, así la siguiente no la pisa. Dos del mismo día son la misma. Un null es una que se quitó.
+  const DEL_SALON = ['whq', 'direccion', 'coordenadas', 'uso', 'descripcion']; // si la nueva los trae vacíos, quedan los que estaban
+  const DE_INSPECCION = CAMPOS.map(([c]) => c).filter(c => !['nombre', 'capacitador', ...DEL_SALON].includes(c));
+  const claveDe = d => 'dc/' + (dia(d.fecha) || 'sin-fecha');
+  const inspeccion = d => Object.fromEntries([...DEL_SALON, ...DE_INSPECCION].filter(c => d[c]).map(c => [c, d[c]]));
+  // Todas, de la más nueva a la más vieja: [{ clave, datos }]. La que está en los datos del salón vale más que su copia.
+  function inspecciones(datos) {
+    const van = new Map(Object.entries(datos).filter(([c, i]) => c.startsWith('dc/') && i));
+    if (!van.size || DE_INSPECCION.some(c => datos[c])) van.set(claveDe(datos), inspeccion(datos));
+    return [...van].map(([clave, i]) => ({ clave, datos: i })).sort((a, b) => dia(b.datos.fecha) - dia(a.datos.fecha));
+  }
+  // Lo que cambia en los datos del salón al poner una inspección como la última.
+  function encima(datos, i) {
+    const c = {};
+    for (const k of DEL_SALON) if (i[k]) c[k] = i[k];
+    for (const k of DE_INSPECCION) if (datos[k] || i[k]) c[k] = i[k] || '';
+    return c;
+  }
+  // Los datos con la última inspección puesta. Casi siempre ya lo están; no, si desde otro equipo subió después una más vieja.
+  function actual(datos) {
+    const [ultima] = inspecciones(datos);
+    return ultima.clave === claveDe(datos) ? datos : { ...datos, ...encima(datos, ultima.datos) };
+  }
+  // Las tres que siguen devuelven solo lo que cambia. Suma una inspección a un salón, o actualiza la del mismo día.
+  function sumar(datos, nueva) {
+    if (!datos) return { ...nueva, [claveDe(nueva)]: inspeccion(nueva) };
+    const antes = actual(datos), suya = claveDe(nueva), era = claveDe(antes);
+    if (suya === era) return { ...nueva, [suya]: inspeccion({ ...antes, ...nueva }) };
+    if (dia(nueva.fecha) < dia(antes.fecha)) return { [suya]: inspeccion({ ...datos[suya], ...nueva }) };
+    return { ...encima(antes, nueva), [suya]: inspeccion(nueva), ...(DE_INSPECCION.some(c => antes[c]) ? { [era]: inspeccion(antes) } : {}) };
+  }
+  // Corrige la inspección «clave». Si le cambia la fecha a la de otra, la pisaría: devuelve null.
+  function corregida(datos, clave, c) {
+    const lista = inspecciones(datos), era = lista.find(i => i.clave === clave), queda = { ...era.datos, ...c }, suya = claveDe(queda);
+    if (suya !== clave && lista.some(i => i.clave === suya)) return null;
+    const cambia = { [suya]: inspeccion(queda), ...(suya !== clave ? { [clave]: null } : {}) };
+    if (clave !== lista[0].clave) return cambia;
+    const antes = actual(datos);
+    return { ...(antes === datos ? {} : encima(datos, lista[0].datos)), ...c, ...cambia };
+  }
+  function sinInspeccion(datos, clave) {
+    const quedan = inspecciones(datos).filter(i => i.clave !== clave);
+    return { ...(clave === claveDe(datos) ? encima(datos, quedan[0].datos) : {}), [clave]: null };
   }
 
   /* ---------- leer el PDF ---------- */
@@ -74,7 +122,7 @@ const KH = (() => {
     if (lr && delNombre && +delNombre !== lr) avisos.push(`El PDF dice LR${lr} y el nombre del archivo, LR${delNombre}. Se usa el del PDF.`);
 
     const dato = r => auditorio.match(new RegExp(r + '\\D*(\\d+)', 'i'))?.[1], sueltos = auditorio.match(/\d+/g) || [];
-    let [capacidad, asistencia, congregaciones] = [dato('capacidad'), dato('asistencia'), dato('congregaci')];
+    let [capacidad, asistencia, congregaciones] = [dato('capacidad'), dato('(?:asistencia|promedio)'), dato('congregaci')];
     if (!capacidad && !asistencia && !congregaciones && sueltos.length === 3) [capacidad, asistencia, congregaciones] = sueltos;
 
     const tildes = deArriba((hojas[2] || []).filter(c => c.tilde));
@@ -113,9 +161,18 @@ const KH = (() => {
   /* ---------- corregir uno ---------- */
   const campos = datos => CAMPOS.filter(([c]) => c !== 'auditorio' || datos.auditorio).map(([clave, rotulo]) => ({ clave, rotulo, valor: datos[clave] || '', varios: VARIOS.includes(clave) }));
   const revisar = c => { if (c.coordenadas) c.coordenadas = coordenadas(c.coordenadas); return c; };
-  function editar(k, guardar, quitar) {
-    Ficha.formulario({ titulo: 'Datos del LR' + k.lr, campos: campos({ ...k.datos, capacitador: capacitador(k.datos) }), guardar: c => guardar(revisar(c)) ? '' : 'No se pudo guardar en este equipo. Liberá espacio y probá de nuevo.',
-      quitar: { pregunta: `¿Quitar el LR${k.lr} del mapa, con todos sus datos? Tocá otra vez «Quitar» para confirmarlo.`, hacer: quitar } });
+  // i: cuál de sus inspecciones; si no se dice, la última, que se corrige junto con los datos del salón.
+  // alCorregir recibe la clave con la que quedó, porque puede cambiar la fecha.
+  function editar(k, guardar, quitar, i, alCorregir = () => {}) {
+    const lista = inspecciones(k.datos), cual = i || lista[0], ultima = cual.clave === lista[0].clave, a = actual(k.datos);
+    Ficha.formulario({ titulo: ultima ? 'Datos del LR' + k.lr : `LR${k.lr}: inspección ${cual.datos.fecha ? 'del ' + cual.datos.fecha : 'sin fecha'}`,
+      campos: ultima ? campos({ ...a, capacitador: capacitador(a) }) : campos(cual.datos).filter(c => !['nombre', 'capacitador'].includes(c.clave)), guardar: c => {
+        const cambia = corregida(k.datos, cual.clave, revisar(c));
+        if (!cambia) return 'Ya hay otra inspección de este salón con esa fecha.';
+        alCorregir(Object.keys(cambia).find(c => c.startsWith('dc/') && cambia[c]));
+        return guardar(cambia) ? '' : 'No se pudo guardar en este equipo. Liberá espacio y probá de nuevo.';
+      }, enfocar: () => 'fecha',
+      quitar: ultima && { pregunta: `¿Quitar el LR${k.lr} del mapa, con todos sus datos${lista.length > 1 ? ` y sus ${lista.length} inspecciones` : ''}? Tocá otra vez «Quitar» para confirmarlo.`, hacer: quitar } });
   }
 
   /* ---------- el cuadro para cargar PDF ---------- */
@@ -139,35 +196,48 @@ const KH = (() => {
       if (esta !== tanda) return;
       leidos.push(k);
     }
-    // Si hay dos del mismo salón, el más nuevo se guarda último y es el que queda.
+    // Si hay varios del mismo salón, van por fecha.
     leidos.sort((a, b) => (a.lr || 0) - (b.lr || 0) || dia(a.datos?.fecha) - dia(b.datos?.fecha));
     decir('');
     pintar();
   }
+  const previa = k => { const o = hay().find(o => o.lr === k.lr); return o && actual(o.datos); };
+  // Lo que quedaría a la vista: si el PDF es de una inspección anterior, mandan los datos que ya estaban.
+  const conLoDeAntes = k => { const a = previa(k); return a && dia(k.datos.fecha) < dia(a.fecha) ? { ...k.datos, ...a } : { ...a, ...k.datos }; };
+  // Sin fecha no se sabe cuál es la más nueva, y dos sin fecha se pisarían.
+  const faltaFecha = k => !k.mal && !!k.lr && !dia(k.datos.fecha) && (!!previa(k) || leidos.some(o => o !== k && !o.mal && o.lr === k.lr));
+  const sePuede = k => !!k.lr && !k.mal && !faltaFecha(k);
+  function comoQueda(k) {
+    const antes = hay().find(o => o.lr === k.lr);
+    if (!antes) return 'Nuevo';
+    const lista = inspecciones(antes.datos), suya = claveDe(k.datos), de = lista[0].datos.fecha ? 'del ' + lista[0].datos.fecha : 'sin fecha';
+    if (lista.some(i => i.clave === suya)) return 'Ya estaba esta inspección: se actualiza';
+    return dia(k.datos.fecha) < dia(lista[0].datos.fecha) ? `Ya estaba: esta queda entre las anteriores (la última es ${de})` : `Ya estaba: se suma esta inspección (la ${de} queda guardada)`;
+  }
   function avisosDe(k) {
     if (k.mal) return [k.mal];
-    const antes = hay().find(o => o.lr === k.lr), todo = { ...antes?.datos, ...k.datos };
+    const antes = previa(k), todo = conLoDeAntes(k), otras = leidos.filter(o => o !== k && !o.mal && o.lr && o.lr === k.lr);
     return [...k.avisos, ...(k.lr ? [] : ['No dice su número LR. Tocá «Corregir» y escribilo.']),
       ...(Hospedaje.coordenadas(todo.coordenadas) ? [] : [todo.coordenadas ? `Las coordenadas («${todo.coordenadas}») no son de Cuba o están incompletas: no se va a ver en el mapa hasta corregirlas.` : 'No trae coordenadas: no se va a ver en el mapa hasta que se las pongas.']),
       ...(donde(todo) ? [] : ['No se sabe en qué provincia está. Corregí las coordenadas, o escribí la provincia al final de la dirección.']),
-      ...(antes && dia(k.datos.fecha) && dia(k.datos.fecha) < dia(antes.datos.fecha) ? [`Es más viejo que el que ya está cargado (${antes.datos.fecha}).`] : []),
-      ...(leidos.some(o => o !== k && o.lr && o.lr === k.lr) ? ['Hay dos PDF de este salón: quedan los datos del más nuevo.'] : [])];
+      ...(faltaFecha(k) ? ['Este salón tiene otra inspección y no se entiende la fecha de esta. Tocá «Corregir» y escribila, por ejemplo 21/5/2026.'] : dia(k.datos.fecha) ? [] : ['No se entiende la fecha de la inspección. Conviene escribirla con «Corregir».']),
+      ...(dia(k.datos.fecha) && otras.some(o => dia(o.datos.fecha) === dia(k.datos.fecha)) ? ['Hay dos PDF de este salón con la misma fecha: se guardan como una sola inspección.'] : [])];
   }
   function pintar() {
     $('cargar-lista').replaceChildren(...leidos.map(k => {
-      const antes = hay().find(o => o.lr === k.lr), d = k.datos || {};
+      const d = k.datos || {};
       const cuantos = (d.seguimiento || '').split('\n').filter(Boolean).length;
-      const renglones = k.mal ? [] : [d.direccion, donde({ ...antes?.datos, ...d }),
+      const renglones = k.mal ? [] : [d.direccion, donde(conLoDeAntes(k)),
         [d.capacidad && 'Capacidad ' + d.capacidad, d.asistencia && 'asistencia ' + d.asistencia, d.congregaciones && d.congregaciones + (d.congregaciones === '1' ? ' congregación' : ' congregaciones')].filter(Boolean).join(' · '),
         d.fecha && 'Inspección del ' + d.fecha, cuantos ? cuantos + (cuantos === 1 ? ' punto' : ' puntos') + ' para seguimiento' : ''].filter(Boolean);
       const sacar = crear('button', { type: 'button', className: 'p-ico', textContent: '×', onclick: () => { leidos = leidos.filter(o => o !== k); pintar(); } });
       sacar.setAttribute('aria-label', 'No cargar ' + k.archivo);
       return crear('li', {}, crear('div', {}, crear('b', { textContent: k.lr ? 'LR' + k.lr : k.mal ? k.archivo : 'Sin número LR' }),
-        ...(k.mal || !k.lr ? [] : [crear('small', { textContent: antes ? 'Ya estaba: se actualiza' + (antes.datos.fecha ? ` (tenía la inspección del ${antes.datos.fecha})` : '') : 'Nuevo' })]),
+        ...(k.mal || !k.lr ? [] : [crear('small', { textContent: comoQueda(k) })]),
         ...renglones.map(t => crear('p', { textContent: t })), ...avisosDe(k).map(t => crear('p', { className: 'ojo', textContent: t })),
         ...(k.mal ? [] : [crear('button', { type: 'button', className: 'volver', textContent: 'Corregir', onclick: () => corregir(k) })])), sacar);
     }));
-    const van = leidos.filter(k => k.lr && !k.mal), n = new Set(van.map(k => k.lr)).size;
+    const n = new Set(leidos.filter(sePuede).map(k => k.lr + claveDe(k.datos))).size;
     $('cargar-guardar').disabled = !n;
     $('cargar-guardar').textContent = n > 1 ? `Guardar los ${n}` : 'Guardar';
     if (!leidos.length) decir('No queda ningún PDF para cargar.');
@@ -187,7 +257,10 @@ const KH = (() => {
   }
   $('cargar-guardar').onclick = () => {
     const c = {};
-    for (const k of leidos) if (k.lr && !k.mal) c[k.lr] = juntar(c[k.lr], { datos: k.datos });
+    for (const k of leidos.filter(sePuede)) {
+      const antes = hay().find(o => o.lr === k.lr)?.datos, van = c[k.lr]?.datos;
+      c[k.lr] = juntar(c[k.lr], { datos: sumar(antes || van ? { ...antes, ...van } : null, k.datos) });
+    }
     if (!alGuardar(c)) return decir('No se pudo guardar en este equipo. Liberá espacio y probá de nuevo.');
     leidos = [];
     $('cargar').close();
@@ -197,5 +270,5 @@ const KH = (() => {
   $('cargar').onclose = () => { if (!$('cargar').open) { tanda++; leidos = []; } };
   // Con «Atrás» en el celular o Escape no se pierde lo leído.
   $('cargar').oncancel = e => { if (leidos.length) { e.preventDefault(); decir('Todavía no se guardó. Tocá «Guardar», o «Cancelar» para no cargar nada.'); } };
-  return { CAMPOS, capacitador, coordenadas, interpretar, juntar, aplicar, editar, cargar };
+  return { CAMPOS, capacitador, inspecciones, actual, sumar, corregida, sinInspeccion, coordenadas, interpretar, juntar, aplicar, editar, cargar };
 })();

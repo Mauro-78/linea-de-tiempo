@@ -96,9 +96,9 @@
 
   const provinciaDe = d => Hospedaje.provinciaDe(d, zonas); // la de un Salón del Reino
   function aSalon({ lr, datos }) {
-    const d = { ...datos, capacitador: KH.capacitador(datos) };
+    const a = KH.actual(datos), d = { ...a, capacitador: KH.capacitador(a) };
     const [lat, lng] = Hospedaje.coordenadas(d.coordenadas) || [];
-    return { id: 'kh/' + lr, lr, datos, capacitador: d.capacitador.trim(), cap: palabras(d.capacitador).join(' '), tipo: 'kh', nombre: ['LR' + lr, d.nombre].filter(Boolean).join(' · '), lat, lng, iso: provinciaDe(d), zona: d.direccion, nombres: [d.direccion, d.whq].filter(Boolean),
+    return { id: 'kh/' + lr, lr, datos, inspecciones: KH.inspecciones(datos).length, capacitador: d.capacitador.trim(), cap: palabras(d.capacitador).join(' '), tipo: 'kh', nombre: ['LR' + lr, d.nombre].filter(Boolean).join(' · '), lat, lng, iso: provinciaDe(d), zona: d.direccion, nombres: [d.direccion, d.whq].filter(Boolean),
       detalle: KH.CAMPOS.filter(([c]) => c !== 'nombre' && d[c]).map(([c, r]) => d[c].includes('\n') ? r + ':\n' + d[c].split('\n').map(l => '• ' + l).join('\n') : r + ': ' + d[c]).join('\n') };
   }
 
@@ -278,6 +278,12 @@
   function editar(p) {
     const caja = crear('div', { className: 'evaluacion' }, crear('button', { type: 'button', className: 'volver', textContent: 'Editar datos', onclick: () => p.tipo === 'kh' ? editarKH(p) : editarFicha(p) }));
     caja.firstChild.dataset.clave = 'editar/' + p.id;
+    if (p.tipo === 'kh') {
+      const ver = crear('button', { type: 'button', className: 'p-btn', textContent: 'Ver', onclick: () => verKH(p) });
+      ver.dataset.clave = 'ver/' + p.id;
+      caja.prepend(ver);
+      if (p.inspecciones > 1) caja.append(crear('p', { textContent: `Tiene ${p.inspecciones} inspecciones. Acá está la última; las otras, en «Ver».` }));
+    }
     if (p.id === ultimaFicha) caja.append(crear('p', { textContent: (p.tipo === 'kh' ? p.lr in cambiosKH : p.id in cambiosFichas) ? 'Datos guardados en este equipo. Falta subirlos.' : 'Datos guardados.' }));
     return caja;
   }
@@ -574,7 +580,9 @@
     subir();
     return true;
   }
-  const editarKH = p => KH.editar(p, c => cambiarKH({ [p.lr]: { datos: c } }), () => { abierto.punto = null; mapa.closePopup(); return cambiarKH({ [p.lr]: { borrar: true } }); });
+  const editarKH = (p, inspeccion, alCorregir) => KH.editar(p, c => cambiarKH({ [p.lr]: { datos: c } }), () => { abierto.punto = null; mapa.closePopup(); return cambiarKH({ [p.lr]: { borrar: true } }); }, inspeccion, alCorregir);
+  const verKH = ({ lr }) => VerKH.abrir(() => { const p = salones.find(k => k.lr === lr); return p && { lr, nombre: p.nombre, provincia: zonas.get(p.iso)?.nombre, datos: p.datos }; },
+    { editar: editarKH, quitar: (k, i) => cambiarKH({ [lr]: { datos: KH.sinInspeccion(k.datos, i.clave) } }) });
   $('cargar-kh').onclick = () => $('pdf-kh').click();
   $('pdf-kh').onchange = e => {
     const archivos = [...e.target.files];
@@ -668,6 +676,7 @@
     if (porCapacitador() && puntoElegido) abierto.cap = puntoElegido.cap;
     if (abierto.cap !== undefined && !salonesDe(abierto.cap).length) { abierto.cap = undefined; if (elegido?.cap !== undefined) elegido = null; }
     dibujarPuntos(); pintar(); mostrar();
+    VerKH.repintar();
   }
 
   let cargando = false, otraVez = false;
