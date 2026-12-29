@@ -39,6 +39,10 @@
     </div>
     <button type="button" class="volver" id="excel" data-solo="lca">Bajar Excel de evaluaciones</button>
     <button type="button" class="p-btn" id="cargar-kh" data-solo="kh">Cargar PDF de inspección</button>
+    <div id="ver-por" data-solo="kh" role="group" aria-label="Cómo se arma la lista">
+      <button type="button" data-por="representante" aria-pressed="true">Por representante</button>
+      <button type="button" data-por="capacitador" aria-pressed="false">Por capacitador</button>
+    </div>
     <input type="file" id="pdf-kh" accept="application/pdf,.pdf" multiple hidden>
     <p id="sin-subir" role="status"></p>
     <p id="estado" role="status"></p>
@@ -153,6 +157,7 @@
     <li>El lugar en el mapa y la provincia salen de las coordenadas del PDF. Si faltan o están mal, te avisa y las podés escribir vos, por ejemplo «22.5, -80.1».</li>
     <li>De la lista de seguridad se muestran solo los puntos que quedaron <b>sin marcar</b>.</li>
     <li>Tocá un salón y después <b>Editar datos</b> para corregirlo, ponerle un nombre o su código WHQ. Ahí mismo está <b>Quitar</b>.</li>
+    <li><b>Por capacitador</b> arma la lista con los que hicieron las evaluaciones, según el dato «Evaluado por». Tocá un nombre y en el mapa quedan solo sus salones; con otro toque vuelven todos. Si el mismo figura dos veces porque está escrito distinto, corregilo en el salón con <b>Editar datos</b>. Con <b>Por representante</b> volvés a la lista de siempre.</li>
     <li>El PDF tiene que tener los casilleros para completar. Si es una foto o un escaneo, no se puede leer solo: se completa a mano con <b>Corregir</b>.</li>
     <li>El PDF no se sube ni queda guardado, solo sus datos. Conservá el archivo.</li>
   </ul>
