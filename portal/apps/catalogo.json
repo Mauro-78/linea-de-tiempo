@@ -77,6 +77,17 @@
     "lista": true
   },
   {
+    "id": "notas",
+    "seccion": "Cuba",
+    "nombre": "Notas",
+    "descripcion": "Notas con tareas, fotos y archivos, unidas a los lugares del Mapa de Cuba.",
+    "icono": "iconos/notas.svg",
+    "carpeta": "apps/notas/",
+    "sinConexion": "sí",
+    "ayudantePC": false,
+    "lista": true
+  },
+  {
     "id": "explorador",
     "seccion": "Mis herramientas",
     "nombre": "Explorador Tobares",

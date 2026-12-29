@@ -90,6 +90,7 @@
     window.caches?.delete('cuba-presentaciones'); // las presentaciones de hospedajes vistas en el Mapa de Cuba
     window.caches?.delete('condicion-sin-subir'); // las diapositivas de Condición de AH que esperaban internet
     window.indexedDB?.deleteDatabase('portal-condicion'); // el ppt sin guardar de Condición de AH
+    if (!localStorage.getItem('portal_notas_sin_subir')) window.indexedDB?.deleteDatabase('portal-notas'); // las notas de este equipo, salvo que quede algo sin subir
     cerrar();
   }
 
