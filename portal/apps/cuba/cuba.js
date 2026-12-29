@@ -19,6 +19,9 @@
   // En «general» todos los salones van del mismo color. «hospedajes» y «kh» (los Salones del Reino) tienen sus propios puntos.
   let capa = 'lca';
   try { const p = localStorage.getItem(PESTANA); if (['general', 'planos', 'hospedajes', 'kh'].includes(p)) capa = p; } catch (e) {}
+  // El Explorador Tobares (programa de la PC) deja los PDF copiados y abre «#cargar=ah&n=3» o «#cargar=kh&n=1»: acá se pegan.
+  let pedido = /^#cargar=(ah|kh)(?:&n=(\d{1,4}))?$/.exec(location.hash);
+  if (pedido) capa = pedido[1] === 'kh' ? 'kh' : 'general';
   const VACIO = { representantes: [], provincias: [], puntos: [], estados: [], hospedajes: [], diapositivas: [], kh: [], ah: [] };
   let datos = VACIO;
   let viviendas = []; // los hospedajes, con la misma forma que los demás puntos
@@ -634,7 +637,10 @@
   $('pdf-dc').onchange = e => {
     const archivos = [...e.target.files];
     e.target.value = '';
-    if (!archivos.length) return;
+    if (archivos.length) cargarPDF(archivos);
+  };
+  function cargarPDF(archivos) {
+    if ($('traer').open) $('traer').close();
     const esAH = capa !== 'kh', tipo = esAH ? 'ah' : 'kh', { col } = COLAS[tipo];
     const losAH = datos.puntos.filter(esSalon).map(p => ({ id: p.id, nombre: p.nombre, lat: p.lat, lng: p.lng, codigos: [p.nombre, p.otros_nombres].join(' ').match(/\b[A-Z]{3}\d{4}\b/g) || [] }));
     KH.cargar(archivos, { esAH, salones: losAH, hay: id => datos[tipo].find(f => f[col] === id)?.datos, donde: d => zonas.get(provinciaDe(d))?.nombre || '', alGuardar: c => {
@@ -644,7 +650,27 @@
       if (uno) irAPunto(uno); else elegir(null);
       return true;
     } });
-  };
+  }
+  // Se pide recién con los puntos a la vista: hacen falta para saber de qué AH es cada PDF.
+  function pedirPegado() {
+    if (!pedido || !datos.puntos.length || !('entro' in document.documentElement.dataset)) return;
+    const n = +pedido[2] || 0;
+    $('traer-titulo').textContent = pedido[1] === 'kh' ? 'PDF para KH (Salones del Reino)' : 'PDF para AH (Salones de Asambleas)';
+    $('traer-que').textContent = n > 1 ? `los ${n} PDF` : n ? 'el PDF' : 'los PDF';
+    $('traer-aviso').textContent = '';
+    pedido = null;
+    history.replaceState(null, '', location.pathname + location.search); // al recargar no se pide otra vez
+    $('traer').showModal();
+  }
+  $('traer-cancelar').onclick = () => $('traer').close();
+  $('traer-elegir').onclick = () => $('pdf-dc').click();
+  document.addEventListener('paste', e => {
+    if (!$('traer').open) return;
+    e.preventDefault();
+    const archivos = [...e.clipboardData.files].filter(f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name));
+    if (archivos.length) cargarPDF(archivos);
+    else $('traer-aviso').textContent = 'Lo último que copiaste no es un PDF. Volvé al Explorador y mandalos de nuevo.';
+  });
 
   async function subirSalones(cola) {
     for (let id; (id = Object.keys(cola.van)[0]);) {
@@ -728,6 +754,7 @@
     if (abierto.cap !== undefined && !salonesDe(abierto.cap).length) { abierto.cap = undefined; if (elegido?.cap !== undefined) elegido = null; }
     dibujarPuntos(); pintar(); mostrar();
     VerKH.repintar();
+    pedirPegado();
   }
 
   let cargando = false, otraVez = false;

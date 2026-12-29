@@ -50,6 +50,14 @@
   </section>
 </main>
 
+<dialog id="traer" aria-labelledby="traer-titulo">
+  <h2 id="traer-titulo"></h2>
+  <p>Tocá <kbd>Ctrl</kbd> + <kbd>V</kbd> para traer <span id="traer-que"></span>. Antes de guardar vas a poder revisar todo.</p>
+  <p id="traer-aviso" role="status"></p>
+  <button type="button" class="volver" id="traer-elegir">Elegirlos a mano</button>
+  <button type="button" class="volver" id="traer-cancelar">Cancelar</button>
+</dialog>
+
 <dialog id="fr" aria-labelledby="fr-titulo">
   <header><h2 id="fr-titulo">Representantes (FR) y sus provincias</h2></header>
   <div class="cuerpo">
@@ -166,6 +174,7 @@
   <p>Corregir la ficha no cambia el ppt «Condición de AH», ni al revés: si cambia un dato, corregilo en los dos. El representante se cambia con <b>Cambiar</b>.</p>
   <h3>Las inspecciones DC-96 de los AH</h3>
   <p>En la pestaña <b>General</b>, tocá <b>Cargar PDF de inspección</b> y elegí uno o varios PDF del formulario DC-96. La ficha de cada AH no cambia: lo que trae el PDF se guarda aparte y se suma a lo que ya tenías.</p>
+  <p>En la PC también podés mandarlos desde el <b>Explorador Tobares</b>: clic derecho sobre uno o varios PDF, <b>Enviar al Mapa de Cuba</b>, elegís AH o KH, y cuando se abre el mapa tocás Ctrl+V.</p>
   <ul>
     <li>Cada PDF se une a su AH por el código WHQ, que tiene que estar en el <b>nombre del archivo</b>, por ejemplo «CUB0000 - DC-96 - 2026». Si no está, se busca por las coordenadas y te avisa. Antes de guardar podés cambiar el AH en la lista.</li>
     <li>Tocá un salón y después <b>Ver</b>: se abre en toda la pantalla, con su ficha y la inspección completa. Si la asistencia, la capacidad o la ubicación no coinciden, queda la de la ficha y arriba ves las dos.</li>
@@ -190,7 +199,7 @@
     <li>Los datos y las presentaciones salen de la app <b>Hospedajes</b>: cuando cargás un Excel ahí, el hospedaje aparece acá solo. Para corregir algo, cambialo ahí.</li>
   </ul>
   <h3>Salones del Reino (KH)</h3>
-  <p>En la pestaña <b>KH</b>, tocá <b>Cargar PDF de inspección</b> y elegí uno o varios PDF del formulario «Inspección del estado de la instalación» (DC-96). Antes de guardar ves qué se leyó de cada uno, y con <b>Corregir</b> cambiás lo que haga falta.</p>
+  <p>En la pestaña <b>KH</b>, tocá <b>Cargar PDF de inspección</b> y elegí uno o varios PDF del formulario «Inspección del estado de la instalación» (DC-96). Antes de guardar ves qué se leyó de cada uno, y con <b>Corregir</b> cambiás lo que haga falta. En la PC también podés mandarlos con el clic derecho desde el <b>Explorador Tobares</b>.</p>
   <ul>
     <li>Cada salón se reconoce por su número <b>LR</b>. Si cargás otro PDF del mismo LR, el salón no se repite: se suma la inspección nueva y la anterior queda guardada. En el mapa y en la lista ves siempre la más reciente. Si es de la misma fecha que otra, la actualiza.</li>
     <li><b>Ver</b> abre el salón en toda la pantalla, para leerlo sin editarlo. Si tiene varias inspecciones, arriba elegís cuál, por su fecha. Ahí mismo está <b>Editar datos</b>, que corrige la que estás viendo, y <b>Quitar esta inspección</b>, por si cargaste una equivocada.</li>

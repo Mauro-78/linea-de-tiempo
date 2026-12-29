@@ -171,3 +171,13 @@
 #diapositivas button{display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in}
 #diapositivas button.grande{width:max(250%,1000px);cursor:zoom-out}
 #diapositivas img{display:block;width:100%;border-radius:6px}
+
+/* Los PDF que manda el Explorador Tobares se pegan acá. */
+#traer{width:min(440px,calc(100vw - 32px));margin:auto;padding:20px;border:1px solid var(--line);border-radius:14px;background:var(--bg2);color:var(--ink)}
+#traer::backdrop{background:#000b}
+#traer h2{margin:0 0 8px;font-size:20px}
+#traer p{margin:0 0 16px;font-size:17px;line-height:1.7}
+#traer kbd{padding:3px 10px;border:1.5px solid var(--acc);border-radius:8px;font:inherit;font-weight:600}
+#traer .volver{margin:0 4px 0 0}
+#traer #traer-aviso{padding:8px 12px;border-radius:8px;background:var(--ambar);color:var(--ambar-ink);font-size:15px;line-height:1.4}
+#traer #traer-aviso:empty{display:none}
