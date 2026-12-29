@@ -1,19 +1,20 @@
-// El cuadro para cambiar los capacitadores y elegir quién atiende cada Salón del Reino.
+// El cuadro para cambiar los capacitadores y elegir quién atiende cada salón, de los KH o de los AH.
 // Quién lo atiende se guarda en cada salón (dato «capacitador»), aparte de quién hizo la evaluación («evaluado»).
 const Capacitadores = (() => {
   const { crear } = Portal;
   const $ = id => document.getElementById(id);
-  // salones: [{ lr, titulo, donde, grupo }]. grupos: [{ cap, nombre }], los de ahora. Nada cambia hasta tocar «Guardar».
+  // salones: [{ id, titulo, donde, grupo }]. grupos: [{ cap, nombre }], los de ahora. Nada cambia hasta tocar «Guardar».
   let salones, gente, reparto, alGuardar, proximo;
   const decir = t => { $('caps-aviso').textContent = t; };
   const limpio = t => t.replace(/\s+/g, ' ').trim();
-  const suyos = g => salones.filter(s => reparto.get(s.lr) === g);
+  const suyos = g => salones.filter(s => reparto.get(s.id) === g);
   const llamar = g => limpio(g.nombre) || 'sin nombre';
 
-  function abrir(lista, grupos, guardar) {
+  function abrir(sigla, lista, grupos, guardar) {
+    $('caps-titulo').textContent = 'Capacitadores y sus ' + sigla;
     alGuardar = guardar; salones = lista; proximo = 1;
     gente = grupos.filter(g => g.cap).map(g => ({ id: proximo++, cap: g.cap, nombre: g.nombre, antes: limpio(g.nombre) }));
-    reparto = new Map(salones.map(s => [s.lr, gente.find(g => g.cap === s.grupo) || null]));
+    reparto = new Map(salones.map(s => [s.id, gente.find(g => g.cap === s.grupo) || null]));
     decir('');
     pintar();
     $('caps').showModal();
@@ -29,9 +30,9 @@ const Capacitadores = (() => {
       return crear('li', {}, crear('i', { className: 'persona' }), campo, quitar);
     }));
     $('caps-salones').replaceChildren(...salones.map(s => {
-      const elegir = crear('select', { onchange: () => { reparto.set(s.lr, gente.find(g => g.id === +elegir.value) || null); decir(''); contar(); } },
+      const elegir = crear('select', { onchange: () => { reparto.set(s.id, gente.find(g => g.id === +elegir.value) || null); decir(''); contar(); } },
         crear('option', { value: '', textContent: 'Sin capacitador' }), ...gente.map(g => crear('option', { value: g.id })));
-      elegir.value = reparto.get(s.lr)?.id ?? '';
+      elegir.value = reparto.get(s.id)?.id ?? '';
       return crear('li', {}, crear('label', {}, crear('span', {}, s.titulo, crear('small', { textContent: s.donde })), elegir));
     }));
     nombrar(); contar();
@@ -46,7 +47,7 @@ const Capacitadores = (() => {
   }
   function sacar(g) {
     const tenia = suyos(g);
-    for (const s of tenia) reparto.set(s.lr, null);
+    for (const s of tenia) reparto.set(s.id, null);
     gente = gente.filter(o => o !== g);
     pintar();
     decir(limpio(g.nombre) || tenia.length ? `${llamar(g)} se quita al guardar.` + (tenia.length ? ` Elegí abajo quién atiende ahora ${tenia.map(s => s.titulo).join(', ')}.` : '') : '');
@@ -59,12 +60,12 @@ const Capacitadores = (() => {
     pintar();
     enfocar(g);
   };
-  // { lr: { datos: { capacitador } } }, solo los salones que cambian.
+  // { id: { datos: { capacitador } } }, solo los salones que cambian.
   function cambio() {
     const c = {};
     for (const s of salones) {
-      const g = reparto.get(s.lr);
-      if ((g?.cap || '') !== s.grupo || (g && limpio(g.nombre) !== g.antes)) c[s.lr] = { datos: { capacitador: g ? limpio(g.nombre) : '' } };
+      const g = reparto.get(s.id);
+      if ((g?.cap || '') !== s.grupo || (g && limpio(g.nombre) !== g.antes)) c[s.id] = { datos: { capacitador: g ? limpio(g.nombre) : '' } };
     }
     return c;
   }

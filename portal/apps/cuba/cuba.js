@@ -19,10 +19,11 @@
   // En «general» todos los salones van del mismo color. «hospedajes» y «kh» (los Salones del Reino) tienen sus propios puntos.
   let capa = 'lca';
   try { const p = localStorage.getItem(PESTANA); if (['general', 'planos', 'hospedajes', 'kh'].includes(p)) capa = p; } catch (e) {}
-  const VACIO = { representantes: [], provincias: [], puntos: [], estados: [], hospedajes: [], diapositivas: [], kh: [] };
+  const VACIO = { representantes: [], provincias: [], puntos: [], estados: [], hospedajes: [], diapositivas: [], kh: [], ah: [] };
   let datos = VACIO;
   let viviendas = []; // los hospedajes, con la misma forma que los demás puntos
   let salones = [];   // los Salones del Reino, igual
+  let deAH = new Map(); // id del AH → sus inspecciones (tabla cuba_ah) y su capacitador; su ficha no cambia
   const PROPIOS = {
     hospedajes: { puntos: () => viviendas, contar: n => plural(n, 'hospedaje', 'hospedajes'), varios: 'hospedajes', buscar: 'Buscar un hospedaje o provincia', sinProvincia: 'Sin provincia: revisala en Hospedajes' },
     kh: { puntos: () => salones, contar: n => n + ' KH', varios: 'KH', buscar: 'Buscar un KH, dirección o provincia', sinProvincia: 'Sin provincia: corregí sus coordenadas' }
@@ -35,8 +36,9 @@
   let elegido = null; // lo que se resalta en el mapa: { iso }, { rep }, { punto } o { cap }
   // Lo que está desplegado en la lista: un representante, sus provincias y un punto. Si se ve por capacitador, uno de ellos (cap).
   const abierto = { rep: undefined, isos: new Set(), punto: null, cap: undefined };
-  let verCapacitadores = false; // la lista de los KH: por representante o por capacitador
-  const porCapacitador = () => capa === 'kh' && verCapacitadores;
+  const verCapacitadores = new Set(); // las pestañas que se están viendo por capacitador: «kh» y «general» se eligen por separado
+  const conCapacitadores = c => c === 'kh' || c === 'general';
+  const porCapacitador = () => verCapacitadores.has(capa);
   const zonas = new Map();  // iso → { capa, nombre }
   const marcas = new Map(); // id del punto → marcador
 
@@ -69,7 +71,7 @@
   const puntosDe = iso => puntos().filter(p => p.iso === iso);
   const filtroDe = p => p.tipo === 'hospedaje' ? 'v-hospedajes' : p.tipo === 'kh' ? 'v-kh' : p.tipo !== AH ? 'v-otros' : capa === 'general' ? 'v-ah' : colorDe(p) === 'rojo' ? 'v-rojos' : 'v-verdes';
   // Con un capacitador abierto, en el mapa quedan solo sus salones.
-  const visible = p => $(filtroDe(p)).getAttribute('aria-pressed') === 'true' && (!porCapacitador() || abierto.cap === undefined || p.cap === abierto.cap);
+  const visible = p => $(filtroDe(p)).getAttribute('aria-pressed') === 'true' && (!porCapacitador() || abierto.cap === undefined || capDe(p) === abierto.cap);
   const claseMarca = p => 'marca' + (p.tipo === AH ? ' ah' : p.tipo === 'hospedaje' ? ' casa' : p.tipo === 'kh' ? ' kh' : '') + (colorDe(p) ? ' ' + colorDe(p) : '');
   // Lo que quiere decir cada color de un AH en las pestañas que los usan, y cómo se cambia.
   const COLORES = {
@@ -80,6 +82,11 @@
   };
   const dice = p => p.tipo === AH && COLORES[capa]?.[colorDe(p)];
   const queEs = p => [TIPOS[p.tipo], dice(p), p.ocupacion, zonas.get(p.iso)?.nombre].filter(Boolean).join(' · ');
+
+  // El capacitador de un salón: su nombre, y la forma en que se comparan los nombres. undefined si no es un salón.
+  const conInspecciones = p => p.tipo === AH || deAH.has(p.id);
+  const capacitadorDe = p => p.tipo === 'kh' ? p.capacitador : conInspecciones(p) ? deAH.get(p.id)?.capacitador || '' : undefined;
+  const capDe = p => { const c = capacitadorDe(p); return c === undefined ? c : palabras(c).join(' '); };
 
   // Pasa un hospedaje de la tabla hospedajes_fichas (la llena la app Hospedajes) a la forma de los demás puntos.
   function aPunto({ numero, datos: d, presentacion }) {
@@ -98,8 +105,18 @@
   function aSalon({ lr, datos }) {
     const a = KH.actual(datos), d = { ...a, capacitador: KH.capacitador(a) };
     const [lat, lng] = Hospedaje.coordenadas(d.coordenadas) || [];
-    return { id: 'kh/' + lr, lr, datos, inspecciones: KH.inspecciones(datos).length, capacitador: d.capacitador.trim(), cap: palabras(d.capacitador).join(' '), tipo: 'kh', nombre: ['LR' + lr, d.nombre].filter(Boolean).join(' · '), lat, lng, iso: provinciaDe(d), zona: d.direccion, nombres: [d.direccion, d.whq].filter(Boolean),
+    return { id: 'kh/' + lr, lr, datos, inspecciones: KH.inspecciones(datos).length, capacitador: d.capacitador.trim(), tipo: 'kh', nombre: ['LR' + lr, d.nombre].filter(Boolean).join(' · '), lat, lng, iso: provinciaDe(d), zona: d.direccion, nombres: [d.direccion, d.whq].filter(Boolean),
       detalle: KH.CAMPOS.filter(([c]) => c !== 'nombre' && d[c]).map(([c, r]) => d[c].includes('\n') ? r + ':\n' + d[c].split('\n').map(l => '• ' + l).join('\n') : r + ': ' + d[c]).join('\n') };
+  }
+  const deUnAH = ({ punto_id, datos }) => [punto_id, { datos, actual: KH.actual(datos), inspecciones: KH.tiene(datos) ? KH.inspecciones(datos).length : 0, capacitador: KH.capacitador(KH.actual(datos)).trim() }];
+  // En qué no coincide la última inspección de un AH con su ficha o con su punto del mapa. Manda la ficha: acá solo se avisa.
+  function diferencias(p) {
+    const d = deAH.get(p.id)?.actual, ficha = Ficha.leer(p.detalle || ''), lugar = d && Hospedaje.coordenadas(d.coordenadas), lejos = lugar && KH.km(lugar, [p.lat, p.lng]);
+    if (!d) return [];
+    return [...[['Asistencia promedio', 'asistencia', 'asistencia promedio'], ['Asientos', 'capacidad', 'capacidad']].flatMap(([rotulo, campo, enPDF]) => {
+      const valor = ficha.find(f => f.rotulo === rotulo)?.valor;
+      return valor && d[campo] && valor.trim() !== d[campo] ? [`${rotulo}: la ficha dice ${valor} y la inspección, ${d[campo]}${enPDF === rotulo.toLowerCase() ? '' : ` de ${enPDF}`}.`] : [];
+    }), ...(lejos > .5 ? [`Ubicación: las coordenadas de la inspección quedan a ${lejos.toFixed(1).replace('.', ',')} km del punto del mapa.`] : [])];
   }
 
   // Con las zonas apagadas queda solo el borde de las provincias, que se siguen pudiendo tocar.
@@ -130,12 +147,14 @@
       marcas.set(p.id, m);
       if (visible(p)) capaPuntos.addLayer(m);
     }
-    nombres.mostrar(propios() ? [] : puntos().filter(p => p.lat !== undefined && visible(p)));
+    mostrarNombres();
   }
+  const mostrarNombres = () => nombres.mostrar(propios() ? [] : puntos().filter(p => p.lat !== undefined && visible(p)));
 
   // Muestra u oculta los puntos sin volver a armarlos, para no cerrar el cartel que esté abierto.
   function filtrar() {
     for (const p of puntos()) if (marcas.has(p.id)) capaPuntos[visible(p) ? 'addLayer' : 'removeLayer'](marcas.get(p.id));
+    mostrarNombres();
   }
 
   // clave: identifica el botón, para no perder el lugar cuando la lista se vuelve a armar.
@@ -278,13 +297,14 @@
   function editar(p) {
     const caja = crear('div', { className: 'evaluacion' }, crear('button', { type: 'button', className: 'volver', textContent: 'Editar datos', onclick: () => p.tipo === 'kh' ? editarKH(p) : editarFicha(p) }));
     caja.firstChild.dataset.clave = 'editar/' + p.id;
-    if (p.tipo === 'kh') {
-      const ver = crear('button', { type: 'button', className: 'p-btn', textContent: 'Ver', onclick: () => verKH(p) });
+    const n = p.tipo === 'kh' ? p.inspecciones : deAH.get(p.id)?.inspecciones;
+    if (p.tipo === 'kh' || esSalon(p)) {
+      const ver = crear('button', { type: 'button', className: 'p-btn', textContent: 'Ver', onclick: () => p.tipo === 'kh' ? verKH(p) : verAH(p) });
       ver.dataset.clave = 'ver/' + p.id;
       caja.prepend(ver);
-      if (p.inspecciones > 1) caja.append(crear('p', { textContent: `Tiene ${p.inspecciones} inspecciones. Acá está la última; las otras, en «Ver».` }));
+      if (n > 1) caja.append(crear('p', { textContent: `Tiene ${n} inspecciones. Acá está la última; las otras, en «Ver».` }));
     }
-    if (p.id === ultimaFicha) caja.append(crear('p', { textContent: (p.tipo === 'kh' ? p.lr in cambiosKH : p.id in cambiosFichas) ? 'Datos guardados en este equipo. Falta subirlos.' : 'Datos guardados.' }));
+    if (p.id === ultimaFicha) caja.append(crear('p', { textContent: (p.tipo === 'kh' ? p.lr in COLAS.kh.van : p.id in cambiosFichas || p.id in COLAS.ah.van) ? 'Datos guardados en este equipo. Falta subirlos.' : 'Datos guardados.' }));
     return caja;
   }
 
@@ -300,7 +320,16 @@
     ...(p.detalle || (otrosNombres(p).length ? '' : 'No tiene más datos.')).split('\n').filter(Boolean).map(l => {
       const [, rotulo, valor] = l.match(/^([^:]{3,40}): (.+)$/) || [];
       return crear('p', { className: 'dato' }, ...(rotulo ? [crear('b', { textContent: rotulo + ': ' }), valor] : [l]));
-    }));
+    }), ...inspeccionDe(p));
+
+  // Lo principal de la última inspección de un AH, debajo de su ficha. El resto se lee en «Ver».
+  function inspeccionDe(p) {
+    const suya = deAH.get(p.id), d = suya?.actual, puntos = (d?.seguimiento || '').split('\n').filter(Boolean).length;
+    if (!suya) return [];
+    const renglones = [['Capacitador', suya.capacitador], ...(suya.inspecciones ? [['Inspección DC-96', d.fecha || 'sin fecha'], ['Evaluado por', d.evaluado], ['Capacidad', d.capacidad], ['Asistencia en la inspección', d.asistencia], ['Congregaciones que lo usan', d.congregaciones],
+      ['Puntos para seguimiento', puntos && String(puntos)]] : [])].filter(([, v]) => v);
+    return [...renglones.map(([r, v]) => crear('p', { className: 'dato' }, crear('b', { textContent: r + ': ' }), v)), ...(suya.inspecciones ? [crear('p', { textContent: 'La inspección completa está en «Ver».' })] : [])];
+  }
 
   const itemPunto = p => item('punto/' + p.id, marca(p), p.nombre, esPropio(p) ? [p.zona, p.ocupacion].filter(Boolean).join(' · ') : dice(p) || TIPOS[p.tipo],
     () => tocarPunto(p), abierto.punto === p.id ? ficha(p) : null);
@@ -328,17 +357,19 @@
       () => elegir(si ? null : { rep }), contenido);
   }
 
-  /* ---------- los Salones del Reino por capacitador (KH.capacitador) ---------- */
-  // Se juntan los que están escritos igual, sin contar mayúsculas, acentos ni puntos (p.cap). Nunca los parecidos: pueden ser dos personas.
-  const salonesDe = cap => salones.filter(p => p.cap === cap);
+  /* ---------- los KH o los AH por capacitador (KH.capacitador) ---------- */
+  // Se juntan los que están escritos igual, sin contar mayúsculas, acentos ni puntos (capDe). Nunca los parecidos: pueden ser dos personas.
+  const salonesDe = cap => puntos().filter(p => capDe(p) === cap);
+  const sigla = () => capa === 'kh' ? 'KH' : 'AH';
   function capacitadores() {
-    return [...new Set(salones.map(p => p.cap))].map(cap => {
-      const suyos = salonesDe(cap), escritos = suyos.map(p => p.capacitador), veces = t => escritos.filter(e => e === t).length;
+    return [...new Set(puntos().map(capDe).filter(cap => cap !== undefined))].map(cap => {
+      const suyos = salonesDe(cap), escritos = suyos.map(capacitadorDe), veces = t => escritos.filter(e => e === t).length;
       return { cap, suyos, nombre: cap ? escritos.reduce((a, b) => veces(b) > veces(a) ? b : a) : 'Sin capacitador' };
     }).sort((a, b) => !a.cap - !b.cap || a.nombre.localeCompare(b.nombre, 'es'));
   }
+  const enPocas = provincias => provincias.length > 5 ? [provincias.length + ' provincias'] : provincias;
   const itemCapacitador = ({ cap, suyos, nombre }) => item('cap/' + cap, crear('i', { className: 'persona' }), nombre,
-    [suyos.length + ' KH', ...new Set(suyos.map(p => zonas.get(p.iso)?.nombre).filter(Boolean))].join(' · '),
+    [suyos.length + ' ' + sigla(), ...enPocas([...new Set(suyos.map(p => zonas.get(p.iso)?.nombre).filter(Boolean))])].join(' · '),
     () => abrirCapacitador(abierto.cap === cap ? undefined : cap), abierto.cap === cap ? crear('ul', {}, ...suyos.map(itemPunto)) : null);
   function abrirCapacitador(cap) {
     if (cap === undefined) return elegir(null);
@@ -353,16 +384,18 @@
     if (lugares.length) mapa.fitBounds(lugares, { padding: [40, 40], maxZoom: 11 });
   }
   function cambiarCapacitadores() {
-    Capacitadores.abrir(salones.map(p => ({ lr: p.lr, titulo: p.nombre, donde: [p.zona, zonas.get(p.iso)?.nombre].filter(Boolean).join(' · '), grupo: p.cap })), capacitadores(), c => {
-      if (!cambiarKH(c)) return false;
+    const tipo = capa === 'kh' ? 'kh' : 'ah';
+    Capacitadores.abrir(sigla(), puntos().filter(p => capDe(p) !== undefined).map(p => ({ id: p.lr ?? p.id, titulo: p.nombre, donde: [p.zona, zonas.get(p.iso)?.nombre].filter(Boolean).join(' · '), grupo: capDe(p) })), capacitadores(), c => {
+      if (!cambiarSalones(tipo, c)) return false;
       elegir(null);
       return true;
     });
   }
+  const marcarVerPor = () => { for (const b of $('ver-por').children) b.setAttribute('aria-pressed', (b.dataset.por === 'capacitador') === porCapacitador()); };
   function verPor(si) {
-    if (si === verCapacitadores) return;
-    verCapacitadores = si;
-    for (const b of $('ver-por').children) b.setAttribute('aria-pressed', (b.dataset.por === 'capacitador') === si);
+    if (si === porCapacitador()) return;
+    verCapacitadores[si ? 'add' : 'delete'](capa);
+    marcarVerPor();
     elegir(null);
   }
   for (const b of $('ver-por').children) b.onclick = () => verPor(b.dataset.por === 'capacitador');
@@ -394,7 +427,7 @@
     cambiar.dataset.clave = 'cambiar';
     cambiar.hidden = caps ? !caps.length : !datos.provincias.length;
     if (caps) d.replaceChildren(crear('div', { className: 'titulo' }, crear('h2', { textContent: 'Capacitadores' }), cambiar, inicio),
-      caps.length ? crear('ul', { className: 'arbol' }, ...caps.map(itemCapacitador)) : crear('p', { textContent: 'Todavía no hay KH cargados.' }));
+      caps.length ? crear('ul', { className: 'arbol' }, ...caps.map(itemCapacitador)) : crear('p', { textContent: `Todavía no hay ${sigla()} cargados.` }));
     else d.replaceChildren(crear('div', { className: 'titulo' }, crear('h2', { textContent: 'Representantes' }), cambiar, inicio),
       crear('ul', { className: 'arbol' }, ...grupos.map(itemRepresentante),
         ...(sueltos.length ? [crear('li', { className: 'rotulo', textContent: propios()?.sinProvincia || 'Sin provincia' }), ...sueltos.map(itemPunto)] : [])));
@@ -432,7 +465,7 @@
     else desplegar(repDe(que.iso)?.id ?? null, que.iso);
     $('buscar').value = '';
     mapa.closePopup();
-    if (capa === 'kh') filtrar();
+    if (conCapacitadores(capa)) filtrar();
     pintar();
     mostrar();
     if (desdeAfuera) llevarA('provincia/' + que.iso);
@@ -454,7 +487,7 @@
   function tocarPunto(p) {
     if (abierto.punto !== p.id) return irAPunto(p, false);
     abierto.punto = null;
-    elegido = porCapacitador() ? { cap: p.cap } : p.iso ? { iso: p.iso } : null;
+    elegido = porCapacitador() && capDe(p) !== undefined ? { cap: capDe(p) } : p.iso ? { iso: p.iso } : null;
     mapa.closePopup();
     pintar();
     mostrar();
@@ -463,7 +496,7 @@
   function elegirPunto(p, desdeAfuera = true) {
     elegido = { punto: p };
     desplegar(repDe(p.iso)?.id ?? null, p.iso, p.id);
-    if (porCapacitador()) { abierto.cap = p.cap; filtrar(); }
+    if (porCapacitador()) { abierto.cap = capDe(p); filtrar(); }
     $('buscar').value = '';
     pintar();
     mostrar();
@@ -472,7 +505,7 @@
 
   function irAPunto(p, desdeAfuera = true) {
     const boton = $(filtroDe(p));
-    if (porCapacitador()) { abierto.cap = p.cap; filtrar(); }
+    if (porCapacitador()) { abierto.cap = capDe(p); filtrar(); }
     if (!visible(p)) { boton.setAttribute('aria-pressed', 'true'); dibujarPuntos(); }
     mapa.closePopup();
     if (p.lat !== undefined) {
@@ -492,14 +525,18 @@
   let cambiosFichas = {}, ultimaFicha = null;
   try { cambiosFichas = JSON.parse(localStorage.getItem(CAMBIOS_FICHAS)) || {}; } catch (e) {}
   const guardarCambiosFichas = c => { if (Object.keys(c).length) localStorage.setItem(CAMBIOS_FICHAS, JSON.stringify(c)); else localStorage.removeItem(CAMBIOS_FICHAS); };
-  const CAMBIOS_KH = 'portal_cuba_kh_cambios'; // los Salones del Reino cargados o corregidos que todavía no subieron, { lr: { borrar, datos } }; tampoco se borran al salir
-  let cambiosKH = {};
-  try { cambiosKH = JSON.parse(localStorage.getItem(CAMBIOS_KH)) || {}; } catch (e) {}
-  const guardarCambiosKH = c => { if (Object.keys(c).length) localStorage.setItem(CAMBIOS_KH, JSON.stringify(c)); else localStorage.removeItem(CAMBIOS_KH); };
+  // Los Salones del Reino y las inspecciones de los AH cargados o corregidos que todavía no subieron, van: { id: { borrar, datos } }; tampoco se borran al salir.
+  const COLAS = {
+    kh: { guardada: 'portal_cuba_kh_cambios', tabla: 'cuba_kh', col: 'lr', funcion: 'cuba_guardar_kh', param: 'p_lr', van: {} },
+    ah: { guardada: 'portal_cuba_ah_cambios', tabla: 'cuba_ah', col: 'punto_id', funcion: 'cuba_guardar_ah', param: 'p_id', van: {} }
+  };
+  for (const cola of Object.values(COLAS)) try { cola.van = JSON.parse(localStorage.getItem(cola.guardada)) || {}; } catch (e) {}
+  const guardarCola = ({ guardada }, van) => { if (Object.keys(van).length) localStorage.setItem(guardada, JSON.stringify(van)); else localStorage.removeItem(guardada); };
+  const enColas = () => Object.values(COLAS).reduce((n, { van }) => n + Object.keys(van).length, 0);
   const guardarCambios = () => localStorage.setItem(CAMBIOS, JSON.stringify(cambios));
   const guardarCopia = () => { try { localStorage.setItem(COPIA, JSON.stringify(datos)); } catch (e) {} };
   const avisarCambios = () => {
-    const n = Object.keys(cambios).length + FR.hay(cambiosFR) + Object.keys(cambiosFichas).length + Object.keys(cambiosKH).length;
+    const n = Object.keys(cambios).length + FR.hay(cambiosFR) + Object.keys(cambiosFichas).length + enColas();
     $('sin-subir').textContent = n ? plural(n, 'cambio guardado en este equipo, sin subir.', 'cambios guardados en este equipo, sin subir.') + ' Se sube solo cuando haya conexión.' : '';
   };
 
@@ -565,52 +602,65 @@
     });
   }
 
-  // nuevos: { lr: { datos } } o { lr: { borrar: true } }.
-  function cambiarKH(nuevos) {
-    const todos = { ...cambiosKH };
-    for (const [lr, c] of Object.entries(nuevos)) todos[lr] = KH.juntar(todos[lr], c);
-    try { guardarCambiosKH(todos); } catch (e) { return false; }
-    cambiosKH = todos;
+  // tipo: 'kh' o 'ah'. nuevos: { id: { datos } } o { id: { borrar: true } }, con el LR o el punto del AH.
+  function cambiarSalones(tipo, nuevos) {
+    const cola = COLAS[tipo], todos = { ...cola.van };
+    for (const [id, c] of Object.entries(nuevos)) todos[id] = KH.juntar(todos[id], c);
+    try { guardarCola(cola, todos); } catch (e) { return false; }
+    cola.van = todos;
     const claves = Object.keys(nuevos);
-    ultimaFicha = claves.length === 1 ? 'kh/' + claves[0] : null;
+    ultimaFicha = claves.length !== 1 ? null : tipo === 'kh' ? 'kh/' + claves[0] : +claves[0];
     ediciones++;
-    usar({ ...datos, kh: KH.aplicar(datos.kh, nuevos) });
+    usar({ ...datos, [tipo]: KH.aplicar(datos[tipo], nuevos, cola.col) });
     guardarCopia();
     avisarCambios();
     subir();
     return true;
   }
-  const editarKH = (p, inspeccion, alCorregir) => KH.editar(p, c => cambiarKH({ [p.lr]: { datos: c } }), () => { abierto.punto = null; mapa.closePopup(); return cambiarKH({ [p.lr]: { borrar: true } }); }, inspeccion, alCorregir);
+  const editarKH = (p, inspeccion, alCorregir) => KH.editar({ nombre: 'LR' + p.lr, datos: p.datos }, c => cambiarSalones('kh', { [p.lr]: { datos: c } }), () => { abierto.punto = null; mapa.closePopup(); return cambiarSalones('kh', { [p.lr]: { borrar: true } }); }, inspeccion, alCorregir);
   const verKH = ({ lr }) => VerKH.abrir(() => { const p = salones.find(k => k.lr === lr); return p && { lr, nombre: p.nombre, provincia: zonas.get(p.iso)?.nombre, datos: p.datos }; },
-    { editar: editarKH, quitar: (k, i) => cambiarKH({ [lr]: { datos: KH.sinInspeccion(k.datos, i.clave) } }) });
-  $('cargar-kh').onclick = () => $('pdf-kh').click();
-  $('pdf-kh').onchange = e => {
+    { editar: editarKH, quitar: (k, i) => cambiarSalones('kh', { [lr]: { datos: KH.sinInspeccion(k.datos, i.clave) } }) });
+
+  // Un AH: su ficha y, aparte, sus inspecciones.
+  function quitarDeAH(id, d, i) {
+    if (KH.inspecciones(d).length > 1) return cambiarSalones('ah', { [id]: { datos: KH.sinInspeccion(d, i.clave) } });
+    return cambiarSalones('ah', { [id]: { borrar: true, ...(d.capacitador === undefined ? {} : { datos: { capacitador: d.capacitador } }) } }); // el capacitador elegido a mano queda
+  }
+  const verAH = ({ id }) => VerKH.abrir(() => {
+    const p = datos.puntos.find(o => o.id === id), suya = deAH.get(id);
+    return p && { esAH: true, nombre: p.nombre, provincia: zonas.get(p.iso)?.nombre, capacitador: suya?.capacitador, datos: suya?.inspecciones ? suya.datos : null, ficha: Ficha.leer(p.detalle || ''), diferencias: diferencias(p) };
+  }, { editar: (k, i, alCorregir) => KH.editar(k, c => cambiarSalones('ah', { [id]: { datos: c } }), null, i, alCorregir), quitar: (k, i) => quitarDeAH(id, k.datos, i), editarFicha: () => editarFicha(datos.puntos.find(o => o.id === id)) });
+  $('cargar-dc').onclick = () => $('pdf-dc').click();
+  $('pdf-dc').onchange = e => {
     const archivos = [...e.target.files];
     e.target.value = '';
-    if (archivos.length) KH.cargar(archivos, { hay: () => datos.kh, donde: d => zonas.get(provinciaDe(d))?.nombre || '', alGuardar: c => {
-      if (!cambiarKH(c)) return false;
-      const lrs = Object.keys(c), uno = lrs.length === 1 && salones.find(k => k.lr === +lrs[0]);
-      $('estado').textContent = uno ? '' : `Se cargaron ${lrs.length} Salones del Reino.`;
+    if (!archivos.length) return;
+    const esAH = capa !== 'kh', tipo = esAH ? 'ah' : 'kh', { col } = COLAS[tipo];
+    const losAH = datos.puntos.filter(esSalon).map(p => ({ id: p.id, nombre: p.nombre, lat: p.lat, lng: p.lng, codigos: [p.nombre, p.otros_nombres].join(' ').match(/\b[A-Z]{3}\d{4}\b/g) || [] }));
+    KH.cargar(archivos, { esAH, salones: losAH, hay: id => datos[tipo].find(f => f[col] === id)?.datos, donde: d => zonas.get(provinciaDe(d))?.nombre || '', alGuardar: c => {
+      if (!cambiarSalones(tipo, c)) return false;
+      const ids = Object.keys(c), uno = ids.length === 1 && puntos().find(p => (esAH ? p.id : p.lr) === +ids[0]);
+      $('estado').textContent = uno ? '' : esAH ? `Se cargaron las inspecciones de ${ids.length} AH.` : `Se cargaron ${ids.length} Salones del Reino.`;
       if (uno) irAPunto(uno); else elegir(null);
       return true;
     } });
   };
 
-  async function subirKH() {
-    for (let lr; (lr = Object.keys(cambiosKH)[0]);) {
-      const van = cambiosKH[lr], corte = () => AbortSignal.timeout(15000);
+  async function subirSalones(cola) {
+    for (let id; (id = Object.keys(cola.van)[0]);) {
+      const van = cola.van[id], corte = () => AbortSignal.timeout(15000);
       if (van.borrar) {
-        const { error } = await sb.from('cuba_kh').delete().eq('lr', lr).abortSignal(corte());
+        const { error } = await sb.from(cola.tabla).delete().eq(cola.col, id).abortSignal(corte());
         if (error) throw error;
       }
       if (van.datos) {
-        const { error } = await sb.rpc('cuba_guardar_kh', { p_lr: +lr, p_datos: van.datos }).abortSignal(corte());
+        const { error } = await sb.rpc(cola.funcion, { [cola.param]: +id, p_datos: van.datos }).abortSignal(corte());
         if (error) throw error;
       }
-      if (cambiosKH[lr] !== van) continue; // cambió mientras subía: va otra vuelta
-      const { [lr]: _, ...quedan } = cambiosKH;
-      cambiosKH = quedan;
-      guardarCambiosKH(cambiosKH);
+      if (cola.van[id] !== van) continue; // cambió mientras subía: va otra vuelta
+      const { [id]: _, ...quedan } = cola.van;
+      cola.van = quedan;
+      guardarCola(cola, quedan);
     }
   }
 
@@ -647,7 +697,7 @@
     } catch (e) { console.warn('Quedaron cambios sin subir', e); }
     try { await subirFR(); } catch (e) { console.warn('Quedaron cambios de los FR sin subir', e); }
     try { await subirFichas(); } catch (e) { console.warn('Quedaron fichas sin subir', e); }
-    try { await subirKH(); } catch (e) { console.warn('Quedaron Salones del Reino sin subir', e); }
+    for (const cola of Object.values(COLAS)) try { await subirSalones(cola); } catch (e) { console.warn('Quedaron salones sin subir', cola.tabla, e); }
     subiendo = false;
     avisarCambios();
     if (elegido?.punto) mostrar();
@@ -667,13 +717,14 @@
     datos = nuevos;
     viviendas = datos.hospedajes.map(aPunto).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { numeric: true }));
     salones = datos.kh.map(aSalon);
+    deAH = new Map(datos.ah.map(deUnAH));
     Lugares.usar(datos); // los que se pueden elegir en una nota
     const repElegido = elegido?.rep && datos.representantes.find(r => r.id === elegido.rep.id);
     if (elegido?.rep) elegido = repElegido || elegido.rep.id === null ? { rep: repElegido || SIN_REP } : null;
     const puntoElegido = elegido?.punto && puntos().find(p => p.id === elegido.punto.id);
     if (elegido?.punto) elegido = puntoElegido ? { punto: puntoElegido } : null;
     // Si se corrigió el capacitador, el salón pasa al otro capacitador, y uno puede quedarse sin salones.
-    if (porCapacitador() && puntoElegido) abierto.cap = puntoElegido.cap;
+    if (porCapacitador() && puntoElegido) abierto.cap = capDe(puntoElegido);
     if (abierto.cap !== undefined && !salonesDe(abierto.cap).length) { abierto.cap = undefined; if (elegido?.cap !== undefined) elegido = null; }
     dibujarPuntos(); pintar(); mostrar();
     VerKH.repintar();
@@ -687,8 +738,8 @@
     try {
       await subir();
       const antes = ediciones;
-      const [representantes, provincias, puntos, estados, hospedajes, diapositivas, kh] = await Promise.all([
-        tabla('cuba_representantes', 'orden'), tabla('cuba_provincias', 'iso'), tabla('cuba_puntos', 'nombre', 'id'), tabla('cuba_estados', 'capa', 'punto_id'), tabla('hospedajes_fichas', 'numero'), tabla('cuba_diapositivas', 'codigo'), tabla('cuba_kh', 'lr')]);
+      const [representantes, provincias, puntos, estados, hospedajes, diapositivas, kh, ah] = await Promise.all([
+        tabla('cuba_representantes', 'orden'), tabla('cuba_provincias', 'iso'), tabla('cuba_puntos', 'nombre', 'id'), tabla('cuba_estados', 'capa', 'punto_id'), tabla('hospedajes_fichas', 'numero'), tabla('cuba_diapositivas', 'codigo'), tabla('cuba_kh', 'lr'), tabla('cuba_ah', 'punto_id')]);
       // Lo que se tocó en este equipo mientras tanto, o todavía no subió, vale más que lo que llegó.
       for (const e of estados) {
         if (ediciones !== antes) e.color = colorDe({ id: e.punto_id }, e.capa) ?? e.color;
@@ -702,7 +753,7 @@
       const claves = new Set(estados.map(e => e.capa + '/' + e.punto_id));
       for (const clave of Object.keys(cambios)) if (!claves.has(clave)) delete cambios[clave];
       guardarCambios();
-      usar({ puntos, estados, hospedajes, diapositivas, kh: ediciones !== antes ? datos.kh : KH.aplicar(kh, cambiosKH), ...(ediciones !== antes && datos.provincias.length ? { representantes: datos.representantes, provincias: datos.provincias }
+      usar({ puntos, estados, hospedajes, diapositivas, ...(ediciones !== antes ? { kh: datos.kh, ah: datos.ah } : { kh: KH.aplicar(kh, COLAS.kh.van, 'lr'), ah: KH.aplicar(ah, COLAS.ah.van, 'punto_id') }), ...(ediciones !== antes && datos.provincias.length ? { representantes: datos.representantes, provincias: datos.provincias }
         : FR.aplicar({ representantes, provincias }, cambiosFR)) });
       if (!repAbierto()) elegir(null);
       guardarCopia();
@@ -746,8 +797,9 @@
       elegido = elegido.punto.iso ? { iso: elegido.punto.iso } : null;
       abierto.punto = null;
     }
-    if (cual !== 'kh') { abierto.cap = undefined; if (elegido?.cap !== undefined) elegido = null; }
+    if (cual !== capa) { abierto.cap = undefined; if (elegido?.cap !== undefined) elegido = null; }
     capa = cual;
+    marcarVerPor();
     $('buscar').placeholder = propios()?.buscar || 'Buscar un AH, lugar o provincia';
     $('buscar').setAttribute('aria-label', $('buscar').placeholder);
     try { localStorage.setItem(PESTANA, cual); } catch (e) {}
@@ -793,7 +845,7 @@
     if (cambios.some(c => c.attributeName === 'data-entro')) entrar();
   }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-entro'] });
   addEventListener('online', () => { subir(); cargar(); });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && (Object.keys(cambios).length || FR.hay(cambiosFR) || Object.keys(cambiosFichas).length || Object.keys(cambiosKH).length)) subir(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && (Object.keys(cambios).length || FR.hay(cambiosFR) || Object.keys(cambiosFichas).length || enColas())) subir(); });
   new ResizeObserver(() => mapa.invalidateSize()).observe($('mapa'));
 
   // El portal vuelve a marcar la entrada cada vez que revisa la sesión: solo cuenta la primera.

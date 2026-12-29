@@ -1,4 +1,5 @@
-// Los Salones del Reino (KH): cómo se leen del PDF de inspección (formulario DC-96) y cómo se guardan.
+// Los Salones del Reino (KH): cómo se leen del PDF de inspección (formulario DC-96) y cómo se guardan. Las inspecciones de los
+// Salones de Asambleas (AH) usan el mismo formulario y lo mismo de acá, con sus datos aparte de la ficha (tabla cuba_ah).
 // Cada uno se reconoce por su número de Local de Reunión (LR), que no se repite. Sus datos son { campo: texto }.
 // El PDF se lee en el equipo y no se sube a ningún lado: solo se guardan los datos.
 const KH = (() => {
@@ -8,7 +9,7 @@ const KH = (() => {
   const PREGUNTAS = ['Seguimiento de la inspección anterior', 'Mantenimiento con programa', 'Voluntarios locales', 'Hace falta más formación', 'Revisada con la superintendencia',
     'Ficha de Historial y DC-97', 'Propiedad descrita y actualizada', 'Aprobación de la Sucursal', 'Ubicación segura', 'Instalaciones cómodas', 'Asientos aceptables',
     'Iluminación adecuada', 'Se escucha sin ruidos', 'Acorde con los alrededores', 'Da buena imagen'];
-  const CAMPOS = [['nombre', 'Nombre'], ['whq', 'Código WHQ'], ['capacitador', 'Capacitador'], ['direccion', 'Dirección'], ['coordenadas', 'Coordenadas'], ['uso', 'Uso principal'],
+  const CAMPOS = [['nombre', 'Nombre'], ['whq', 'Código WHQ'], ['capacitador', 'Capacitador'], ['direccion', 'Dirección'], ['coordenadas', 'Coordenadas'], ['uso', 'Uso principal'], ['numero', 'Número en el formulario'],
     ['capacidad', 'Capacidad'], ['asistencia', 'Asistencia promedio'], ['congregaciones', 'Congregaciones'], ['auditorio', 'Capacidad y asistencia, como figura'],
     ['descripcion', 'Propiedad'], ['estado', 'Estado general'], ['intensivo', 'Necesita mantenimiento intensivo'],
     ['fecha', 'Fecha de inspección'], ['evaluado', 'Evaluado por'], ['seguimiento', 'Puntos para seguimiento'], ['seguridad', 'Puntos de seguridad sin marcar'],
@@ -38,6 +39,8 @@ const KH = (() => {
     const bien = [n[0], -n[1]].map(x => +x.toFixed(6)).join(', ');
     return Hospedaje.coordenadas(bien) ? bien : t;
   }
+  // Kilómetros entre dos puntos de Cuba, a ojo: alcanza para saber si es el mismo lugar.
+  const km = ([a, b], [c, d]) => Math.hypot((a - c) * 111, (b - d) * 111 * Math.cos(a * Math.PI / 180));
   // «21/5/2026» → un número que se puede comparar. 0 si no es una fecha.
   function dia(t) {
     let [, d, m, a] = String(t ?? '').match(/(\d{1,2})\s*[\/.-]\s*(\d{1,2})\s*[\/.-]\s*(\d{2,4})/) || [];
@@ -48,10 +51,11 @@ const KH = (() => {
   /* ---------- las inspecciones de un salón ---------- */
   // Los datos del salón traen los de su última inspección. Además, cada una que se carga queda entera en su propia clave,
   // «dc/» y la fecha, así la siguiente no la pisa. Dos del mismo día son la misma. Un null es una que se quitó.
-  const DEL_SALON = ['whq', 'direccion', 'coordenadas', 'uso', 'descripcion']; // si la nueva los trae vacíos, quedan los que estaban
+  const DEL_SALON = ['whq', 'direccion', 'coordenadas', 'uso', 'numero', 'descripcion']; // si la nueva los trae vacíos, quedan los que estaban
   const DE_INSPECCION = CAMPOS.map(([c]) => c).filter(c => !['nombre', 'capacitador', ...DEL_SALON].includes(c));
   const claveDe = d => 'dc/' + (dia(d.fecha) || 'sin-fecha');
   const inspeccion = d => Object.fromEntries([...DEL_SALON, ...DE_INSPECCION].filter(c => d[c]).map(c => [c, d[c]]));
+  const tiene = datos => Object.keys(inspecciones(datos)[0].datos).length > 0; // un AH puede tener solo el capacitador
   // Todas, de la más nueva a la más vieja: [{ clave, datos }]. La que está en los datos del salón vale más que su copia.
   function inspecciones(datos) {
     const van = new Map(Object.entries(datos).filter(([c, i]) => c.startsWith('dc/') && i));
@@ -114,7 +118,7 @@ const KH = (() => {
   function interpretar(hojas, delNombre) {
     const deArriba = l => l.sort((a, b) => b.y - a.y || a.x - b.x), textos = i => (hojas[i] || []).filter(c => !c.tilde);
     const cabeza = deArriba(textos(0).filter(c => c.y > 400)), respuestas = [...deArriba(textos(0).filter(c => c.y < 400)), ...deArriba(textos(1))].map(c => c.texto);
-    if (cabeza.length !== 6 || respuestas.length !== 19) return { lr: +delNombre || null, datos: {}, avisos: ['No tiene los casilleros del formulario DC-96, así que no se pudo leer. Tocá «Corregir» y completalo a mano.'] };
+    if (cabeza.length !== 6 || respuestas.length !== 19) return { lr: +delNombre || null, datos: {}, numero: '', avisos: ['No tiene los casilleros del formulario DC-96, así que no se pudo leer. Tocá «Corregir» y completalo a mano.'] };
     // La cabeza: dirección; uso, coordenadas y número; evaluado por y fecha.
     const [direccion, uso, coord, numero, evaluado, fecha] = [cabeza[0], ...cabeza.slice(1, 4).sort((a, b) => a.x - b.x), ...cabeza.slice(4).sort((a, b) => a.x - b.x)].map(c => c.texto);
     const [descripcion, intensivo, estado, auditorio, ...demas] = respuestas, avisos = [];
@@ -143,44 +147,64 @@ const KH = (() => {
     if (capacidad && asistencia && congregaciones) datos.auditorio = '';
     datos.seguimiento = seguimiento.join('\n'); // estos dos sí: si vienen vacíos es que no quedó nada pendiente
     if (tildes.length === SEGURIDAD.length) datos.seguridad = seguridad.join('\n');
-    return { lr, datos, avisos };
+    return { lr, numero, datos, avisos };
   }
 
-  /* ---------- los cambios que esperan para subir: { lr: { borrar, datos } } ---------- */
-  const juntar = (antes, c) => c.borrar ? { borrar: true } : { ...antes, datos: { ...antes?.datos, ...c.datos } };
-  function aplicar(lista, cambios) {
-    const van = new Map(lista.map(k => [k.lr, k]));
-    for (const [lr, c] of Object.entries(cambios)) {
-      const antes = c.borrar ? null : van.get(+lr);
-      if (c.borrar) van.delete(+lr);
-      if (c.datos) van.set(+lr, { ...antes, lr: +lr, datos: { ...antes?.datos, ...c.datos } });
+  /* ---------- los cambios que esperan para subir: { id: { borrar, datos } }. id es la columna «col» de la tabla ---------- */
+  const juntar = (antes, c) => c.borrar ? { ...c } : { ...antes, datos: { ...antes?.datos, ...c.datos } };
+  function aplicar(lista, cambios, col) {
+    const van = new Map(lista.map(k => [k[col], k]));
+    for (const [id, c] of Object.entries(cambios)) {
+      const antes = c.borrar ? null : van.get(+id);
+      if (c.borrar) van.delete(+id);
+      if (c.datos) van.set(+id, { ...antes, [col]: +id, datos: { ...antes?.datos, ...c.datos } });
     }
-    return [...van.values()].sort((a, b) => a.lr - b.lr);
+    return [...van.values()].sort((a, b) => a[col] - b[col]);
   }
 
   /* ---------- corregir uno ---------- */
-  const campos = datos => CAMPOS.filter(([c]) => c !== 'auditorio' || datos.auditorio).map(([clave, rotulo]) => ({ clave, rotulo, valor: datos[clave] || '', varios: VARIOS.includes(clave) }));
+  const campos = datos => CAMPOS.filter(([c]) => !['auditorio', 'numero'].includes(c) || datos[c]).map(([clave, rotulo]) => ({ clave, rotulo, valor: datos[clave] || '', varios: VARIOS.includes(clave) }));
   const revisar = c => { if (c.coordenadas) c.coordenadas = coordenadas(c.coordenadas); return c; };
+  // k: { nombre, datos, esAH }. En un AH se corrige solo la inspección: su ficha va por otro lado (fichas.js), y quitar va vacío.
   // i: cuál de sus inspecciones; si no se dice, la última, que se corrige junto con los datos del salón.
   // alCorregir recibe la clave con la que quedó, porque puede cambiar la fecha.
   function editar(k, guardar, quitar, i, alCorregir = () => {}) {
     const lista = inspecciones(k.datos), cual = i || lista[0], ultima = cual.clave === lista[0].clave, a = actual(k.datos);
-    Ficha.formulario({ titulo: ultima ? 'Datos del LR' + k.lr : `LR${k.lr}: inspección ${cual.datos.fecha ? 'del ' + cual.datos.fecha : 'sin fecha'}`,
-      campos: ultima ? campos({ ...a, capacitador: capacitador(a) }) : campos(cual.datos).filter(c => !['nombre', 'capacitador'].includes(c.clave)), guardar: c => {
+    Ficha.formulario({ titulo: ultima && !k.esAH ? 'Datos del ' + k.nombre : `${k.nombre}: inspección ${cual.datos.fecha ? 'del ' + cual.datos.fecha : 'sin fecha'}`,
+      campos: ultima ? campos({ ...a, capacitador: capacitador(a) }).filter(c => !k.esAH || c.clave !== 'nombre') : campos(cual.datos).filter(c => !['nombre', 'capacitador'].includes(c.clave)), guardar: c => {
         const cambia = corregida(k.datos, cual.clave, revisar(c));
         if (!cambia) return 'Ya hay otra inspección de este salón con esa fecha.';
         alCorregir(Object.keys(cambia).find(c => c.startsWith('dc/') && cambia[c]));
         return guardar(cambia) ? '' : 'No se pudo guardar en este equipo. Liberá espacio y probá de nuevo.';
       }, enfocar: () => 'fecha',
-      quitar: ultima && { pregunta: `¿Quitar el LR${k.lr} del mapa, con todos sus datos${lista.length > 1 ? ` y sus ${lista.length} inspecciones` : ''}? Tocá otra vez «Quitar» para confirmarlo.`, hacer: quitar } });
+      quitar: ultima && quitar && { pregunta: `¿Quitar el ${k.nombre} del mapa, con todos sus datos${lista.length > 1 ? ` y sus ${lista.length} inspecciones` : ''}? Tocá otra vez «Quitar» para confirmarlo.`, hacer: quitar } });
   }
 
   /* ---------- el cuadro para cargar PDF ---------- */
-  // hay: función que devuelve los ya cargados. donde: provincia de unos datos, o ''. alGuardar recibe { lr: { datos } }.
-  let leidos = [], hay, donde, alGuardar, tanda = 0;
+  // hay: función que devuelve los datos ya cargados de un salón, por su id: el número LR, o el punto del mapa si es un AH.
+  // donde: provincia de unos datos, o ''. alGuardar recibe { id: { datos } }. salones: los AH, [{ id, nombre, codigos, lat, lng }].
+  let leidos = [], hay, donde, alGuardar, esAH, salones, tanda = 0;
+  const nombreDe = k => esAH ? salones.find(p => p.id === k.id)?.nombre : k.id && 'LR' + k.id;
+
+  // De qué salón es el PDF. Un AH se busca por su código WHQ, que suele estar en el nombre del archivo, y si no, por las coordenadas.
+  function reconocer(k) {
+    if (k.mal) return;
+    const codigos = [...`${k.archivo} ${k.numero}`.matchAll(/CUB[\s_-]*(\d{4})(?!\d)/gi)].map(m => 'CUB' + m[1]), suyo = salones.find(p => p.codigos.some(c => codigos.includes(c)));
+    if (!esAH) {
+      k.id = k.lr;
+      if (suyo) k.mal = `Es de un AH (${suyo.nombre}). Cargalo desde la pestaña «General».`;
+      return;
+    }
+    if (k.numero) k.datos.numero = k.numero;
+    const punto = Hospedaje.coordenadas(k.datos.coordenadas), cerca = punto && salones.map(p => ({ p, km: km(punto, [p.lat, p.lng]) })).sort((a, b) => a.km - b.km)[0];
+    if (suyo) k.id = suyo.id;
+    else if (cerca?.km < 2) { k.id = cerca.p.id; k.porCerca = true; }
+    if (!suyo && codigos.length) k.avisos.push(`El código ${codigos[0]} no está en el mapa.`);
+  }
   const decir = t => { $('cargar-aviso').textContent = t; };
   async function cargar(archivos, opciones) {
-    ({ hay, donde, alGuardar } = opciones);
+    ({ hay, donde, alGuardar, esAH = false, salones } = opciones);
+    $('cargar-titulo').textContent = esAH ? 'Cargar inspecciones de AH' : 'Cargar Salones del Reino';
     const esta = ++tanda;
     leidos = [];
     $('cargar-lista').replaceChildren();
@@ -194,32 +218,44 @@ const KH = (() => {
         k = { archivo: f.name, mal: e.name === 'PasswordException' ? 'Tiene clave. Abrilo, guardalo sin clave y volvé a cargarlo.' : e.name === 'InvalidPDFException' ? 'No es un PDF, o está dañado.' : 'No se pudo leer. Probá de nuevo.' };
       }
       if (esta !== tanda) return;
+      reconocer(k);
       leidos.push(k);
     }
     // Si hay varios del mismo salón, van por fecha.
-    leidos.sort((a, b) => (a.lr || 0) - (b.lr || 0) || dia(a.datos?.fecha) - dia(b.datos?.fecha));
+    leidos.sort((a, b) => (a.id || 0) - (b.id || 0) || dia(a.datos?.fecha) - dia(b.datos?.fecha));
     decir('');
     pintar();
   }
-  const previa = k => { const o = hay().find(o => o.lr === k.lr); return o && actual(o.datos); };
+  const previa = k => { const d = k.id && hay(k.id); return d && actual(d); };
   // Lo que quedaría a la vista: si el PDF es de una inspección anterior, mandan los datos que ya estaban.
   const conLoDeAntes = k => { const a = previa(k); return a && dia(k.datos.fecha) < dia(a.fecha) ? { ...k.datos, ...a } : { ...a, ...k.datos }; };
   // Sin fecha no se sabe cuál es la más nueva, y dos sin fecha se pisarían.
-  const faltaFecha = k => !k.mal && !!k.lr && !dia(k.datos.fecha) && (!!previa(k) || leidos.some(o => o !== k && !o.mal && o.lr === k.lr));
-  const sePuede = k => !!k.lr && !k.mal && !faltaFecha(k);
+  const faltaFecha = k => !k.mal && !!k.id && !dia(k.datos.fecha) && (!!previa(k) || leidos.some(o => o !== k && !o.mal && o.id === k.id));
+  const sePuede = k => !!k.id && !k.mal && !faltaFecha(k) && (!esAH || !!Object.keys(k.datos).length);
   function comoQueda(k) {
-    const antes = hay().find(o => o.lr === k.lr);
-    if (!antes) return 'Nuevo';
-    const lista = inspecciones(antes.datos), suya = claveDe(k.datos), de = lista[0].datos.fecha ? 'del ' + lista[0].datos.fecha : 'sin fecha';
+    const antes = hay(k.id);
+    if (!antes || (esAH && !tiene(antes))) return esAH ? 'Primera inspección' : 'Nuevo';
+    const lista = inspecciones(antes), suya = claveDe(k.datos), de = lista[0].datos.fecha ? 'del ' + lista[0].datos.fecha : 'sin fecha';
     if (lista.some(i => i.clave === suya)) return 'Ya estaba esta inspección: se actualiza';
     return dia(k.datos.fecha) < dia(lista[0].datos.fecha) ? `Ya estaba: esta queda entre las anteriores (la última es ${de})` : `Ya estaba: se suma esta inspección (la ${de} queda guardada)`;
   }
+  function avisosAH(k) {
+    const p = salones.find(p => p.id === k.id), punto = Hospedaje.coordenadas(k.datos.coordenadas), lejos = p && punto && km(punto, [p.lat, p.lng]);
+    return [...(p ? [] : ['No se reconoció de qué AH es. Elegilo en la lista.']), ...(k.porCerca ? ['No trae un código WHQ conocido: se reconoció por las coordenadas. Revisá que sea ese AH.'] : []),
+      ...(lejos > 2 ? [`Las coordenadas del PDF quedan a ${Math.round(lejos)} km de ese AH en el mapa. Revisá que sea ese.`] : [])];
+  }
+  function elegirAH(k) {
+    const lista = crear('select', { onchange: () => { k.id = +lista.value || null; k.porCerca = false; pintar(); } }, crear('option', { value: '', textContent: 'Elegí el AH' }), ...salones.map(p => crear('option', { value: p.id, textContent: p.nombre })));
+    lista.value = k.id || '';
+    lista.setAttribute('aria-label', 'De qué AH es ' + k.archivo);
+    return lista;
+  }
   function avisosDe(k) {
     if (k.mal) return [k.mal];
-    const antes = previa(k), todo = conLoDeAntes(k), otras = leidos.filter(o => o !== k && !o.mal && o.lr && o.lr === k.lr);
-    return [...k.avisos, ...(k.lr ? [] : ['No dice su número LR. Tocá «Corregir» y escribilo.']),
+    const antes = previa(k), todo = conLoDeAntes(k), otras = leidos.filter(o => o !== k && !o.mal && o.id && o.id === k.id);
+    return [...k.avisos, ...(esAH ? avisosAH(k) : [...(k.id ? [] : ['No dice su número LR. Tocá «Corregir» y escribilo.']),
       ...(Hospedaje.coordenadas(todo.coordenadas) ? [] : [todo.coordenadas ? `Las coordenadas («${todo.coordenadas}») no son de Cuba o están incompletas: no se va a ver en el mapa hasta corregirlas.` : 'No trae coordenadas: no se va a ver en el mapa hasta que se las pongas.']),
-      ...(donde(todo) ? [] : ['No se sabe en qué provincia está. Corregí las coordenadas, o escribí la provincia al final de la dirección.']),
+      ...(donde(todo) ? [] : ['No se sabe en qué provincia está. Corregí las coordenadas, o escribí la provincia al final de la dirección.'])]),
       ...(faltaFecha(k) ? ['Este salón tiene otra inspección y no se entiende la fecha de esta. Tocá «Corregir» y escribila, por ejemplo 21/5/2026.'] : dia(k.datos.fecha) ? [] : ['No se entiende la fecha de la inspección. Conviene escribirla con «Corregir».']),
       ...(dia(k.datos.fecha) && otras.some(o => dia(o.datos.fecha) === dia(k.datos.fecha)) ? ['Hay dos PDF de este salón con la misma fecha: se guardan como una sola inspección.'] : [])];
   }
@@ -232,22 +268,22 @@ const KH = (() => {
         d.fecha && 'Inspección del ' + d.fecha, cuantos ? cuantos + (cuantos === 1 ? ' punto' : ' puntos') + ' para seguimiento' : ''].filter(Boolean);
       const sacar = crear('button', { type: 'button', className: 'p-ico', textContent: '×', onclick: () => { leidos = leidos.filter(o => o !== k); pintar(); } });
       sacar.setAttribute('aria-label', 'No cargar ' + k.archivo);
-      return crear('li', {}, crear('div', {}, crear('b', { textContent: k.lr ? 'LR' + k.lr : k.mal ? k.archivo : 'Sin número LR' }),
-        ...(k.mal || !k.lr ? [] : [crear('small', { textContent: comoQueda(k) })]),
-        ...renglones.map(t => crear('p', { textContent: t })), ...avisosDe(k).map(t => crear('p', { className: 'ojo', textContent: t })),
+      return crear('li', {}, crear('div', {}, crear('b', { textContent: k.mal ? k.archivo : nombreDe(k) || (esAH ? k.archivo : 'Sin número LR') }),
+        ...(k.mal || !k.id ? [] : [crear('small', { textContent: comoQueda(k) })]),
+        ...(esAH && !k.mal ? [elegirAH(k)] : []), ...renglones.map(t => crear('p', { textContent: t })), ...avisosDe(k).map(t => crear('p', { className: 'ojo', textContent: t })),
         ...(k.mal ? [] : [crear('button', { type: 'button', className: 'volver', textContent: 'Corregir', onclick: () => corregir(k) })])), sacar);
     }));
-    const n = new Set(leidos.filter(sePuede).map(k => k.lr + claveDe(k.datos))).size;
+    const n = new Set(leidos.filter(sePuede).map(k => k.id + claveDe(k.datos))).size;
     $('cargar-guardar').disabled = !n;
     $('cargar-guardar').textContent = n > 1 ? `Guardar los ${n}` : 'Guardar';
     if (!leidos.length) decir('No queda ningún PDF para cargar.');
   }
   function corregir(k) {
-    Ficha.formulario({ titulo: k.archivo, campos: [{ clave: 'lr', rotulo: 'Número LR', valor: k.lr ? String(k.lr) : '' }, ...campos(k.datos).filter(c => c.clave !== 'capacitador')], guardar: c => {
+    Ficha.formulario({ titulo: k.archivo, campos: [...(esAH ? [] : [{ clave: 'lr', rotulo: 'Número LR', valor: k.id ? String(k.id) : '' }]), ...campos(k.datos).filter(c => c.clave !== 'capacitador' && !(esAH && c.clave === 'nombre'))], guardar: c => {
       if ('lr' in c) {
         const lr = +c.lr.replace(/^LR[\s-]*/i, '');
         if (!Number.isInteger(lr) || lr <= 0 || lr > 2147483647) return 'Escribí solo el número del LR, por ejemplo 1234.';
-        k.lr = lr;
+        k.id = lr;
         delete c.lr;
       }
       Object.assign(k.datos, revisar(c));
@@ -258,8 +294,8 @@ const KH = (() => {
   $('cargar-guardar').onclick = () => {
     const c = {};
     for (const k of leidos.filter(sePuede)) {
-      const antes = hay().find(o => o.lr === k.lr)?.datos, van = c[k.lr]?.datos;
-      c[k.lr] = juntar(c[k.lr], { datos: sumar(antes || van ? { ...antes, ...van } : null, k.datos) });
+      const antes = hay(k.id), van = c[k.id]?.datos;
+      c[k.id] = juntar(c[k.id], { datos: sumar(antes || van ? { ...antes, ...van } : null, k.datos) });
     }
     if (!alGuardar(c)) return decir('No se pudo guardar en este equipo. Liberá espacio y probá de nuevo.');
     leidos = [];
@@ -270,5 +306,5 @@ const KH = (() => {
   $('cargar').onclose = () => { if (!$('cargar').open) { tanda++; leidos = []; } };
   // Con «Atrás» en el celular o Escape no se pierde lo leído.
   $('cargar').oncancel = e => { if (leidos.length) { e.preventDefault(); decir('Todavía no se guardó. Tocá «Guardar», o «Cancelar» para no cargar nada.'); } };
-  return { CAMPOS, capacitador, inspecciones, actual, sumar, corregida, sinInspeccion, coordenadas, interpretar, juntar, aplicar, editar, cargar };
+  return { CAMPOS, capacitador, km, tiene, inspecciones, actual, sumar, corregida, sinInspeccion, coordenadas, interpretar, juntar, aplicar, editar, cargar };
 })();

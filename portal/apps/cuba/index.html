@@ -38,12 +38,12 @@
       <button type="button" id="v-calles" aria-pressed="false">Calles y rutas</button>
     </div>
     <button type="button" class="volver" id="excel" data-solo="lca">Bajar Excel de evaluaciones</button>
-    <button type="button" class="p-btn" id="cargar-kh" data-solo="kh">Cargar PDF de inspección</button>
-    <div id="ver-por" data-solo="kh" role="group" aria-label="Cómo se arma la lista">
+    <button type="button" class="p-btn" id="cargar-dc" data-solo="general kh">Cargar PDF de inspección</button>
+    <div id="ver-por" data-solo="general kh" role="group" aria-label="Cómo se arma la lista">
       <button type="button" data-por="representante" aria-pressed="true">Por representante</button>
       <button type="button" data-por="capacitador" aria-pressed="false">Por capacitador</button>
     </div>
-    <input type="file" id="pdf-kh" accept="application/pdf,.pdf" multiple hidden>
+    <input type="file" id="pdf-dc" accept="application/pdf,.pdf" multiple hidden>
     <p id="sin-subir" role="status"></p>
     <p id="estado" role="status"></p>
     <div id="detalle"></div>
@@ -101,6 +101,7 @@
   <footer>
     <p id="ver-aviso" role="status"></p>
     <button type="button" class="volver" id="ver-quitar">Quitar esta inspección</button>
+    <button type="button" class="volver" id="ver-ficha">Editar la ficha</button>
     <button type="button" class="volver" id="ver-editar">Editar datos</button>
     <button type="button" class="p-btn" id="ver-listo">Cerrar</button>
   </footer>
@@ -163,6 +164,15 @@
     <li>Al final de la ficha queda la fecha de la última corrección.</li>
   </ul>
   <p>Corregir la ficha no cambia el ppt «Condición de AH», ni al revés: si cambia un dato, corregilo en los dos. El representante se cambia con <b>Cambiar</b>.</p>
+  <h3>Las inspecciones DC-96 de los AH</h3>
+  <p>En la pestaña <b>General</b>, tocá <b>Cargar PDF de inspección</b> y elegí uno o varios PDF del formulario DC-96. La ficha de cada AH no cambia: lo que trae el PDF se guarda aparte y se suma a lo que ya tenías.</p>
+  <ul>
+    <li>Cada PDF se une a su AH por el código WHQ, que tiene que estar en el <b>nombre del archivo</b>, por ejemplo «CUB0000 - DC-96 - 2026». Si no está, se busca por las coordenadas y te avisa. Antes de guardar podés cambiar el AH en la lista.</li>
+    <li>Tocá un salón y después <b>Ver</b>: se abre en toda la pantalla, con su ficha y la inspección completa. Si la asistencia, la capacidad o la ubicación no coinciden, queda la de la ficha y arriba ves las dos.</li>
+    <li>Si cargás otra más adelante, la anterior queda guardada y en <b>Ver</b> elegís cuál leer, por su fecha. Dos de la misma fecha son la misma: la segunda actualiza a la primera.</li>
+    <li><b>Por capacitador</b> y <b>Cambiar</b> funcionan igual que en los KH. Mientras no elijas otro, el capacitador es el que hizo la última inspección.</li>
+    <li>Cargar una inspección no marca la evaluación (LCA) como enviada. El PDF no queda guardado, solo sus datos: conservá el archivo.</li>
+  </ul>
   <h3>Cuando llega una evaluación</h3>
   <p>En la pestaña <b>Evaluaciones (LCA)</b>, tocá el salón y después <b>Marcar evaluación enviada</b>: pasa de rojo a verde. Si te equivocaste, tocá <b>Volver a «falta la evaluación»</b>. Tu mapa de Google no cambia.</p>
   <h3>A qué AH les falta el plano</h3>
@@ -205,7 +215,7 @@
   <h3>Calles y rutas</h3>
   <p>Muestra abajo el mapa de OpenStreetMap. Necesita internet.</p>
   <h3>Sin internet</h3>
-  <p>Parcial: las provincias, los representantes y los puntos se ven con lo último que se cargó en ese equipo. También podés marcar evaluaciones y planos, corregir los datos de un AH, cargar y corregir KH, cambiar sus capacitadores, escribir notas, cambiar los FR y bajar el Excel: los cambios quedan guardados y suben solos cuando vuelve internet. Si cambiaste lo mismo en dos equipos, queda lo último que se subió. Las calles necesitan conexión. Cada presentación o diapositiva se puede ver sin internet después de abrirla una vez en ese equipo.</p>
+  <p>Parcial: las provincias, los representantes y los puntos se ven con lo último que se cargó en ese equipo. También podés marcar evaluaciones y planos, corregir los datos de un AH, cargar y corregir KH e inspecciones de AH, cambiar sus capacitadores, escribir notas, cambiar los FR y bajar el Excel: los cambios quedan guardados y suben solos cuando vuelve internet. Si cambiaste lo mismo en dos equipos, queda lo último que se subió. Las calles necesitan conexión. Cada presentación o diapositiva se puede ver sin internet después de abrirla una vez en ese equipo.</p>
   <h3>Qué no hace todavía</h3>
   <p>Desde acá no se agregan ni se mueven los AH ni los otros puntos. Los hospedajes se cargan en la app Hospedajes.</p>
 </template>
