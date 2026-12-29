@@ -95,9 +95,10 @@
   }
 
   const provinciaDe = d => Hospedaje.provinciaDe(d, zonas); // la de un Salón del Reino
-  function aSalon({ lr, datos: d }) {
+  function aSalon({ lr, datos }) {
+    const d = { ...datos, capacitador: KH.capacitador(datos) };
     const [lat, lng] = Hospedaje.coordenadas(d.coordenadas) || [];
-    return { id: 'kh/' + lr, lr, datos: d, cap: palabras(d.evaluado || '').join(' '), tipo: 'kh', nombre: ['LR' + lr, d.nombre].filter(Boolean).join(' · '), lat, lng, iso: provinciaDe(d), zona: d.direccion, nombres: [d.direccion, d.whq].filter(Boolean),
+    return { id: 'kh/' + lr, lr, datos, capacitador: d.capacitador.trim(), cap: palabras(d.capacitador).join(' '), tipo: 'kh', nombre: ['LR' + lr, d.nombre].filter(Boolean).join(' · '), lat, lng, iso: provinciaDe(d), zona: d.direccion, nombres: [d.direccion, d.whq].filter(Boolean),
       detalle: KH.CAMPOS.filter(([c]) => c !== 'nombre' && d[c]).map(([c, r]) => d[c].includes('\n') ? r + ':\n' + d[c].split('\n').map(l => '• ' + l).join('\n') : r + ': ' + d[c]).join('\n') };
   }
 
@@ -321,13 +322,13 @@
       () => elegir(si ? null : { rep }), contenido);
   }
 
-  /* ---------- los Salones del Reino por capacitador, el que figura en «Evaluado por» ---------- */
+  /* ---------- los Salones del Reino por capacitador (KH.capacitador) ---------- */
   // Se juntan los que están escritos igual, sin contar mayúsculas, acentos ni puntos (p.cap). Nunca los parecidos: pueden ser dos personas.
   const salonesDe = cap => salones.filter(p => p.cap === cap);
   function capacitadores() {
     return [...new Set(salones.map(p => p.cap))].map(cap => {
-      const suyos = salonesDe(cap), escritos = suyos.map(p => (p.datos.evaluado || '').trim()), veces = t => escritos.filter(e => e === t).length;
-      return { cap, suyos, nombre: cap ? escritos.reduce((a, b) => veces(b) > veces(a) ? b : a) : 'Sin capacitador anotado' };
+      const suyos = salonesDe(cap), escritos = suyos.map(p => p.capacitador), veces = t => escritos.filter(e => e === t).length;
+      return { cap, suyos, nombre: cap ? escritos.reduce((a, b) => veces(b) > veces(a) ? b : a) : 'Sin capacitador' };
     }).sort((a, b) => !a.cap - !b.cap || a.nombre.localeCompare(b.nombre, 'es'));
   }
   const itemCapacitador = ({ cap, suyos, nombre }) => item('cap/' + cap, crear('i', { className: 'persona' }), nombre,
@@ -344,6 +345,13 @@
     mostrar();
     const lugares = salonesDe(cap).filter(p => p.lat !== undefined).map(p => [p.lat, p.lng]);
     if (lugares.length) mapa.fitBounds(lugares, { padding: [40, 40], maxZoom: 11 });
+  }
+  function cambiarCapacitadores() {
+    Capacitadores.abrir(salones.map(p => ({ lr: p.lr, titulo: p.nombre, donde: [p.zona, zonas.get(p.iso)?.nombre].filter(Boolean).join(' · '), grupo: p.cap })), capacitadores(), c => {
+      if (!cambiarKH(c)) return false;
+      elegir(null);
+      return true;
+    });
   }
   function verPor(si) {
     if (si === verCapacitadores) return;
@@ -375,11 +383,11 @@
     const sueltos = puntos().filter(p => !p.iso);
     const inicio = crear('button', { type: 'button', className: 'volver', textContent: 'Ver toda Cuba', onclick: () => elegir(null) });
     inicio.hidden = !elegido && abierto.rep === undefined && abierto.cap === undefined;
-    const cambiar = crear('button', { type: 'button', className: 'volver', textContent: 'Cambiar', onclick: cambiarFR });
-    cambiar.setAttribute('aria-label', 'Cambiar los representantes y sus provincias');
+    const cambiar = crear('button', { type: 'button', className: 'volver', textContent: 'Cambiar', onclick: caps ? cambiarCapacitadores : cambiarFR });
+    cambiar.setAttribute('aria-label', caps ? 'Cambiar los capacitadores y sus salones' : 'Cambiar los representantes y sus provincias');
     cambiar.dataset.clave = 'cambiar';
-    cambiar.hidden = !datos.provincias.length;
-    if (caps) d.replaceChildren(crear('div', { className: 'titulo' }, crear('h2', { textContent: 'Capacitadores' }), inicio),
+    cambiar.hidden = caps ? !caps.length : !datos.provincias.length;
+    if (caps) d.replaceChildren(crear('div', { className: 'titulo' }, crear('h2', { textContent: 'Capacitadores' }), cambiar, inicio),
       caps.length ? crear('ul', { className: 'arbol' }, ...caps.map(itemCapacitador)) : crear('p', { textContent: 'Todavía no hay KH cargados.' }));
     else d.replaceChildren(crear('div', { className: 'titulo' }, crear('h2', { textContent: 'Representantes' }), cambiar, inicio),
       crear('ul', { className: 'arbol' }, ...grupos.map(itemRepresentante),
@@ -656,7 +664,7 @@
     if (elegido?.rep) elegido = repElegido || elegido.rep.id === null ? { rep: repElegido || SIN_REP } : null;
     const puntoElegido = elegido?.punto && puntos().find(p => p.id === elegido.punto.id);
     if (elegido?.punto) elegido = puntoElegido ? { punto: puntoElegido } : null;
-    // Si se corrigió «Evaluado por», el salón pasa al otro capacitador, y uno puede quedarse sin salones.
+    // Si se corrigió el capacitador, el salón pasa al otro capacitador, y uno puede quedarse sin salones.
     if (porCapacitador() && puntoElegido) abierto.cap = puntoElegido.cap;
     if (abierto.cap !== undefined && !salonesDe(abierto.cap).length) { abierto.cap = undefined; if (elegido?.cap !== undefined) elegido = null; }
     dibujarPuntos(); pintar(); mostrar();
