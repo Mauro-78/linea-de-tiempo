@@ -391,4 +391,5 @@ function arrancar(){
   setTipo(S.tipo);
   document.querySelectorAll('#tipos button').forEach(b=>b.onclick=()=>{pasoSolo=false;$('aviso').textContent='';setTipo(b.dataset.k);save()});
   setTab('bg');
+  Portal.recibir({que:'Traer a Quitar fondo',uno:true,sirve:/\.(pdf|jpe?g|png|webp|gif|bmp)$/i,elegir:()=>$('pick').click(),alTraer:([f])=>loadFile(f)});
 }

@@ -691,6 +691,9 @@ const iconos = (async () => {
 (async () => {
   await leerBorrador();
   renderAll();
+  // Un PPT ya hecho, o los Excel de las viviendas.
+  Portal.recibir(en => en === 'ppt' ? { que: 'Traer un PPT de Hospedajes', uno: true, sirve: /\.pptx$/i, elegir: $('#btnOpen').onclick, alTraer: ([f]) => onOpenPptx(f) }
+    : { que: 'Traer Excel de viviendas', sirve: /\.xls[xm]?$/i, elegir: $('#btnExcel').onclick, alTraer: onExcel });
   Fichas.actualizar();
   try { await iconos; renderPreview(); } catch (e) { toast(e.message, 9000); }
 })();

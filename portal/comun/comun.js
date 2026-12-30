@@ -90,5 +90,45 @@
     location.href = 'explorador-tobares:' + (document.documentElement.dataset.theme === 'dark' ? 'noche' : 'dia');
   }
 
-  window.Portal = { RAIZ, EN_WINDOWS, abrirExplorador, crear, encabezado, sinInternet };
+  // El Explorador deja copiados los archivos elegidos y abre la app: acá se piden con Ctrl+V, que es la única
+  // forma de que la página reciba solo eso, sin poder ver nada más de la PC.
+  // que: el título. n: cuántos son, o 0. uno: la app abre de a uno. sirve: qué nombres acepta.
+  // elegir: abre el selector común. alTraer recibe los archivos y, si se piden con manijas: true, su acceso para cambiarlos.
+  function pedirPegado({ que, n = 0, nota = '', uno = false, sirve = /./, manijas = false, elegir, alTraer }) {
+    const aviso = crear('p', { className: 'p-traer-aviso' });
+    aviso.setAttribute('role', 'status');
+    const mano = crear('button', { type: 'button', textContent: 'Elegir a mano' }), cerrar = crear('button', { type: 'button', textContent: 'Cancelar' });
+    const d = crear('dialog', { className: 'p-traer' }, crear('h2', { textContent: que }),
+      crear('p', {}, 'Tocá ', crear('kbd', { textContent: 'Ctrl' }), ' + ', crear('kbd', { textContent: 'V' }), ` para traer ${n > 1 ? `los ${n} archivos` : n || uno ? 'el archivo' : 'los archivos'}. ${nota}`), aviso, mano, cerrar);
+    d.setAttribute('aria-label', que);
+    const pegar = async e => {
+      e.preventDefault(); e.stopImmediatePropagation(); // que no lo tome además la app
+      const items = [...e.clipboardData.items].filter(i => i.kind === 'file');
+      const pedidas = manijas ? items.map(i => i.getAsFileSystemHandle?.().catch(() => null)) : []; // solo se pueden pedir acá, antes de esperar nada
+      const van = [...e.clipboardData.files].map((archivo, i) => ({ archivo, manija: pedidas[i] })).filter(v => sirve.test(v.archivo.name)).slice(0, uno ? 1 : undefined);
+      if (!van.length) { aviso.textContent = 'Lo último que copiaste no sirve para esto. Volvé al Explorador y mandalo de nuevo.'; return; }
+      limpiar(); d.close();
+      alTraer(van.map(v => v.archivo), (await Promise.all(van.map(v => v.manija))).filter(Boolean));
+    };
+    addEventListener('paste', pegar, true);
+    d.onclose = () => { removeEventListener('paste', pegar, true); d.remove(); };
+    const limpiar = () => history.replaceState(null, '', location.pathname + location.search); // si la página se recarga antes, se pide otra vez; después, no
+    d.oncancel = limpiar;
+    cerrar.onclick = () => { limpiar(); d.close(); };
+    mano.onclick = () => { limpiar(); d.close(); elegir(); };
+    document.body.append(d);
+    d.showModal();
+  }
+  // Para las apps que se abren desde el Explorador con «#traer=3» o «#traer=3&en=convertir». como: las opciones de
+  // pedirPegado, o una función que las devuelve según «en». Se llama cuando la app ya está lista.
+  function recibir(como) {
+    const m = /^#traer=(\d{1,5})(?:&en=(\w+))?$/.exec(location.hash), raiz = document.documentElement;
+    if (!m) return;
+    const pedir = () => pedirPegado({ n: +m[1], ...(typeof como === 'function' ? como(m[2]) : como) });
+    if ('entro' in raiz.dataset) return pedir();
+    const ojo = new MutationObserver(() => { if ('entro' in raiz.dataset) { ojo.disconnect(); pedir(); } });
+    ojo.observe(raiz, { attributes: true, attributeFilter: ['data-entro'] });
+  }
+
+  window.Portal = { RAIZ, EN_WINDOWS, abrirExplorador, crear, encabezado, sinInternet, pedirPegado, recibir };
 })();

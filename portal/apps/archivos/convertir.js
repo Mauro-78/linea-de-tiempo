@@ -300,7 +300,7 @@
     navigator.serviceWorker.ready.then(() => {
       let antes = 0;
       try { antes = +sessionStorage.getItem('portal_recarga') || 0; sessionStorage.setItem('portal_recarga', Date.now()); } catch (e) { return; }
-      if (Date.now() - antes > 60000 && !todos.length && $('r-filtros').hidden && !trabajando) location.reload();
+      if (Date.now() - antes > 60000 && !todos.length && $('r-filtros').hidden && !$('pregunta').open && !trabajando) location.reload();
     });
   }
 })();

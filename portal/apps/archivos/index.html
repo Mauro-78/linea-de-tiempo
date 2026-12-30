@@ -112,6 +112,7 @@
   <ul>
     <li><b>Elegir una carpeta:</b> muestra todo lo que hay adentro. El navegador te pide permiso para modificarla.</li>
     <li><b>Elegir archivos:</b> en la PC te pide también la carpeta donde están, porque sin eso el navegador no deja cambiarles el nombre.</li>
+    <li><b>Desde el Explorador Tobares</b> (en la PC): clic derecho sobre los archivos, <b>Abrir con el portal</b>, elegís <b>Renombrar</b> o <b>Convertir</b> y acá tocás Ctrl+V. Para renombrar también te pide confirmar la carpeta.</li>
     <li>Elegí qué hacer y escribí el texto. Abajo ves cómo queda cada nombre antes de cambiar nada.</li>
     <li>Destildá los que no quieras tocar y apretá <b>Renombrar</b>.</li>
   </ul>
@@ -150,5 +151,13 @@
 <script src="pantalla.js"></script>
 <script src="renombrar.js"></script>
 <script src="convertir.js"></script>
+<script>
+Portal.recibir(en => {
+  const t = en === 'convertir' ? 'convertir' : 'renombrar';
+  verTab(t);
+  return { que: t === 'convertir' ? 'Traer para convertir' : 'Traer para renombrar', manijas: t === 'renombrar', sirve: t === 'convertir' ? /\.(docx?|docm|rtf|odt|pdf)$/i : /./,
+    elegir: () => $(t === 'convertir' ? 'c-archivos' : 'r-archivos').click(), alTraer: (l, manijas) => alSoltar[t](l, manijas) };
+});
+</script>
 </body>
 </html>
