@@ -24,6 +24,12 @@ def toca(t,n=0,parte=False,falta=True):
         if falta: ok('encontrar '+t,False,[x['text'] or x['content-desc'] for x in nodos()]); foto('falta')
         return False
     x=[int(v) for v in re.findall(r'\d+',d['bounds'])]; sh(f'input tap {(x[0]+x[2])//2} {(x[1]+x[3])//2}'); time.sleep(1.2); return True
+def entra(n):
+    for _ in range(6):
+        t=[x['text'] or x['content-desc'] for x in nodos()]; t=[x for x in t if re.match(n+r' \d',x)]
+        if t: return toca(t[0])
+        time.sleep(1)
+    ok('entrar a '+n,False); foto('falta')
 D='/sdcard/Download/'
 print(a('install','app.apk'),a('install','doble.apk'))
 sh('mkdir -p /sdcard/Documents/Obras'); 
@@ -31,11 +37,14 @@ open('Plano.pdf','wb').write(b'%PDF-1.4 '+b'p'*300000); open('Foto.png','wb').wr
 for f in ['Plano.pdf','Foto.png']: a('push',f,D+f)
 sh('settings put system screen_off_timeout 1800000'); sh('logcat -c')
 sh('am start -W -n portal.explorador/.Pantalla'); time.sleep(5); foto('1-permiso')
-ok('pide el permiso',busca('Dar el permiso') is not None,[x['text'] for x in nodos()])
-toca('Dar el permiso'); time.sleep(2); foto('2-ajustes'); ok('abre los ajustes de Android','settings' in sh('dumpsys activity activities | grep -i topResumed'))
+for _ in range(8):
+    if busca('Dar el permiso',parte=True): break
+    time.sleep(1)
+ok('pide el permiso',busca('Dar el permiso',parte=True) is not None,[x['text'] for x in nodos()])
+toca('Dar el permiso',parte=True); time.sleep(2); foto('2-ajustes'); ok('abre los ajustes de Android','settings' in sh('dumpsys activity activities | grep -i topResumed'))
 sh('appops set portal.explorador MANAGE_EXTERNAL_STORAGE allow'); sh('am start -n portal.explorador/.Pantalla'); time.sleep(4); foto('3-inicio')
 ok('muestra Descargas',busca('Plano.pdf',parte=True) is not None,[x['text'] or x['content-desc'] for x in nodos()])
-toca('Documents',parte=True); toca('Obras',parte=True)
+entra('Documents'); entra('Obras')
 toca('Elegir Plano.pdf'); foto('4-elegido'); toca('Copiar acá'); time.sleep(2); foto('5-copiado')
 ok('copió',sh('stat -c %s /sdcard/Documents/Obras/Plano.pdf').strip()=='300009',sh('ls -la /sdcard/Documents/Obras'))
 toca('Elegir Foto.png'); toca('Mover acá'); foto('6-confirma'); toca('Mover'); time.sleep(2)
@@ -57,5 +66,9 @@ toca('Buscar',0); sh('input text plano'); time.sleep(3); foto('12-buscar')
 sh('input keyevent BACK'); sh('input keyevent BACK'); time.sleep(1)
 sh('am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d explorador-tobares:abrir'); time.sleep(2); ok('abre desde el enlace del portal','portal.explorador' in sh('dumpsys activity activities | grep -i topResumed'))
 sh('settings put system accelerometer_rotation 0'); sh('settings put system user_rotation 1'); time.sleep(3); foto('13-acostado')
-e=sh('logcat -d'); e='\n'.join(x for x in e.splitlines() if 'Explorador' in x or 'AndroidRuntime' in x or 'chromium: [' in x)[-3000:]; print('REGISTRO\n'+e); ok('sin caídas','FATAL' not in e)
+e=sh('logcat -d'); e='\n'.join(x for x in e.splitlines() if 'Explorador' in x or 'E AndroidRuntime' in x or 'chromium: [' in x)[-3000:]; print('REGISTRO\n'+e); ok('sin caídas','FATAL' not in e)
+from PIL import Image; import base64,io,glob
+for f in sorted(glob.glob('fotos/*.png')):
+    try: m=Image.open(f).convert('RGB'); m.thumbnail((700,700)); b=io.BytesIO(); m.save(b,'JPEG',quality=55); print('FOTO '+f[6:-4]+' '+base64.b64encode(b.getvalue()).decode())
+    except Exception as e: print('sin foto',f,e)
 print('FALLAN %d'%mal if mal else 'TODO BIEN'); sys.exit(bool(mal))
