@@ -1,0 +1,25 @@
+name: Prueba temporal del Explorador de Android
+on:
+  push:
+    branches: ['claude/project-thread-nx53a8']
+permissions:
+  contents: read
+jobs:
+  prueba:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy: { fail-fast: false, matrix: { api: [34, 30] } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          export PATH=$PATH:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools
+          export ANDROID_AVD_HOME=$HOME/avd; mkdir -p $ANDROID_AVD_HOME; df -h / | tail -1
+          I="system-images;android-${{ matrix.api }};google_apis;x86_64"
+          yes | sdkmanager --install "$I" emulator platform-tools >/dev/null
+          echo no | avdmanager create avd -n t -k "$I" -d pixel_5 -c 256M
+          nohup emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader_indirect >emu.log 2>&1 &
+          sleep 20; tail -3 emu.log; pgrep -f qemu || exit 9
+          timeout 200 bash -c 'adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'; sleep 15
+          cd prueba-temporal; mkdir fotos; pip install -q --break-system-packages pillow; set -o pipefail; timeout 500 python3 prueba.py 2>&1 | tee fotos/salida.txt
