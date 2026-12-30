@@ -522,4 +522,8 @@ async function arrancar() {
   prepararHoja();
   refrescar();
   if (await D.retomar()) avisar('Seguís donde habías dejado: había cambios sin guardar.');
+  Portal.recibir({ que: 'Traer a Editar PDF', sirve: /\.(pdf|jpe?g|png|webp|gif|bmp)$/i, elegir: () => $('archivos').click(), alTraer: async l => {
+    if (D.estado.paginas.length && !await preguntar({ titulo: 'Hay un trabajo sin guardar', texto: 'Si seguís, lo que traés se suma al final de ese PDF. Para abrirlo aparte, cancelá, guardá o cerrá el que está, y mandalo de nuevo desde el Explorador.', si: 'Sumar al final', no: 'Cancelar' })) return;
+    abrirArchivos(l);
+  } });
 }

@@ -62,3 +62,13 @@ a.p-app:hover{border-color:var(--acc)}
 .p-ingreso a{padding:12px 0;color:var(--acc);text-align:center}
 .p-cuenta{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:32px 0 0;padding-top:16px;border-top:1px solid var(--line);color:var(--ink2);overflow-wrap:anywhere}
 .p-cuenta button{min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--ink);cursor:pointer}
+
+/* Los archivos que manda el Explorador Tobares se pegan acá. */
+.p-traer{width:min(440px,calc(100vw - 32px));margin:auto;padding:20px;border:1px solid var(--line);border-radius:14px;background:var(--bg2);color:var(--ink)}
+.p-traer::backdrop{background:#000b}
+.p-traer h2{margin:0 0 8px;font-size:20px}
+.p-traer p{margin:0 0 16px;font-size:17px;line-height:1.7}
+.p-traer kbd{padding:3px 10px;border:1.5px solid var(--acc);border-radius:8px;font:inherit;font-weight:600}
+.p-traer button{min-height:44px;margin:0 8px 0 0;padding:0 14px;border:1.5px solid var(--ink2);border-radius:10px;background:transparent;color:inherit;font:inherit;font-size:16px;cursor:pointer}
+.p-traer .p-traer-aviso{padding:8px 12px;border-radius:8px;background:var(--ambar);color:var(--ambar-ink);font-size:15px;line-height:1.4}
+.p-traer .p-traer-aviso:empty{display:none}

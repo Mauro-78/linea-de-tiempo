@@ -337,3 +337,4 @@ const alEntrar = tarea('', async () => {
   return 'Seguís donde habías quedado, con los cambios sin guardar.';
 });
 alEntrar.then(AlMapa.retomar);
+alEntrar.then(() => Portal.recibir({ que: 'Traer a Condición de AH', uno: true, sirve: /\.pptx$/i, elegir: () => $('archivo').click(), alTraer: ([f]) => abrir(f) }));

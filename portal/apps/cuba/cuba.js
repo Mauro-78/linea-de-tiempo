@@ -640,7 +640,6 @@
     if (archivos.length) cargarPDF(archivos);
   };
   function cargarPDF(archivos) {
-    if ($('traer').open) $('traer').close();
     const esAH = capa !== 'kh', tipo = esAH ? 'ah' : 'kh', { col } = COLAS[tipo];
     const losAH = datos.puntos.filter(esSalon).map(p => ({ id: p.id, nombre: p.nombre, lat: p.lat, lng: p.lng, codigos: [p.nombre, p.otros_nombres].join(' ').match(/\b[A-Z]{3}\d{4}\b/g) || [] }));
     KH.cargar(archivos, { esAH, salones: losAH, hay: id => datos[tipo].find(f => f[col] === id)?.datos, donde: d => zonas.get(provinciaDe(d))?.nombre || '', alGuardar: c => {
@@ -654,23 +653,11 @@
   // Se pide recién con los puntos a la vista: hacen falta para saber de qué AH es cada PDF.
   function pedirPegado() {
     if (!pedido || !datos.puntos.length || !('entro' in document.documentElement.dataset)) return;
-    const n = +pedido[2] || 0;
-    $('traer-titulo').textContent = pedido[1] === 'kh' ? 'PDF para KH (Salones del Reino)' : 'PDF para AH (Salones de Asambleas)';
-    $('traer-que').textContent = n > 1 ? `los ${n} PDF` : n ? 'el PDF' : 'los PDF';
-    $('traer-aviso').textContent = '';
+    const [, tipo, n] = pedido;
     pedido = null;
-    history.replaceState(null, '', location.pathname + location.search); // al recargar no se pide otra vez
-    $('traer').showModal();
+    Portal.pedirPegado({ que: tipo === 'kh' ? 'PDF para KH (Salones del Reino)' : 'PDF para AH (Salones de Asambleas)', n: +n || 0, nota: 'Antes de guardar vas a poder revisar todo.',
+      sirve: /\.pdf$/i, elegir: () => $('pdf-dc').click(), alTraer: cargarPDF });
   }
-  $('traer-cancelar').onclick = () => $('traer').close();
-  $('traer-elegir').onclick = () => $('pdf-dc').click();
-  document.addEventListener('paste', e => {
-    if (!$('traer').open) return;
-    e.preventDefault();
-    const archivos = [...e.clipboardData.files].filter(f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name));
-    if (archivos.length) cargarPDF(archivos);
-    else $('traer-aviso').textContent = 'Lo último que copiaste no es un PDF. Volvé al Explorador y mandalos de nuevo.';
-  });
 
   async function subirSalones(cola) {
     for (let id; (id = Object.keys(cola.van)[0]);) {
