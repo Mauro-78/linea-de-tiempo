@@ -29,7 +29,9 @@
   <p>Se entra con el mismo email y la misma contraseña que en la Línea de Tiempo, una sola vez por equipo. La primera vez hace falta internet; después abre también sin conexión.</p>
   <p>«Cerrar sesión», abajo de todo, cierra las dos en ese equipo. Si olvidaste la contraseña, cambiala desde la Línea de Tiempo.</p>
   <h3>El Explorador</h3>
-  <p>Es la única herramienta que se abre en una ventana aparte, para tenerla al lado de otra app. Funciona solo en la PC, y en cada PC hay que instalarla una vez. Los pasos están en su página: si no se abre, tocá «Ver cómo instalarlo».</p>
+  <p>Es la única herramienta que se abre en una ventana aparte, para tenerla al lado de otra app. En la PC es un programa y en Android es otra app; en cada equipo hay que instalarlo una vez. Los pasos están en su página: en la PC, si no se abre, tocá «Ver cómo instalarlo».</p>
+  <h3>Mandar archivos al portal desde Android</h3>
+  <p>En cualquier app, tocá «Compartir» y elegí «Portal». Aparecen las herramientas que sirven para esos archivos. El portal tiene que estar instalado como app.</p>
   <h3>Instalarlo como app</h3>
   <ul>
     <li><b>En la PC:</b> tocá «Instalar» si aparece arriba, o el ícono de instalar en la barra de direcciones de Chrome o Edge.</li>
@@ -79,7 +81,7 @@ function seccion(nombre) {
 fetch('apps/catalogo.json').then(r => r.json()).then(apps => {
   for (const a of apps) {
     const datos = crear('div', {}, crear('strong', { textContent: a.nombre }), crear('span', { textContent: a.descripcion }),
-      crear('small', { textContent: 'Sin conexión: ' + a.sinConexion + (a.programaPC ? ' · Solo en la PC' : a.ayudantePC ? ' · Una parte necesita la PC' : '') }));
+      crear('small', { textContent: 'Sin conexión: ' + a.sinConexion + (a.programaPC ? ' · Se instala aparte' : a.ayudantePC ? ' · Una parte necesita la PC' : '') }));
     const img = crear('img', { src: a.icono, alt: '' });
     if (!a.lista) { faltan.append(crear('div', { className: 'p-app falta' }, img, datos)); continue; }
     const tarjeta = crear('a', { className: 'p-app', href: a.carpeta }, img, datos);

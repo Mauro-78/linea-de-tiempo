@@ -1,7 +1,7 @@
 // Lo que hace andar el portal sin internet.
 // IMPORTANTE: con cada cambio en el portal hay que subir el número de VERSION;
 // así los equipos que ya lo tienen avisan que hay una versión nueva.
-const VERSION = 47;
+const VERSION = 48;
 const PREFIJO = 'portal-';
 const CACHE = PREFIJO + 'v' + VERSION;
 // Lo que descarga «Quitar fondo» para las fotos (78 MB). Se conserva entre versiones del portal.
@@ -19,6 +19,7 @@ const ARCHIVOS = [
   'comun/comun.js',
   'comun/ingreso.js',
   'apps/catalogo.json',
+  'compartir/',
   'apps/fondos/',
   'apps/fondos/fondos.css',
   'apps/fondos/fondos.js',
@@ -149,7 +150,29 @@ async function responder(pedido, u) {
   return r.ok && !r.redirected && /\/(apps\/(fondos|archivos)|librerias\/(recorte|oficina|apdf))\//.test(u.pathname) ? conNucleos(r) : r;
 }
 
+// Lo que se manda con «Compartir» desde otra app de Android llega como un envío a compartir/. Los archivos no salen
+// del equipo: quedan guardados acá hasta que se elige la herramienta (los lee Portal.compartidos, en comun.js).
+async function recibirCompartido(pedido) {
+  const a = new URL('compartir/', self.registration.scope).href;
+  try {
+    const archivos = (await pedido.formData()).getAll('archivos').filter(f => f instanceof File);
+    const db = await new Promise((si, no) => {
+      const p = indexedDB.open('portal-compartido', 1);
+      p.onupgradeneeded = () => p.result.createObjectStore('archivos');
+      p.onsuccess = () => si(p.result); p.onerror = () => no(p.error);
+    });
+    await new Promise((si, no) => {
+      const t = db.transaction('archivos', 'readwrite');
+      t.objectStore('archivos').put(archivos, 'lista');
+      t.oncomplete = si; t.onerror = t.onabort = () => no(t.error);
+    });
+    db.close();
+    return Response.redirect(a, 303);
+  } catch (e) { return Response.redirect(a + '#error', 303); }
+}
+
 self.addEventListener('fetch', e => {
+  if (e.request.method === 'POST' && e.request.url === new URL('compartir/', self.registration.scope).href) return e.respondWith(recibirCompartido(e.request));
   if (e.request.method !== 'GET') return;
   const u = new URL(e.request.url);
   if (!u.href.startsWith(self.registration.scope)) return;

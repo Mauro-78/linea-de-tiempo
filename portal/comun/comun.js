@@ -86,15 +86,41 @@
   // El Explorador es un programa de la PC. INSTALAR.bat le enseña a Windows a abrirlo con este enlace,
   // que solo lleva el modo día o noche. La página no puede saber si se abrió ni ver los archivos.
   const EN_WINDOWS = /Windows/.test(navigator.userAgent);
+  // En Android es otra app, que también se instala aparte. Si no está, el navegador vuelve a su página con #instalar.
+  const EN_ANDROID = /Android/.test(navigator.userAgent);
   function abrirExplorador() {
-    location.href = 'explorador-tobares:' + (document.documentElement.dataset.theme === 'dark' ? 'noche' : 'dia');
+    if (EN_ANDROID) location.href = 'intent:abrir#Intent;scheme=explorador-tobares;package=portal.explorador;S.browser_fallback_url=' + encodeURIComponent(RAIZ + 'apps/explorador/#instalar') + ';end';
+    else location.href = 'explorador-tobares:' + (document.documentElement.dataset.theme === 'dark' ? 'noche' : 'dia');
+  }
+
+  // Lo último que se mandó al portal con «Compartir» (lo guarda sw.js). Con borrar = true, lo saca del equipo.
+  const COMPARTIDO = 'portal_compartido'; // lo pone compartir/ al elegir la herramienta
+  async function compartidos(borrar = false) {
+    const pedir = p => new Promise((si, no) => { p.onsuccess = () => si(p.result); p.onerror = () => no(p.error); });
+    const abre = indexedDB.open('portal-compartido', 1);
+    abre.onupgradeneeded = () => abre.result.createObjectStore('archivos');
+    const db = await pedir(abre);
+    try {
+      const a = db.transaction('archivos', 'readwrite').objectStore('archivos');
+      return await pedir(borrar ? a.clear() : a.get('lista')) || [];
+    } finally { db.close(); }
   }
 
   // El Explorador deja copiados los archivos elegidos y abre la app: acá se piden con Ctrl+V, que es la única
   // forma de que la página reciba solo eso, sin poder ver nada más de la PC.
   // que: el título. n: cuántos son, o 0. uno: la app abre de a uno. sirve: qué nombres acepta.
   // elegir: abre el selector común. alTraer recibe los archivos y, si se piden con manijas: true, su acceso para cambiarlos.
-  function pedirPegado({ que, n = 0, nota = '', uno = false, sirve = /./, manijas = false, elegir, alTraer }) {
+  async function pedirPegado({ que, n = 0, nota = '', uno = false, sirve = /./, manijas = false, elegir, alTraer }) {
+    // Si vienen de «Compartir» (Android), ya están en el equipo: no hay nada que pegar.
+    if (sessionStorage.getItem(COMPARTIDO)) {
+      sessionStorage.removeItem(COMPARTIDO);
+      const van = (await compartidos().catch(() => [])).filter(f => sirve.test(f.name)).slice(0, uno ? 1 : undefined);
+      if (van.length) {
+        history.replaceState(null, '', location.pathname + location.search);
+        await alTraer(van, []);
+        return compartidos(true).catch(() => {});
+      }
+    }
     const aviso = crear('p', { className: 'p-traer-aviso' });
     aviso.setAttribute('role', 'status');
     const mano = crear('button', { type: 'button', textContent: 'Elegir a mano' }), cerrar = crear('button', { type: 'button', textContent: 'Cancelar' });
@@ -130,5 +156,5 @@
     ojo.observe(raiz, { attributes: true, attributeFilter: ['data-entro'] });
   }
 
-  window.Portal = { RAIZ, EN_WINDOWS, abrirExplorador, crear, encabezado, sinInternet, pedirPegado, recibir };
+  window.Portal = { RAIZ, EN_WINDOWS, EN_ANDROID, abrirExplorador, crear, encabezado, sinInternet, pedirPegado, recibir, compartidos, COMPARTIDO };
 })();

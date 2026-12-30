@@ -91,7 +91,7 @@
     "id": "explorador",
     "seccion": "Mis herramientas",
     "nombre": "Explorador Tobares",
-    "descripcion": "Los discos, OneDrive y la red de la PC, en una ventana aparte.",
+    "descripcion": "En la PC, los discos, OneDrive y la red. En Android, tus archivos en dos paneles.",
     "icono": "iconos/explorador.svg",
     "carpeta": "apps/explorador/",
     "sinConexion": "sí",

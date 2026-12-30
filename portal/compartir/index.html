@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#19272a">
+<title>Abrir con el portal · Portal personal</title>
+<script>(function(){var t;try{t=localStorage.getItem('portal_tema')}catch(e){}if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.dataset.theme=t})()</script>
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../iconos/portal-192.png" type="image/png">
+<link rel="stylesheet" href="../comun/estilo.css">
+<style>
+main{max-width:760px;margin:0 auto;padding:20px 16px 48px}
+main h2{margin:0 0 8px;font-size:22px}
+#lista{margin:0 0 20px;padding:0;list-style:none;color:var(--ink2);overflow-wrap:anywhere}
+.p-app{width:100%;text-align:left;cursor:pointer}
+.p-app img{width:44px;height:44px}
+#cancelar{min-height:48px;margin-top:20px;padding:0 20px;border:1.5px solid var(--ink2);border-radius:10px;background:transparent;cursor:pointer}
+</style>
+</head>
+<body>
+<main>
+  <h2 id="titulo"></h2>
+  <ul id="lista"></ul>
+  <div class="p-apps" id="con"></div>
+  <button type="button" id="cancelar">Cancelar</button>
+</main>
+
+<template id="ayuda">
+  <h3>Qué es</h3>
+  <p>Acá llegan los archivos que mandás al portal desde otra app del celular o la tablet: el Explorador de Android, la galería, WhatsApp o el correo. Elegís la herramienta y se abre con esos archivos.</p>
+  <h3>Cómo mandarlos</h3>
+  <ul>
+    <li><b>Desde el Explorador de Android:</b> elegí los archivos y tocá <b>Abrir con el portal</b>.</li>
+    <li><b>Desde otra app:</b> tocá <b>Compartir</b> y elegí <b>Portal</b>.</li>
+  </ul>
+  <p>El portal tiene que estar instalado como app. Si «Portal» no aparece, abrilo una vez con internet y probá de nuevo al otro día: Android tarda en enterarse. Si sigue sin aparecer, desinstalalo y volvé a instalarlo desde Chrome.</p>
+  <h3>Qué herramientas aparecen</h3>
+  <p>Solo las que sirven para esos archivos. Algunas abren de a uno: si mandaste varios, no aparecen.</p>
+  <h3>Tus archivos</h3>
+  <p>No se suben a ningún lado. La herramienta trabaja con una copia: el archivo original no cambia, tampoco al renombrar. La copia que queda en espera se borra al abrir la herramienta o al cancelar.</p>
+  <h3>Sin internet</h3>
+  <p>Sí, si ya abriste el portal una vez en este equipo.</p>
+</template>
+
+<script src="../comun/comun.js"></script>
+<script src="../librerias/supabase/supabase.js"></script>
+<script src="../comun/ingreso.js"></script>
+<script>
+Portal.encabezado({ titulo: 'Abrir con el portal' });
+Portal.sinInternet();
+// Las mismas herramientas que ofrece el Explorador de la PC en «Abrir con el portal». Una app nueva se suma acá y allá.
+const IMAGEN = 'jpe?g|png|webp|gif|bmp';
+const HERRAMIENTAS = [
+  { icono: 'pdf', nombre: 'Editar PDF', que: 'Unir, ordenar, firmar, escribir, separar', sirve: 'pdf|' + IMAGEN, va: 'pdf/' },
+  { icono: 'fondos', nombre: 'Quitar fondo', que: 'Sacar el fondo, girar, recortar', sirve: 'pdf|' + IMAGEN, uno: true, va: 'fondos/' },
+  { icono: 'archivos', nombre: 'Convertir a Word', que: 'Pasar de PDF a Word', sirve: 'pdf', va: 'archivos/', en: 'convertir' },
+  { icono: 'archivos', nombre: 'Convertir a PDF', que: 'Pasar de Word a PDF', sirve: 'docx?|docm|rtf|odt', va: 'archivos/', en: 'convertir' },
+  { icono: 'cuba', nombre: 'Mapa de Cuba: AH', que: 'Inspecciones de Salones de Asambleas', sirve: 'pdf', va: 'cuba/', cargar: 'ah' },
+  { icono: 'cuba', nombre: 'Mapa de Cuba: KH', que: 'Inspecciones de Salones del Reino', sirve: 'pdf', va: 'cuba/', cargar: 'kh' },
+  { icono: 'hospedajes', nombre: 'Hospedajes', que: 'Sumar las viviendas de ese Excel', sirve: 'xls[xm]?', va: 'hospedajes/' },
+  { icono: 'hospedajes', nombre: 'Hospedajes', que: 'Seguir una presentación ya hecha', sirve: 'pptx', uno: true, va: 'hospedajes/', en: 'ppt' },
+  { icono: 'condicion', nombre: 'Condición de AH', que: 'Cambiar datos y fotos del ppt', sirve: 'pptx', uno: true, va: 'condicion/' },
+  { icono: 'archivos', nombre: 'Renombrar', que: 'Guarda copias con el nombre nuevo', va: 'archivos/', en: 'renombrar' }
+];
+const $ = id => document.getElementById(id), { crear } = Portal;
+$('cancelar').onclick = async () => { await Portal.compartidos(true).catch(() => {}); location.replace(Portal.RAIZ); };
+(async () => {
+  const lista = location.hash === '#error' ? [] : await Portal.compartidos().catch(() => []), total = lista.length;
+  if (!total) {
+    $('titulo').textContent = location.hash === '#error' ? 'No se pudieron recibir los archivos' : 'No hay archivos para abrir';
+    $('lista').append(crear('li', { textContent: location.hash === '#error' ? 'Puede faltar lugar en este equipo. Probá con menos archivos.' : 'Elegilos en otra app, tocá «Compartir» y después «Portal».' }));
+    $('cancelar').textContent = 'Ir al portal';
+    return;
+  }
+  $('titulo').textContent = total > 1 ? `Abrir estos ${total} archivos con…` : 'Abrir con…';
+  $('lista').append(...lista.slice(0, 4).map(f => crear('li', { textContent: f.name })), ...(total > 4 ? [crear('li', { textContent: `y ${total - 4} más` })] : []));
+  for (const h of HERRAMIENTAS) {
+    const n = h.sirve ? lista.filter(f => new RegExp(`\\.(${h.sirve})$`, 'i').test(f.name)).length : total;
+    if (!n || (h.uno && n > 1)) continue;
+    const boton = crear('button', { type: 'button', className: 'p-app' }, crear('img', { src: `../iconos/${h.icono}.svg`, alt: '' }),
+      crear('div', {}, crear('strong', { textContent: h.nombre }), crear('span', { textContent: h.que + (n < total ? `. Va${n > 1 ? 'n' : ''} ${n} de los ${total}` : '') })));
+    boton.onclick = () => {
+      sessionStorage.setItem(Portal.COMPARTIDO, '1');
+      location.replace(`../apps/${h.va}#` + (h.cargar ? `cargar=${h.cargar}&n=${n}` : `traer=${n}${h.en ? '&en=' + h.en : ''}`));
+    };
+    $('con').append(boton);
+  }
+})();
+</script>
+</body>
+</html>
