@@ -38,26 +38,38 @@ code{padding:1px 6px;border-radius:6px;background:var(--ambar);color:var(--ambar
     </ol>
     <p class="nota">Si después movés la carpeta de lugar, hacé doble clic otra vez en <code>INSTALAR.bat</code>.</p>
   </section>
+  <section id="android" hidden>
+    <h2>El Explorador para Android</h2>
+    <p>Tus archivos en dos paneles: en uno buscás y elegís, y en el otro ves la carpeta donde los vas a copiar o mover. Lo elegido también se abre con las herramientas del portal.</p>
+    <button class="p-btn" id="abrir-android" type="button">Abrir el Explorador</button>
+    <p class="nota" id="aviso-android" role="status"></p>
+    <h3>Si no se abre: instalarlo en este equipo</h3>
+    <p>Es una app aparte. Se hace una sola vez en cada celular o tablet.</p>
+    <ol>
+      <li>Abrí el archivo <code>Explorador-Android.apk</code>, el que te pasó Claude en el proyecto.</li>
+      <li>Android avisa que no viene de su tienda. Tocá «Configuración», permití instalar desde esa app y volvé atrás.</li>
+      <li>Tocá «Instalar» y después «Abrir». La primera vez pide permiso para ver todos los archivos.</li>
+    </ol>
+    <p class="nota">Para ver tus archivos de OneDrive usá la app de OneDrive. Los discos de la PC no se ven desde acá.</p>
+  </section>
   <section id="otro" hidden>
-    <h2>El Explorador funciona solo en la PC</h2>
-    <p>Entra a los discos y a la red de la PC, y eso no se puede hacer desde este equipo. Abrí el portal en tu PC con Windows y tocá «Explorador Tobares».</p>
-    <p>Para ver tus archivos de OneDrive en el celular o la tablet, usá la app de OneDrive.</p>
+    <h2>El Explorador funciona en la PC y en Android</h2>
+    <p>Abrí el portal en tu PC con Windows, o en tu celular o tablet Android, y tocá «Explorador Tobares».</p>
   </section>
 </main>
 
 <template id="ayuda">
   <h3>Qué hace</h3>
-  <p>Abre el Explorador Tobares, el programa de tu PC para manejar los discos, OneDrive y los servidores de red. Tus archivos no pasan por el portal ni por internet.</p>
+  <p>Abre el Explorador Tobares. En la PC es un programa para manejar los discos, OneDrive y los servidores de red. En Android es una app con tus archivos en dos paneles. Tus archivos no pasan por el portal ni por internet.</p>
   <h3>Abrirlo</h3>
-  <p>Desde la portada del portal, tocá «Explorador Tobares». Se abre en una ventana aparte y en el mismo modo, día o noche, que tenga el portal. También se abre con el ícono del escritorio.</p>
+  <p>Desde la portada del portal, tocá «Explorador Tobares». Se abre en una ventana aparte y en el mismo modo, día o noche, que tenga el portal. También se abre con su ícono. En el celular y la tablet, la tarjeta lleva a esta página.</p>
   <h3>Tenerlo al lado de otra app</h3>
   <p>Abrí el Explorador, volvé al portal y abrí la otra app. Con la tecla Windows y las flechas izquierda o derecha, cada ventana ocupa media pantalla.</p>
   <h3>Abrir archivos en las otras apps</h3>
-  <p>En el Explorador, clic derecho sobre uno o varios archivos y <b>Abrir con el portal</b>. Elegís la herramienta, se abre en tu navegador y ahí tocás Ctrl+V. El portal recibe solo esos archivos y no puede ver nada más de tu PC.</p>
+  <p><b>En la PC:</b> en el Explorador, clic derecho sobre uno o varios archivos y <b>Abrir con el portal</b>. Elegís la herramienta, se abre en tu navegador y ahí tocás Ctrl+V. El portal recibe solo esos archivos y no puede ver nada más de tu PC.</p>
+  <p><b>En Android:</b> elegí los archivos y tocá <b>Abrir con el portal</b>. Elegís la herramienta y ya se abren, sin pegar nada. El portal tiene que estar instalado como app.</p>
   <h3>Cómo se usa</h3>
   <p>El manual completo está adentro del Explorador, en su botón «?».</p>
-  <h3>Celular y tablet</h3>
-  <p>Por ahora funciona solo en la PC con Windows.</p>
   <h3>Sin internet</h3>
   <p>Sí. Hace falta la red para los servidores, e internet para los archivos que están solo en OneDrive.</p>
 </template>
@@ -68,7 +80,11 @@ code{padding:1px 6px;border-radius:6px;background:var(--ambar);color:var(--ambar
 <script>
 Portal.encabezado({ titulo: 'Explorador Tobares' });
 Portal.sinInternet();
-document.getElementById(Portal.EN_WINDOWS ? 'pc' : 'otro').hidden = false;
+document.getElementById(Portal.EN_WINDOWS ? 'pc' : Portal.EN_ANDROID ? 'android' : 'otro').hidden = false;
+const sinApp = () => { if (location.hash === '#instalar') document.getElementById('aviso-android').textContent = 'No está instalado en este equipo. Seguí los pasos de abajo.'; };
+sinApp();
+addEventListener('hashchange', sinApp);
+document.getElementById('abrir-android').onclick = Portal.abrirExplorador;
 document.getElementById('abrir').onclick = () => {
   document.getElementById('aviso').textContent = 'Abriendo el Explorador. Si el navegador pregunta, tocá «Abrir».';
   Portal.abrirExplorador();
